@@ -942,3 +942,13 @@ a.crm-method-edit-link:hover {
   font-size: 0.9em;
   color: #555;
 }
+
+/* Contact form: keep single-line inputs and the status note to a sensible
+   width inside the two-column layout. */
+.crm-contact-form .drop-form-main input.form-text,
+.crm-contact-form .drop-form-main .form-textarea-wrapper {
+  max-width: 32rem;
+}
+.crm-contact-form .drop-form-row input.form-text {
+  max-width: none;
+}

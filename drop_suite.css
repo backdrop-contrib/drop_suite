@@ -756,6 +756,34 @@ ul.action-links li a:focus {
   }
 }
 
+/* Short related fields on one row (e.g. the parts of a name). */
+.drop-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+.drop-form-row > .form-item,
+.drop-form-row > div {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.drop-form-row input.form-text {
+  width: 100%;
+  max-width: none;
+}
+
+/* Short option lists (checkboxes, radios) run horizontally. */
+.drop-inline-options .form-checkboxes,
+.drop-inline-options .form-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+.drop-inline-options .form-type-checkbox,
+.drop-inline-options .form-type-radio {
+  margin: 0.15rem 0;
+}
+
 /* -----------------------------------------------------------------------
    Entity detail meta rows — label/value pairs for entity view pages.
    Used by project view and available for other entity views.
