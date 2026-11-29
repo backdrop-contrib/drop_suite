@@ -27,7 +27,7 @@
                 "style_options": {
                     "columns": {
                         "name": "name",
-                        "field_crm_employer": "field_crm_employer",
+                        "organizations": "organizations",
                         "field_crm_status": "field_crm_status",
                         "activity_date": "activity_date"
                     },
@@ -39,7 +39,7 @@
                             "align": "",
                             "separator": ""
                         },
-                        "field_crm_employer": {
+                        "organizations": {
                             "sortable": false,
                             "default_sort_order": "asc",
                             "align": "",
@@ -77,20 +77,13 @@
                         "link_to_entity": true,
                         "group_type": "group"
                     },
-                    "field_crm_employer": {
-                        "id": "field_crm_employer",
-                        "table": "field_data_field_crm_employer",
-                        "field": "field_crm_employer",
+                    "organizations": {
+                        "id": "organizations",
+                        "table": "crm_contact",
+                        "field": "organizations",
                         "label": "Organization",
-                        "type": "entityreference_label",
-                        "settings": {
-                            "link": 1
-                        },
-                        "group_rows": true,
-                        "delta_offset": 0,
-                        "multi_type": "separator",
-                        "separator": ", ",
-                        "empty": "\u2014"
+                        "empty": "\u2014",
+                        "group_type": "group"
                     },
                     "field_crm_status": {
                         "id": "field_crm_status",

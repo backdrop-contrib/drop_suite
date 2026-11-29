@@ -48,6 +48,18 @@ function drop_crm_views_data_alter(&$data) {
       ),
     );
 
+    // All of a person's organizations in one cell, one row per person. The
+    // Organization field is multi-value, and as an ordinary field it repeats
+    // the person once per organization in aggregated views.
+    $data['crm_contact']['organizations'] = array(
+      'title' => t('Organizations'),
+      'help' => t("All of a person's organizations, linked, in one cell."),
+      'real field' => 'cid',
+      'field' => array(
+        'handler' => 'drop_crm_handler_field_organizations',
+      ),
+    );
+
     $data['crm_contact']['contact_methods'] = array(
       'title'  => t('Contact Methods'),
       'help'   => t('Relate a contact to its email, telephone, and address records.'),
