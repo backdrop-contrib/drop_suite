@@ -619,7 +619,8 @@ function drop_start_step_modules($form, &$form_state) {
             . '<br /><code class="drop-start-module-machine">' . check_plain($machine) . '</code>',
         ),
         'description' => array(
-          'data' => check_plain($info['description']),
+          'data' => check_plain($info['description'])
+            . _drop_start_step_modules_missing_note($machine),
         ),
       );
     }
@@ -739,7 +740,36 @@ function drop_start_step_modules_submit($form, &$form_state) {
   }
 
   $to_enable = array_values(array_unique(array_merge($deps, $drop)));
-  if (module_enable($to_enable)) {
+
+  // module_enable() returns FALSE without saying why when a dependency is not
+  // on this site, so check first and tell the person what to download.
+  $problems = array();
+  foreach ($drop as $machine) {
+    $missing = _drop_start_step_modules_missing_requirements($machine);
+    if ($missing) {
+      $problems[] = t('@module needs @list, which @verb not on this site yet.', array(
+        '@module' => _drop_start_module_label($machine),
+        '@list' => implode(', ', $missing),
+        '@verb' => count($missing) == 1 ? t('is') : t('are'),
+      ));
+    }
+  }
+  if ($problems) {
+    backdrop_set_message(t('Nothing was enabled. Download the missing modules (see "Not on this site yet" below), then try again.'), 'error');
+    foreach ($problems as $problem) {
+      backdrop_set_message($problem, 'error');
+    }
+    $form_state['drop_start_no_advance'] = TRUE;
+    $form_state['redirect'] = _drop_start_step_path('drop_start:modules');
+    return;
+  }
+
+  if (!module_enable($to_enable)) {
+    backdrop_set_message(t('The modules could not be enabled: @list. Check that every module they depend on is on this site.', array(
+      '@list' => implode(', ', $to_enable),
+    )), 'error');
+  }
+  else {
     $messages = array();
     if (!empty($deps)) {
       $messages[] = format_plural(count($deps),
@@ -760,6 +790,57 @@ function drop_start_step_modules_submit($form, &$form_state) {
   // Stay on this step so the admin sees the updated state.
   $form_state['drop_start_no_advance'] = TRUE;
   $form_state['redirect'] = _drop_start_step_path('drop_start:modules');
+}
+
+/**
+ * Returns the human name of a module, falling back to its machine name.
+ */
+function _drop_start_module_label($machine) {
+  $all = system_rebuild_module_data();
+  return !empty($all[$machine]->info['name']) ? $all[$machine]->info['name'] : $machine;
+}
+
+/**
+ * Lists the modules a module requires that are not on this site at all.
+ *
+ * @param string $machine
+ *   Module machine name.
+ *
+ * @return array
+ *   Names of missing requirements (human name when the .info is unknown, so
+ *   the machine name), empty when everything needed is on disk.
+ */
+function _drop_start_step_modules_missing_requirements($machine) {
+  $all = system_rebuild_module_data();
+  $missing = array();
+  if (empty($all[$machine])) {
+    return $missing;
+  }
+  foreach (array_keys($all[$machine]->requires) as $dep) {
+    if (empty($all[$dep])) {
+      $missing[] = $dep;
+    }
+  }
+  sort($missing);
+  return $missing;
+}
+
+/**
+ * Builds the "needs X" warning shown under a module in the enable table.
+ *
+ * @return string
+ *   HTML, or an empty string when nothing is missing.
+ */
+function _drop_start_step_modules_missing_note($machine) {
+  $missing = _drop_start_step_modules_missing_requirements($machine);
+  if (!$missing) {
+    return '';
+  }
+  return '<br /><strong class="error">' . t('Needs @list, which @verb not on this site yet. Download @pronoun first (see below).', array(
+    '@list' => implode(', ', $missing),
+    '@verb' => count($missing) == 1 ? t('is') : t('are'),
+    '@pronoun' => count($missing) == 1 ? t('it') : t('them'),
+  )) . '</strong>';
 }
 
 /**
