@@ -1562,9 +1562,10 @@ function drop_crm_form_alter(&$form, &$form_state, $form_id) {
       $org = crm_contact_load($org_cid);
       if ($org && $org->bundle() === 'crm_organization') {
         $lang = LANGUAGE_NONE;
-        if (isset($form['field_crm_employer'][$lang][0]['target_id'])) {
+        // The field sits in the layout's main column on the contact form.
+        if (isset($form['layout']['main']['field_crm_employer'][$lang][0]['target_id'])) {
           $label = entity_label('crm_contact', $org);
-          $form['field_crm_employer'][$lang][0]['target_id']['#default_value'] = check_plain($label) . ' (' . $org_cid . ')';
+          $form['layout']['main']['field_crm_employer'][$lang][0]['target_id']['#default_value'] = check_plain($label) . ' (' . $org_cid . ')';
         }
       }
     }

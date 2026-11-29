@@ -1465,6 +1465,17 @@ function crm_contact_form($form, &$form_state, $entity, $op = 'edit') {
   }
   backdrop_set_breadcrumb($crumb);
 
+  // Add forms say "Add [type]", edit forms "Edit [type]" (style guide).
+  $type_labels = array(
+    'crm_person' => t('person'),
+    'crm_organization' => t('organization'),
+    'crm_household' => t('household'),
+  );
+  $type_label = isset($type_labels[$bundle]) ? $type_labels[$bundle] : t('contact');
+  backdrop_set_title($op === 'add'
+    ? t('Add @type', array('@type' => $type_label))
+    : t('Edit @type', array('@type' => $type_label)));
+
   // For organizations and households, the display name lives directly in the
   // base-table 'name' column. For persons, it is computed from field API fields.
   if (in_array($bundle, array('crm_organization', 'crm_household'))) {
@@ -1489,6 +1500,7 @@ function crm_contact_form($form, &$form_state, $entity, $op = 'edit') {
 
   // Attach field API fields for this bundle.
   field_attach_form('crm_contact', $entity, $form, $form_state, LANGUAGE_NONE);
+  _drop_crm_contact_form_layout($form, $bundle);
 
   // Duplicate person confirmation checkbox — shown after validation detects a match.
   if ($bundle === 'crm_person') {
@@ -1515,6 +1527,121 @@ function crm_contact_form($form, &$form_state, $entity, $op = 'edit') {
   );
 
   return $form;
+}
+
+/**
+ * Arranges the contact form into the shared two-column layout.
+ *
+ * Main column: the name (one row for people), job title, organization,
+ * contact type and rating as inline lists, the status note, and a collapsed
+ * "Communication preferences" fieldset. Sidebar: tags, groups, source and the
+ * other compact fields. Fields are moved in the form builder, before
+ * form_builder() runs, so AJAX widgets (Inline Entity Form, "Add another")
+ * still find their array parents. Containers do not nest form values.
+ * Fields not listed here stay below the layout at full width.
+ *
+ * @param array $form
+ *   The contact form, after field_attach_form().
+ * @param string $bundle
+ *   The contact bundle: crm_person, crm_organization or crm_household.
+ */
+function _drop_crm_contact_form_layout(array &$form, $bundle) {
+  $form['#attributes']['class'][] = 'crm-contact-form';
+  $form['#attached']['css'][] = backdrop_get_path('module', 'drop_suite') . '/drop_suite.css';
+
+  $form['layout'] = array(
+    '#type' => 'container',
+    '#weight' => -5,
+    '#attributes' => array('class' => array('drop-form-layout')),
+  );
+  $form['layout']['main'] = array(
+    '#type' => 'container',
+    '#attributes' => array('class' => array('drop-form-main')),
+  );
+  $form['layout']['sidebar'] = array(
+    '#type' => 'container',
+    '#attributes' => array('class' => array('drop-form-sidebar')),
+  );
+
+  // Moves a form element into a container with an explicit local weight.
+  $move = function ($key, array &$container, $weight) use (&$form) {
+    if (!isset($form[$key])) {
+      return;
+    }
+    $form[$key]['#weight'] = $weight;
+    $container[$key] = $form[$key];
+    unset($form[$key]);
+  };
+
+  $main = &$form['layout']['main'];
+  $sidebar = &$form['layout']['sidebar'];
+
+  // Name: one row for people; organizations and households have a single
+  // name field built in crm_contact_form().
+  if ($bundle === 'crm_person') {
+    $main['name_row'] = array(
+      '#type' => 'container',
+      '#weight' => -20,
+      '#attributes' => array('class' => array('drop-form-row', 'crm-name-row')),
+    );
+    foreach (array('field_crm_name_prefix', 'field_crm_first_name', 'field_crm_middle_name', 'field_crm_last_name', 'field_crm_name_suffix') as $weight => $key) {
+      $move($key, $main['name_row'], $weight);
+    }
+    $move('field_crm_job_title', $main, -19);
+    $move('field_crm_employer', $main, -18);
+  }
+  else {
+    $move('name', $main, -20);
+    $move('field_crm_org_description', $main, -19);
+    $move('field_crm_website', $main, -18);
+  }
+
+  // Short option lists run horizontally.
+  foreach (array('field_contact_type', 'field_crm_rating') as $key) {
+    if (isset($form[$key])) {
+      $form[$key]['#attributes']['class'][] = 'drop-inline-options';
+    }
+  }
+  $move('field_contact_type', $main, -15);
+  $move('field_crm_rating', $main, -14);
+  $move('field_crm_warmth', $main, -13);
+  $move('field_crm_status', $main, -10);
+  if (isset($main['field_crm_status'][LANGUAGE_NONE][0]['value'])) {
+    // A short note, not a document.
+    $main['field_crm_status'][LANGUAGE_NONE][0]['value']['#rows'] = 2;
+  }
+
+  // Do-not-contact flags live in one collapsed fieldset.
+  $flags = array('field_crm_do_not_email', 'field_crm_do_not_phone', 'field_crm_do_not_mail', 'field_crm_bulk_opt_out');
+  $main['preferences'] = array(
+    '#type' => 'fieldset',
+    '#title' => t('Communication preferences'),
+    '#collapsible' => TRUE,
+    '#collapsed' => TRUE,
+    '#weight' => 10,
+  );
+  foreach ($flags as $weight => $key) {
+    $move($key, $main['preferences'], $weight);
+  }
+  if (!element_children($main['preferences'])) {
+    unset($main['preferences']);
+  }
+
+  // Compact metadata in the sidebar.
+  $sidebar_fields = array(
+    'field_crm_tags', 'field_crm_groups', 'field_crm_client_via', 'field_crm_source',
+    'field_crm_birth_date', 'field_crm_gender',
+  );
+  foreach ($sidebar_fields as $weight => $key) {
+    $move($key, $sidebar, $weight);
+  }
+
+  // Anything else (site-specific fields) goes below the layout, in order.
+  foreach (element_children($form) as $key) {
+    if (strpos($key, 'field_') === 0) {
+      $form[$key]['#weight'] = 20;
+    }
+  }
 }
 
 /**
