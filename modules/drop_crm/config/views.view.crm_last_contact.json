@@ -27,12 +27,26 @@
                 "style_options": {
                     "columns": {
                         "name": "name",
+                        "organizations": "organizations",
+                        "field_crm_status": "field_crm_status",
                         "activity_date": "activity_date"
                     },
                     "default": "activity_date",
                     "info": {
                         "name": {
                             "sortable": true,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": ""
+                        },
+                        "organizations": {
+                            "sortable": false,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": ""
+                        },
+                        "field_crm_status": {
+                            "sortable": false,
                             "default_sort_order": "asc",
                             "align": "",
                             "separator": ""
@@ -62,6 +76,25 @@
                         "label": "Name",
                         "link_to_entity": true,
                         "group_type": "group"
+                    },
+                    "organizations": {
+                        "id": "organizations",
+                        "table": "crm_contact",
+                        "field": "organizations",
+                        "label": "Organization",
+                        "empty": "\u2014",
+                        "group_type": "group"
+                    },
+                    "field_crm_status": {
+                        "id": "field_crm_status",
+                        "table": "field_data_field_crm_status",
+                        "field": "field_crm_status",
+                        "label": "Status note",
+                        "type": "text_trimmed",
+                        "settings": {
+                            "trim_length": 60
+                        },
+                        "empty": "\u2014"
                     },
                     "activity_date": {
                         "id": "activity_date",

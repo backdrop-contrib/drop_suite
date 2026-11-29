@@ -39,6 +39,7 @@ function drop_crm_autoload_info() {
     'CrmContactInlineEntityFormController'                   => 'drop_crm.inline_entity_form.inc',
     'EntityReferenceSelectionHandlerGeneric_crm_contact'     => 'drop_crm.entity.inc',
     'drop_crm_handler_field_contact_name'                    => 'views/drop_crm_handler_field_contact_name.inc',
+    'drop_crm_handler_field_organizations'                   => 'views/drop_crm_handler_field_organizations.inc',
     'drop_crm_handler_field_last_updated'                    => 'views/drop_crm_handler_field_last_updated.inc',
     'drop_crm_handler_field_warmth'                          => 'views/drop_crm_handler_field_warmth.inc',
     'drop_crm_handler_sort_warmth'                           => 'views/drop_crm_handler_sort_warmth.inc',
