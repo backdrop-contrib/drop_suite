@@ -253,7 +253,7 @@ function drop_crm_field_extra_fields() {
   // Person-specific display fields.
   $extra['crm_contact']['crm_person']['display'] = $shared_display;
   $extra['crm_contact']['crm_person']['display']['org_links'] = array(
-    'label' => t('Organization roles'),
+    'label' => t('Other affiliations'),
     'description' => t('Organizations this person is linked to with a role other than employee.'),
     'weight' => 14,
   );

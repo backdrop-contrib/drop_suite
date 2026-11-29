@@ -323,7 +323,7 @@ function drop_crm_contact_view(CrmContact $contact) {
     '#empty'  => t('No relationships recorded.'),
   );
 
-  // --- Organization roles (people only) ---
+  // --- Other affiliations (people only; staff are in the Organization field) ---
   if ($contact->bundle() === 'crm_person') {
     $role_options = _drop_crm_org_link_role_options();
     $role_rows = array();
@@ -343,7 +343,7 @@ function drop_crm_contact_view(CrmContact $contact) {
       );
     }
     $add_role_link = user_access('edit crm contacts')
-      ? l(t('+ Add organization role'), 'drop/crm/org-links/add', array(
+      ? l(t('+ Add affiliation'), 'drop/crm/org-links/add', array(
           'attributes' => array('class' => array('drop-section-add')),
           'query'      => array('person' => $contact->cid, 'destination' => 'drop/crm/contact/' . $contact->cid),
         ))
@@ -351,7 +351,7 @@ function drop_crm_contact_view(CrmContact $contact) {
     $output['org_links'] = array(
       '#weight' => isset($display['org_links']['weight']) ? $display['org_links']['weight'] : 14,
       '#access' => (!isset($display['org_links']) || $display['org_links']['visible']) && ($role_rows || $add_role_link),
-      '#prefix' => drop_crm_accordion_prefix(t('Organization roles'), $add_role_link, TRUE),
+      '#prefix' => drop_crm_accordion_prefix(t('Other affiliations'), $add_role_link, TRUE),
       '#suffix' => drop_crm_accordion_suffix(),
       'help'    => array(
         '#markup' => '<p class="crm-section-help">' . t('Organizations this person is connected to as a volunteer, board member, or similar. Staff are listed in the Organization field.') . '</p>',
@@ -361,7 +361,7 @@ function drop_crm_contact_view(CrmContact $contact) {
         '#theme'  => 'table',
         '#header' => array(t('Organization'), t('Role'), t('Note'), t('Operations')),
         '#rows'   => $role_rows,
-        '#empty'  => t('No organization roles recorded.'),
+        '#empty'  => t('No other affiliations recorded.'),
       ),
     );
   }
@@ -846,18 +846,7 @@ function _drop_crm_contact_hero(CrmContact $contact) {
     catch (EntityMetadataWrapperException $e) {}
 
     try {
-      $org_links = array();
-      foreach ($w->field_crm_employer->getIterator() as $item) {
-        $org = $item->value();
-        // On some sites the entityreference wrapper yields a target_id
-        // instead of a loaded entity. Normalize by loading.
-        if (is_numeric($org)) {
-          $org = entity_load('crm_contact', (int) $org);
-        }
-        if (is_object($org) && isset($org->cid)) {
-          $org_links[] = l(entity_label('crm_contact', $org), 'drop/crm/contact/' . $org->cid);
-        }
-      }
+      $org_links = _drop_crm_contact_org_links($contact);
       if ($org_links) {
         $subtitle_parts[] = '<span class="crm-hero-orgs">' . implode(', ', $org_links) . '</span>';
       }
@@ -946,16 +935,7 @@ function _drop_crm_person_details(CrmContact $contact) {
 
   // Affiliated organization(s) — field is unlimited cardinality.
   try {
-    $org_links = array();
-    foreach ($w->field_crm_employer->getIterator() as $item) {
-      $org = $item->value();
-      if (is_numeric($org)) {
-        $org = entity_load('crm_contact', (int) $org);
-      }
-      if (is_object($org) && isset($org->cid)) {
-        $org_links[] = l(entity_label('crm_contact', $org), 'drop/crm/contact/' . $org->cid);
-      }
-    }
+    $org_links = _drop_crm_contact_org_links($contact);
     if ($org_links) {
       $items[] = array(
         'label'  => format_plural(count($org_links), 'Organization', 'Organizations'),
@@ -1287,4 +1267,34 @@ function drop_crm_activity_done(CrmActivity $activity) {
   $link = l($activity->subject, 'drop/crm/activity/' . $activity->aid);
   backdrop_set_message(t('!link marked as done.', array('!link' => $link)));
   backdrop_goto('drop');
+}
+
+/**
+ * Builds links to the organizations in a person's Organization field.
+ *
+ * Reads the stored field values instead of looping over the entity
+ * metadata wrapper, which repeats the organization on single-value fields.
+ *
+ * @param CrmContact $contact
+ *   The person.
+ *
+ * @return array
+ *   Links to each distinct organization, in field order.
+ */
+function _drop_crm_contact_org_links($contact) {
+  $links = array();
+  $seen = array();
+  $items = field_get_items('crm_contact', $contact, 'field_crm_employer');
+  foreach ((array) $items as $item) {
+    $cid = (int) $item['target_id'];
+    if (!$cid || isset($seen[$cid])) {
+      continue;
+    }
+    $seen[$cid] = TRUE;
+    $org = crm_contact_load($cid);
+    if ($org) {
+      $links[] = l(entity_label('crm_contact', $org), 'drop/crm/contact/' . $org->cid);
+    }
+  }
+  return $links;
 }
