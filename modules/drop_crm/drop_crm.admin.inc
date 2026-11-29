@@ -1607,8 +1607,10 @@ function _drop_crm_contact_form_layout(array &$form, $bundle) {
   $move('field_crm_warmth', $main, -13);
   $move('field_crm_status', $main, -10);
   if (isset($main['field_crm_status'][LANGUAGE_NONE][0]['value'])) {
-    // A short note, not a document.
+    // A short note, not a document. Labelled so it is not confused with the
+    // Active checkbox.
     $main['field_crm_status'][LANGUAGE_NONE][0]['value']['#rows'] = 2;
+    $main['field_crm_status'][LANGUAGE_NONE][0]['value']['#title'] = t('Status note');
   }
 
   // Do-not-contact flags live in one collapsed fieldset.
@@ -1616,11 +1618,14 @@ function _drop_crm_contact_form_layout(array &$form, $bundle) {
   $main['preferences'] = array(
     '#type' => 'fieldset',
     '#title' => t('Communication preferences'),
+    '#description' => t('Honor these when contacting this person. Many email rules (CAN-SPAM, CASL) require it. Bulk opt-out overrides the per-channel choices.'),
     '#collapsible' => TRUE,
     '#collapsed' => TRUE,
     '#weight' => 10,
   );
   foreach ($flags as $weight => $key) {
+    // One explanation for the group, not one under every checkbox.
+    unset($form[$key][LANGUAGE_NONE]['#description']);
     $move($key, $main['preferences'], $weight);
   }
   if (!element_children($main['preferences'])) {
@@ -1629,11 +1634,23 @@ function _drop_crm_contact_form_layout(array &$form, $bundle) {
 
   // Compact metadata in the sidebar.
   $sidebar_fields = array(
-    'field_drop_tags', 'field_crm_tags', 'field_crm_groups', 'field_crm_client_via', 'field_crm_source',
+    'field_drop_tags', 'field_crm_tags', 'field_crm_groups', 'field_crm_source',
     'field_crm_birth_date', 'field_crm_gender',
   );
   foreach ($sidebar_fields as $weight => $key) {
     $move($key, $sidebar, $weight);
+  }
+
+  // Rarely used: "Through" (a client of an organization you work for).
+  if (isset($form['field_crm_client_via'])) {
+    $sidebar['advanced'] = array(
+      '#type' => 'fieldset',
+      '#title' => t('Advanced'),
+      '#collapsible' => TRUE,
+      '#collapsed' => empty($form['field_crm_client_via'][LANGUAGE_NONE]['#default_value']),
+      '#weight' => 20,
+    );
+    $move('field_crm_client_via', $sidebar['advanced'], 0);
   }
 
   // Anything else (site-specific fields) goes below the layout, in order.

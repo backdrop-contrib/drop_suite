@@ -1596,6 +1596,24 @@ function drop_crm_form_alter(&$form, &$form_state, $form_id) {
 }
 
 /**
+ * Implements hook_inline_entity_form_entity_form_alter().
+ *
+ * The organization form embedded in the person form has its own buttons next
+ * to the person form's "Save contact" and "Cancel". Label them distinctly.
+ */
+function drop_crm_inline_entity_form_entity_form_alter(&$entity_form, &$form_state) {
+  if ($entity_form['#entity_type'] !== 'crm_contact') {
+    return;
+  }
+  if (isset($entity_form['actions']['ief_add_save'])) {
+    $entity_form['actions']['ief_add_save']['#value'] = t('Add organization');
+  }
+  if (isset($entity_form['actions']['ief_add_cancel'])) {
+    $entity_form['actions']['ief_add_cancel']['#value'] = t('Discard');
+  }
+}
+
+/**
  * Implements hook_views_api().
  */
 function drop_crm_views_api() {
