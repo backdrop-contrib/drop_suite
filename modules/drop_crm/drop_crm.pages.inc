@@ -1285,7 +1285,11 @@ function _drop_crm_contact_org_links($contact) {
   $links = array();
   $seen = array();
   $items = field_get_items('crm_contact', $contact, 'field_crm_employer');
-  foreach ((array) $items as $item) {
+  // field_get_items() returns FALSE when the person has no organization.
+  if (!$items) {
+    return $links;
+  }
+  foreach ($items as $item) {
     $cid = (int) $item['target_id'];
     if (!$cid || isset($seen[$cid])) {
       continue;
