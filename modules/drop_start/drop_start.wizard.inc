@@ -346,7 +346,7 @@ function drop_start_step_welcome($form, &$form_state) {
   $subform = array();
   $subform['intro'] = array(
     '#markup' => '<h2>' . t('Welcome to Drop Suite') . '</h2>'
-      . '<p>' . t('Drop Suite is a bundle of modules that turns your Backdrop site into a productivity hub — CRM, Strategic Goals, Team Ticket Management, and more.') . '</p>'
+      . '<p>' . t('Drop Suite is a bundle of modules that turns your Backdrop site into a productivity hub — CRM, documentation, files, memberships, and more.') . '</p>'
       . '<p>' . t('This wizard walks you through the essentials. Each step is optional except for Welcome and Done. You can skip anything you want to handle later, and you can re-run the wizard at any time from Settings.') . '</p>'
       . '<p>' . t('Click %continue to begin.', array('%continue' => t('Continue'))) . '</p>',
   );
