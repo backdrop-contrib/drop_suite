@@ -529,6 +529,7 @@ Rules:
 - **Put rarely used fields in a collapsed fieldset** (for example "Communication preferences"). Forms use `#type => 'fieldset'` with `#collapsible` and `#collapsed`, not `<details>` (see Collapsible Details).
 - **Main column holds what identifies the thing** (name, title, organization, type, rating, status note). The sidebar holds compact metadata (tags, groups, source, dates). Option lists that need width go in the main column, because the sidebar is only about 220px wide.
 - **Move fields into the layout in the form builder**, right after `field_attach_form()`, not in `#after_build`. Moving before `form_builder()` runs keeps the array parents correct for AJAX widgets (Inline Entity Form, "Add another item"). Fields you don't place stay below the layout at full width, so site-specific Field UI fields still appear.
+- **Never move an Inline Entity Form field into the layout while the form is built.** Inline Entity Form looks for its widget at the top level of the form when the parent is saved, and silently skips it (saving no new items and clearing the existing ones) if it is nested. Leave the field at the top level and move it into the layout in a `#pre_render` callback, which runs after submit. Test a save, not only the rendered form, after moving any field.
 - **A note is a single line or a two-row textarea**, not a full-size editor. Set `#rows` on short notes.
 
 ### Forms inside forms

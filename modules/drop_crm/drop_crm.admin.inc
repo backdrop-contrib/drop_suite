@@ -1588,7 +1588,13 @@ function _drop_crm_contact_form_layout(array &$form, $bundle) {
       $move($key, $main['name_row'], $weight);
     }
     $move('field_crm_job_title', $main, -19);
-    $move('field_crm_employer', $main, -18);
+    // The Organization field stays at the top level of the form while it is
+    // built and submitted: Inline Entity Form looks for the widget there when
+    // the person is saved (inline_entity_form_field_attach_submit()), and
+    // would silently skip it, and save no organizations, if it were nested in
+    // the layout. It moves into the main column only when the form renders.
+    $form['field_crm_employer']['#weight'] = -18;
+    $form['#pre_render'][] = '_drop_crm_contact_form_move_employer';
   }
   else {
     $move('name', $main, -20);
@@ -1659,6 +1665,20 @@ function _drop_crm_contact_form_layout(array &$form, $bundle) {
       $form[$key]['#weight'] = 20;
     }
   }
+}
+
+/**
+ * Pre-render callback: shows the Organization field in the layout's main column.
+ *
+ * Runs after the form has been built and submitted, so Inline Entity Form
+ * still finds its widget at the top level of the form when saving.
+ */
+function _drop_crm_contact_form_move_employer($form) {
+  if (isset($form['field_crm_employer']) && isset($form['layout']['main'])) {
+    $form['layout']['main']['field_crm_employer'] = $form['field_crm_employer'];
+    unset($form['field_crm_employer']);
+  }
+  return $form;
 }
 
 /**
