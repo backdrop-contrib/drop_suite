@@ -1498,6 +1498,15 @@ function drop_suite_menu() {
     'access arguments' => array('administer drop suite modules'),
   );
 
+  // Dismiss the "enable Drop Start" prompt (token-protected).
+  $items['drop/settings/dismiss-start-prompt'] = array(
+    'title'            => 'Dismiss Drop Start prompt',
+    'page callback'    => 'drop_suite_dismiss_start_prompt',
+    'access callback'  => 'user_access',
+    'access arguments' => array('administer drop suite modules'),
+    'type'             => MENU_CALLBACK,
+  );
+
   // --- Meeting agenda ---
   $items['drop/meeting'] = array(
     'title'            => 'Meeting',
@@ -1787,6 +1796,54 @@ function drop_suite_drop_settings_info() {
       'weight' => 3,
     ),
   );
+
+  // Until Drop Start is enabled (or the prompt is dismissed), point new
+  // Site Architects at it. Same highlighted card Drop Start uses for its
+  // own wizard entry, so the two never show together.
+  if (drop_suite_start_prompt_needed()) {
+    $items['drop_start_prompt'] = array(
+      'title' => t('New to Drop Suite? Enable Drop Start'),
+      'description' => t('Drop Start is a guided setup: pick a theme, add sample content, enable modules and set up your home page. Enable it from the Drop Suite modules page.'),
+      'path' => 'drop/settings/modules',
+      'permission' => 'administer drop suite modules',
+      'weight' => -100,
+      'class' => array('drop-settings-card--wizard'),
+      'dismiss_path' => 'drop/settings/dismiss-start-prompt',
+    );
+  }
+
+  return $items;
+}
+
+/**
+ * Tells whether to point people at the Drop Start module.
+ *
+ * TRUE when Drop Start ships with this install but is not enabled, and the
+ * prompt has not been dismissed.
+ *
+ * @return bool
+ *   TRUE if the "enable Drop Start" prompt should be shown.
+ */
+function drop_suite_start_prompt_needed() {
+  if (module_exists('drop_start') || state_get('drop_suite_start_prompt_dismissed', FALSE)) {
+    return FALSE;
+  }
+  $modules = system_rebuild_module_data();
+  return isset($modules['drop_start']);
+}
+
+/**
+ * Menu callback: dismisses the "enable Drop Start" prompt for this site.
+ */
+function drop_suite_dismiss_start_prompt() {
+  if (!isset($_GET['token']) || !backdrop_valid_token($_GET['token'], 'drop_suite_dismiss_start_prompt')) {
+    return MENU_ACCESS_DENIED;
+  }
+  state_set('drop_suite_start_prompt_dismissed', TRUE);
+  backdrop_set_message(t('Prompt dismissed. You can enable Drop Start any time from the !link page.', array(
+    '!link' => l(t('Drop Suite modules'), 'drop/settings/modules'),
+  )));
+  backdrop_goto('drop/settings');
 }
 
 /**

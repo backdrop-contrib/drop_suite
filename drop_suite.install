@@ -122,6 +122,16 @@ function drop_suite_install() {
   // Grant drop_suite's own permissions to the site administrator role.
   drop_suite_grant_admin_permissions('drop_suite');
 
+  // Point new Site Architects at the guided setup. Skipped when Drop Start is
+  // already enabled (it shows its own prompt) or not part of this install.
+  // Message only, nothing to mirror in an update hook; sites that miss it get
+  // the same prompt as a card on drop/settings.
+  if (drop_suite_start_prompt_needed()) {
+    backdrop_set_message(t('New to Drop Suite? Enable the Drop Start module for a guided setup from the !link page.', array(
+      '!link' => l(t('Drop Suite modules'), 'drop/settings/modules'),
+    )));
+  }
+
   // Home-page navigation is handled by the Drop Start setup wizard, which
   // emits its own post-install message. Nothing else to set up here.
 }
