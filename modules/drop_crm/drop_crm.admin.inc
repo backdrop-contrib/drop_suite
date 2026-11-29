@@ -1629,7 +1629,7 @@ function _drop_crm_contact_form_layout(array &$form, $bundle) {
 
   // Compact metadata in the sidebar.
   $sidebar_fields = array(
-    'field_crm_tags', 'field_crm_groups', 'field_crm_client_via', 'field_crm_source',
+    'field_drop_tags', 'field_crm_tags', 'field_crm_groups', 'field_crm_client_via', 'field_crm_source',
     'field_crm_birth_date', 'field_crm_gender',
   );
   foreach ($sidebar_fields as $weight => $key) {
