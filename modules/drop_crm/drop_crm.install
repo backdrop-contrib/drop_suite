@@ -2449,3 +2449,33 @@ function drop_crm_update_1040() {
     }
   }
 }
+
+/**
+ * Add Organization and Status note columns to the CRM landing page view.
+ *
+ * Fresh installs get the current config/views.view.crm_last_contact.json when
+ * the module is enabled. Existing sites get it only if the view still has the
+ * shipped two-column default (name, last contact); a view a site has changed
+ * is left alone.
+ */
+function drop_crm_update_1041() {
+  $config = config('views.view.crm_last_contact');
+  $data = $config->getData();
+  if (empty($data)) {
+    return t('The crm_last_contact view is not on this site; nothing to update.');
+  }
+  $fields = isset($data['display']['default']['display_options']['fields'])
+    ? array_keys($data['display']['default']['display_options']['fields'])
+    : array();
+  if ($fields !== array('name', 'activity_date')) {
+    return t('The crm_last_contact view has been changed on this site; left as it is.');
+  }
+
+  $config_path = backdrop_get_path('module', 'drop_crm') . '/config/views.view.crm_last_contact.json';
+  if (!file_exists($config_path)) {
+    return t('crm_last_contact view config file not found; nothing to update.');
+  }
+  $config->setData(json_decode(file_get_contents($config_path), TRUE));
+  $config->save();
+  return t('Added Organization and Status note columns to the CRM page view.');
+}
