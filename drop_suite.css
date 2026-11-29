@@ -840,8 +840,16 @@ ul.action-links li a:focus {
 .drop-details-summary::-webkit-details-marker {
   display: none;
 }
+/* The resets (position through transform) undo the triangle some themes draw
+   on details > summary::before (Opera does), so the arrows never merge. */
 .drop-details-summary::before {
   content: '\25B6';
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  border: 0;
+  transform: none;
   display: inline-block;
   margin-right: 6px;
   font-size: 0.55rem;
