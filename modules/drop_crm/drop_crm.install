@@ -847,11 +847,12 @@ function _drop_crm_create_fields() {
       'type' => 'text',
       'cardinality' => 1,
     ),
-    // Person: employer (entity reference to crm_organization).
+    // Person: employer (entity reference to crm_organization). Unlimited so a
+    // person can belong to several organizations.
     array(
       'field_name' => 'field_crm_employer',
       'type' => 'entityreference',
-      'cardinality' => 1,
+      'cardinality' => FIELD_CARDINALITY_UNLIMITED,
       'settings' => array(
         'target_type' => 'crm_contact',
         'handler' => 'base',
@@ -1121,7 +1122,7 @@ function _drop_crm_create_fields() {
       'bundle' => 'crm_person',
       'label' => t('Organization'),
       'required' => FALSE,
-      'widget' => array('type' => 'entityreference_autocomplete'),
+      'widget' => _drop_crm_employer_widget(),
     ),
     // crm_organization instances.
     array(
@@ -2372,4 +2373,56 @@ function _drop_crm_ensure_org_links() {
  */
 function drop_crm_update_1038() {
   _drop_crm_ensure_org_links();
+}
+
+/**
+ * Returns the widget definition for the person's Organization field.
+ *
+ * Inline Entity Form lets a new organization be created while editing a
+ * person; existing ones are still found by autocomplete, and removing a
+ * person from an organization never deletes the organization. Used by
+ * hook_install() and drop_crm_update_1039().
+ */
+function _drop_crm_employer_widget() {
+  return array(
+    'type'     => 'inline_entity_form',
+    'module'   => 'inline_entity_form',
+    'settings' => array(
+      'fields' => array(),
+      'type_settings' => array(
+        'allow_new'         => 1,
+        'allow_existing'    => 1,
+        'match_operator'    => 'CONTAINS',
+        'allow_clone'       => 0,
+        'delete_references' => 0,
+        'override_labels'   => 1,
+        'label_singular'    => 'organization',
+        'label_plural'      => 'organizations',
+      ),
+    ),
+  );
+}
+
+/**
+ * Bring the Organization field in line with fresh installs.
+ *
+ * Fresh installs used to create field_crm_employer with a single value and
+ * the plain autocomplete widget, because update 1004 (multiple organizations)
+ * and 1009 (Inline Entity Form widget) were never mirrored in hook_install().
+ * Sites that ran those updates are already correct and are left alone: the
+ * cardinality only changes if it is still 1, and the widget only if it is
+ * still the plain autocomplete default.
+ */
+function drop_crm_update_1039() {
+  $field = field_info_field('field_crm_employer');
+  if ($field && $field['cardinality'] != FIELD_CARDINALITY_UNLIMITED) {
+    $field['cardinality'] = FIELD_CARDINALITY_UNLIMITED;
+    field_update_field($field);
+  }
+
+  $instance = field_read_instance('crm_contact', 'field_crm_employer', 'crm_person');
+  if ($instance && $instance['widget']['type'] === 'entityreference_autocomplete' && module_exists('inline_entity_form')) {
+    $instance['widget'] = _drop_crm_employer_widget();
+    field_update_instance($instance);
+  }
 }
