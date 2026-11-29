@@ -69,6 +69,11 @@ function drop_suite_settings_dashboard() {
     if (!empty($item['description'])) {
       $output .= '<p>' . check_plain($item['description']) . '</p>';
     }
+    if (!empty($item['dismiss_path'])) {
+      $output .= '<p>' . l(t('Dismiss'), $item['dismiss_path'], array(
+        'query' => array('token' => backdrop_get_token('drop_suite_dismiss_start_prompt')),
+      )) . '</p>';
+    }
     $output .= '</div>';
   }
 

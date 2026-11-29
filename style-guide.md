@@ -578,6 +578,12 @@ A card for DropTickets points to `drop/tickets/settings`; sub-pages like
 status management are reached via in-page links or tabs from the
 top-level page. Don't add a dashboard card for every sub-setting.
 
+**Prompt cards.** A card may carry a `dismiss_path` (a token-protected
+callback) when it is a prompt rather than a permanent settings entry. The
+"New to Drop Suite? Enable Drop Start" card is one: it uses the highlighted
+`drop-settings-card--wizard` class, shows only while Drop Start is available
+but not enabled, and disappears once it is enabled or dismissed.
+
 ### Layout rules
 
 1. **Every section is a collapsible fieldset, collapsed by default** —
