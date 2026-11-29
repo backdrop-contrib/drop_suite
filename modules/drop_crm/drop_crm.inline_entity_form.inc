@@ -45,7 +45,7 @@ class CrmContactInlineEntityFormController extends EntityInlineEntityFormControl
 
     $entity_form['name'] = array(
       '#type'          => 'textfield',
-      '#title'         => t('Organization Name'),
+      '#title'         => t('Organization name'),
       '#default_value' => isset($entity->name) ? $entity->name : '',
       '#required'      => TRUE,
       '#maxlength'     => 255,
@@ -55,12 +55,28 @@ class CrmContactInlineEntityFormController extends EntityInlineEntityFormControl
     // Helper note: the org is held in memory until the person form is saved.
     $entity_form['ief_note'] = array(
       '#type'   => 'item',
-      '#markup' => '<p class="description">' . t('Enter the organization name and click <em>Create organization</em>. It will appear in the table above and be saved when you save this person.') . '</p>',
+      '#markup' => '<p class="description">' . t('Enter the name and click <em>Add organization</em>. It is saved when you save this person; add the details on its own page afterwards.') . '</p>',
       '#weight' => 99,
     );
 
     // Let the base class attach any Field API fields on this bundle.
     $entity_form = parent::entityForm($entity_form, $form_state);
+
+    // A new organization created from a person's form needs only a name and
+    // a type; everything else is filled in on its own page. Hidden fields
+    // keep their defaults. Existing organizations edited here keep the full
+    // form so no value is ever dropped.
+    if (empty($entity->cid)) {
+      $keep = array('name', 'ief_note', 'field_contact_type', 'actions');
+      foreach (element_children($entity_form) as $key) {
+        if (!in_array($key, $keep, TRUE)) {
+          $entity_form[$key]['#access'] = FALSE;
+        }
+      }
+      if (isset($entity_form['field_contact_type'])) {
+        $entity_form['field_contact_type']['#attributes']['class'][] = 'drop-inline-options';
+      }
+    }
 
     return $entity_form;
   }

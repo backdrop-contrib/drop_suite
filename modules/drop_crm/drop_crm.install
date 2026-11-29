@@ -1088,7 +1088,7 @@ function _drop_crm_create_fields() {
       'field_name' => 'field_crm_first_name',
       'entity_type' => 'crm_contact',
       'bundle' => 'crm_person',
-      'label' => t('First Name'),
+      'label' => t('First name'),
       'required' => TRUE,
       'widget' => array('type' => 'text_textfield'),
     ),
@@ -1096,7 +1096,7 @@ function _drop_crm_create_fields() {
       'field_name' => 'field_crm_last_name',
       'entity_type' => 'crm_contact',
       'bundle' => 'crm_person',
-      'label' => t('Last Name'),
+      'label' => t('Last name'),
       'required' => TRUE,
       'widget' => array('type' => 'text_textfield'),
     ),
@@ -1104,7 +1104,7 @@ function _drop_crm_create_fields() {
       'field_name' => 'field_crm_middle_name',
       'entity_type' => 'crm_contact',
       'bundle' => 'crm_person',
-      'label' => t('Middle Name'),
+      'label' => t('Middle name'),
       'required' => FALSE,
       'widget' => array('type' => 'text_textfield'),
     ),
@@ -1112,7 +1112,7 @@ function _drop_crm_create_fields() {
       'field_name' => 'field_crm_job_title',
       'entity_type' => 'crm_contact',
       'bundle' => 'crm_person',
-      'label' => t('Job Title'),
+      'label' => t('Job title'),
       'required' => FALSE,
       'widget' => array('type' => 'text_textfield'),
     ),
@@ -2424,5 +2424,28 @@ function drop_crm_update_1039() {
   if ($instance && $instance['widget']['type'] === 'entityreference_autocomplete' && module_exists('inline_entity_form')) {
     $instance['widget'] = _drop_crm_employer_widget();
     field_update_instance($instance);
+  }
+}
+
+/**
+ * Use sentence case for the person name and job title field labels.
+ *
+ * Fresh installs create the new labels; this renames existing instances only
+ * where the label is still the old default, so a label a site changed is left
+ * alone.
+ */
+function drop_crm_update_1040() {
+  $labels = array(
+    'field_crm_first_name' => array('First Name', 'First name'),
+    'field_crm_last_name' => array('Last Name', 'Last name'),
+    'field_crm_middle_name' => array('Middle Name', 'Middle name'),
+    'field_crm_job_title' => array('Job Title', 'Job title'),
+  );
+  foreach ($labels as $field_name => $pair) {
+    $instance = field_read_instance('crm_contact', $field_name, 'crm_person');
+    if ($instance && $instance['label'] === $pair[0]) {
+      $instance['label'] = $pair[1];
+      field_update_instance($instance);
+    }
   }
 }
