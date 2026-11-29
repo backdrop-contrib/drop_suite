@@ -203,9 +203,17 @@ a.crm-hero-tag:hover {
   flex: 1;
 }
 
-/* Disclosure arrow via CSS */
+/* Disclosure arrow via CSS. The resets (position through transform) undo the
+   triangle some themes draw on details > summary::before (Opera does), so the
+   two never merge into one broken arrow. */
 .crm-section-summary::before {
   content: '\25B6';
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  border: 0;
+  transform: none;
   font-size: 0.65em;
   color: #888;
   flex-shrink: 0;
