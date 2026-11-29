@@ -668,31 +668,36 @@ function drop_start_step_modules($form, &$form_state) {
 
   if (!empty($dep_survey['missing'])) {
     $installer_available = module_exists('installer');
+    // Group by Drop module, so the choice reads "to use X, download Y" and
+    // people only fetch what the modules they pick need.
     $items = array();
-    foreach ($dep_survey['missing'] as $name => $info) {
-      if ($installer_available) {
-        $link = l(t('Find in the project installer'), 'drop/start/find-module/' . $name, array(
-          'attributes' => array('target' => '_blank'),
-        ));
+    foreach (_drop_start_step_modules_missing_by_module() as $label => $deps) {
+      $links = array();
+      foreach ($deps as $dep) {
+        if ($installer_available) {
+          $link = l(t('Find in the project installer'), 'drop/start/find-module/' . $dep, array(
+            'attributes' => array('target' => '_blank'),
+          ));
+        }
+        else {
+          $link = l(t('Find on backdropcms.org'), 'https://backdropcms.org/project/' . $dep, array(
+            'external'   => TRUE,
+            'attributes' => array('target' => '_blank'),
+          ));
+        }
+        $links[] = '<code>' . check_plain($dep) . '</code> (' . $link . ')';
       }
-      else {
-        $link = l(t('Find on backdropcms.org'), 'https://backdropcms.org/project/' . $name, array(
-          'external'   => TRUE,
-          'attributes' => array('target' => '_blank'),
-        ));
-      }
-      $items[] = t('<strong>@label</strong> — required by: @by. !link', array(
-        '@label' => $info['label'],
-        '@by'    => implode(', ', array_unique($info['needed_by'])),
-        '!link'  => $link,
+      $items[] = t('<strong>@label</strong> needs !list', array(
+        '@label' => $label,
+        '!list'  => implode(', ', $links),
       ));
     }
     $subform['deps_missing'] = array(
       '#type'        => 'fieldset',
-      '#title'       => t('Not on this site yet — required by some modules'),
+      '#title'       => t('Modules that need extra downloads'),
       '#description' => $installer_available
-        ? t('The Drop Suite modules named below cannot be enabled until these contrib projects are installed on this site. Skip any whose Drop Suite module you do not plan to use. Each link opens the project installer with the module name pre-filled in a new tab — install from there, then come back to this step.')
-        : t('The Drop Suite modules named below cannot be enabled until these contrib projects are installed on this site. Skip any whose Drop Suite module you do not plan to use. Find and install each one, then come back to this step.'),
+        ? t('These Drop Suite modules cannot be enabled until the contrib projects listed with them are installed on this site. Skip any module you do not plan to use. Each link opens the project installer with the project name pre-filled in a new tab — install from there, then come back to this step.')
+        : t('These Drop Suite modules cannot be enabled until the contrib projects listed with them are installed on this site. Skip any module you do not plan to use. Find and install each project, then come back to this step.'),
     );
     $subform['deps_missing']['list'] = array(
       '#markup' => theme('item_list', array('items' => $items)),
@@ -823,6 +828,33 @@ function _drop_start_step_modules_missing_requirements($machine) {
   }
   sort($missing);
   return $missing;
+}
+
+/**
+ * Groups missing contrib projects by the Drop module that needs them.
+ *
+ * @return array
+ *   Keyed by the Drop module's human name, each value a sorted list of
+ *   contrib project names that are not on this site. Modules with nothing
+ *   missing are left out.
+ */
+function _drop_start_step_modules_missing_by_module() {
+  $drop_modules = drop_suite_get_drop_module_names();
+  $groups = array();
+  foreach (array_keys($drop_modules) as $machine) {
+    $missing = array();
+    foreach (_drop_start_step_modules_missing_requirements($machine) as $dep) {
+      // Skip inter-Drop dependencies; those are not contrib downloads.
+      if (!isset($drop_modules[$dep])) {
+        $missing[] = $dep;
+      }
+    }
+    if ($missing) {
+      $groups[_drop_start_module_label($machine)] = $missing;
+    }
+  }
+  ksort($groups);
+  return $groups;
 }
 
 /**
