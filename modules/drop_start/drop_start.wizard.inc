@@ -681,7 +681,7 @@ function drop_start_step_modules($form, &$form_state) {
           'attributes' => array('target' => '_blank'),
         ));
       }
-      $items[] = t('<strong>@label</strong> — needed if you want: @by. !link', array(
+      $items[] = t('<strong>@label</strong> — required by: @by. !link', array(
         '@label' => $info['label'],
         '@by'    => implode(', ', array_unique($info['needed_by'])),
         '!link'  => $link,
@@ -689,10 +689,10 @@ function drop_start_step_modules($form, &$form_state) {
     }
     $subform['deps_missing'] = array(
       '#type'        => 'fieldset',
-      '#title'       => t('Not on this site yet — download if needed'),
+      '#title'       => t('Not on this site yet — required by some modules'),
       '#description' => $installer_available
-        ? t('Some Drop Suite modules depend on separate contrib projects that are not yet on this site. You only need these if you plan to use the dependent Drop module. Each link below opens the project installer with the module name pre-filled in a new tab — install from there, then come back to this step.')
-        : t('Some Drop Suite modules depend on separate contrib projects that are not yet on this site. You only need these if you plan to use the dependent Drop module. Find and install each one, then come back to this step.'),
+        ? t('The Drop Suite modules named below cannot be enabled until these contrib projects are installed on this site. Skip any whose Drop Suite module you do not plan to use. Each link opens the project installer with the module name pre-filled in a new tab — install from there, then come back to this step.')
+        : t('The Drop Suite modules named below cannot be enabled until these contrib projects are installed on this site. Skip any whose Drop Suite module you do not plan to use. Find and install each one, then come back to this step.'),
     );
     $subform['deps_missing']['list'] = array(
       '#markup' => theme('item_list', array('items' => $items)),
