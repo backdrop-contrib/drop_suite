@@ -565,35 +565,31 @@ function drop_start_step_sample_content_submit($form, &$form_state) {
 // ---------------------------------------------------------------------------
 
 /**
- * Shows a summary of currently-enabled Drop modules, offers to enable any
- * contrib dependencies already downloaded on disk, and links out to the
- * dedicated modules page for the main enable/disable.
+ * Lets the admin pick which Drop Suite modules to enable.
  *
- * We intentionally don't embed the full modules form in-line: enabling
- * modules runs install hooks and rebuilds the menu, which doesn't play
- * nicely inside a wizard subform. What we DO embed is the one operation
- * that's safe and common in a fresh install — enabling already-downloaded
- * contrib dependencies so the scoped modules page can actually enable the
- * Drop modules that need them.
+ * One table of modules that are on this site but not enabled. Contrib
+ * modules that are already downloaded get enabled automatically with the
+ * Drop module that needs them (module_enable() resolves dependencies), so
+ * there is no separate checkbox list for them. Contrib projects that are NOT
+ * on the site are listed per Drop module in a collapsed fieldset, and flagged
+ * on the module's own row.
  */
 function drop_start_step_modules($form, &$form_state) {
   $subform = array();
 
   $subform['intro'] = array(
     '#markup' => '<h2>' . t('Enable Drop Suite modules') . '</h2>'
-      . '<p>' . t('Pick which Drop Suite modules you want on this site. You can always change your selection later from the same page.') . '</p>',
+      . '<p>' . t('Pick which Drop Suite modules you want on this site. You can always change your selection later from the Drop Suite modules page.') . '</p>',
   );
 
   $enabled_list = _drop_start_step_modules_enabled();
-
   if (!empty($enabled_list)) {
-    $items = array();
-    foreach ($enabled_list as $machine => $info) {
-      $items[] = '<strong>' . check_plain($info['name']) . '</strong> <small class="drop-start-module-machine">(' . check_plain($machine) . ')</small>';
+    $names = array();
+    foreach ($enabled_list as $info) {
+      $names[] = check_plain($info['name']);
     }
     $subform['enabled'] = array(
-      '#markup' => '<h3>' . t('Currently enabled') . '</h3>'
-        . theme('item_list', array('items' => $items)),
+      '#markup' => '<p class="drop-start-modules-enabled"><strong>' . t('Enabled:') . '</strong> ' . implode(', ', $names) . '</p>',
     );
   }
   else {
@@ -602,9 +598,9 @@ function drop_start_step_modules($form, &$form_state) {
     );
   }
 
-  // Drop Suite modules that are on this site but not yet enabled.
-  // drop_suite and drop_start are always filtered out since they're the
-  // required substrate — admin can't do without them mid-wizard.
+  // Drop Suite modules that are on this site but not yet enabled. Hidden
+  // modules (test helpers) are left out; drop_suite and drop_start are always
+  // filtered out since they are the required substrate.
   $drop_survey = _drop_start_step_modules_drop_survey();
   if (!empty($drop_survey['disabled'])) {
     $header = array(
@@ -620,16 +616,16 @@ function drop_start_step_modules($form, &$form_state) {
         ),
         'description' => array(
           'data' => check_plain($info['description'])
+            . _drop_start_step_modules_also_enables_note($machine)
             . _drop_start_step_modules_missing_note($machine),
         ),
       );
     }
-    $subform['drop_on_disk'] = array(
-      '#type'        => 'fieldset',
-      '#title'       => t('Drop Suite modules available to enable'),
-      '#description' => t('These Drop Suite modules are already on this site but not yet turned on. Check the ones you want, then click Continue.'),
+    $subform['available'] = array(
+      '#markup' => '<h3>' . t('Available to enable') . '</h3>'
+        . '<p>' . t('These modules are already on this site but not turned on. Check the ones you want, then click Continue.') . '</p>',
     );
-    $subform['drop_on_disk']['enable_drop_modules'] = array(
+    $subform['enable_drop_modules'] = array(
       '#type'    => 'tableselect',
       '#header'  => $header,
       '#options' => $rows,
@@ -637,43 +633,17 @@ function drop_start_step_modules($form, &$form_state) {
     );
   }
 
-  // Survey contrib dependencies of Drop Suite modules and narrate the
-  // state so the admin understands what Color Field / Book / Entity Plus
-  // / Entity Reference are, why they're listed, and whether they even
-  // matter (only needed if the Drop module that depends on them is
-  // actually wanted).
-  $dep_survey = _drop_start_step_modules_contrib_dep_survey();
-
-  if (!empty($dep_survey['disabled'])) {
-    $options = array();
-    foreach ($dep_survey['disabled'] as $name => $info) {
-      $options[$name] = t('@label — needed if you want: @by', array(
-        '@label' => $info['label'],
-        '@by'    => implode(', ', array_unique($info['needed_by'])),
-      ));
-    }
-    $subform['deps_on_disk'] = array(
-      '#type'        => 'fieldset',
-      '#title'       => t('Already downloaded — enable to use'),
-      '#description' => t('These contrib modules are already on this site but are turned off. Each one is only needed if you plan to use the Drop Suite module that depends on it. Check the ones you want and click Continue to turn them on — the Drop modules that need them will then be enable-able on the modules page below.'),
-    );
-    $subform['deps_on_disk']['enable_deps'] = array(
-      '#type'          => 'checkboxes',
-      '#title'         => t('Enable these modules'),
-      '#title_display' => 'invisible',
-      '#options'       => $options,
-      '#default_value' => array_keys($options),
-    );
-  }
-
-  if (!empty($dep_survey['missing'])) {
+  // Contrib projects that are not on the site, grouped by the Drop module
+  // that needs them. Collapsed unless a module just failed to enable.
+  $by_module = _drop_start_step_modules_missing_by_module();
+  if (!empty($by_module)) {
     $installer_available = module_exists('installer');
-    // Group by Drop module, so the choice reads "to use X, download Y" and
-    // people only fetch what the modules they pick need.
+    $projects = array();
     $items = array();
-    foreach (_drop_start_step_modules_missing_by_module() as $label => $deps) {
+    foreach ($by_module as $label => $deps) {
       $links = array();
       foreach ($deps as $dep) {
+        $projects[$dep] = TRUE;
         if ($installer_available) {
           $link = l(t('Find in the project installer'), 'drop/start/find-module/' . $dep, array(
             'attributes' => array('target' => '_blank'),
@@ -694,7 +664,12 @@ function drop_start_step_modules($form, &$form_state) {
     }
     $subform['deps_missing'] = array(
       '#type'        => 'fieldset',
-      '#title'       => t('Modules that need extra downloads'),
+      '#title'       => format_plural(count($projects),
+        'Needs extra downloads — 1 project is not installed',
+        'Needs extra downloads — @count projects are not installed'
+      ),
+      '#collapsible' => TRUE,
+      '#collapsed'   => !(isset($_GET['open']) && $_GET['open'] === 'missing'),
       '#description' => $installer_available
         ? t('These Drop Suite modules cannot be enabled until the contrib projects listed with them are installed on this site. Skip any module you do not plan to use. Each link opens the project installer with the project name pre-filled in a new tab — install from there, then come back to this step.')
         : t('These Drop Suite modules cannot be enabled until the contrib projects listed with them are installed on this site. Skip any module you do not plan to use. Find and install each project, then come back to this step.'),
@@ -704,47 +679,34 @@ function drop_start_step_modules($form, &$form_state) {
     );
   }
 
-  if (!empty($dep_survey['enabled']) && empty($dep_survey['disabled']) && empty($dep_survey['missing'])) {
-    $subform['deps_ok'] = array(
-      '#markup' => '<p><strong>' . t('✓ All contrib dependencies for Drop Suite modules are downloaded and enabled.') . '</strong></p>',
-    );
-  }
-
   $subform['go'] = array(
-    '#markup' => '<p>'
-      . l(t('Open the modules page'), 'drop/settings/modules', array(
-          'attributes' => array('class' => array('button', 'button-primary')),
-          'query' => backdrop_get_destination(),
-        ))
-      . '</p>'
-      . '<p class="description">' . t('The modules page opens in the same tab. After saving, return here with your browser\'s Back button (or revisit this wizard step) and click Continue.') . '</p>',
+    '#markup' => '<p class="description">' . t('Prefer the full list? Open the !link (it opens in this tab; come back and click Continue).', array(
+      '!link' => l(t('Drop Suite modules page'), 'drop/settings/modules', array(
+        'query' => backdrop_get_destination(),
+      )),
+    )) . '</p>',
   );
 
   return $subform;
 }
 
 /**
- * Custom submit: enable any contrib deps or Drop Suite modules the admin
- * checked, and stay on this step so the re-rendered page reflects the new
- * state.
+ * Custom submit: enable the Drop Suite modules the admin checked, and stay on
+ * this step so the re-rendered page reflects the new state.
  *
- * Both sets are fed to a single module_enable() call — Backdrop's enable
- * flow resolves the dependency graph, so a Drop module whose contrib dep
- * was checked in the same submit will pick up that dep correctly.
+ * module_enable() resolves the dependency graph, so already-downloaded
+ * contrib modules (and Drop modules) the selection needs come along. When a
+ * requirement is not on the site at all, nothing is enabled and the message
+ * says what to download.
  */
 function drop_start_step_modules_submit($form, &$form_state) {
-  $deps = !empty($form_state['values']['enable_deps'])
-    ? array_values(array_filter($form_state['values']['enable_deps']))
-    : array();
   $drop = !empty($form_state['values']['enable_drop_modules'])
     ? array_values(array_filter($form_state['values']['enable_drop_modules']))
     : array();
 
-  if (empty($deps) && empty($drop)) {
+  if (empty($drop)) {
     return;
   }
-
-  $to_enable = array_values(array_unique(array_merge($deps, $drop)));
 
   // module_enable() returns FALSE without saying why when a dependency is not
   // on this site, so check first and tell the person what to download.
@@ -760,35 +722,33 @@ function drop_start_step_modules_submit($form, &$form_state) {
     }
   }
   if ($problems) {
-    backdrop_set_message(t('Nothing was enabled. Download the missing modules (see "Not on this site yet" below), then try again.'), 'error');
+    backdrop_set_message(t('Nothing was enabled. Download the missing modules (see "Needs extra downloads" below), then try again.'), 'error');
     foreach ($problems as $problem) {
       backdrop_set_message($problem, 'error');
     }
     $form_state['drop_start_no_advance'] = TRUE;
-    $form_state['redirect'] = _drop_start_step_path('drop_start:modules');
+    // Reopen the collapsed "Needs extra downloads" fieldset.
+    $form_state['redirect'] = array(_drop_start_step_path('drop_start:modules'), array('query' => array('open' => 'missing')));
     return;
   }
 
-  if (!module_enable($to_enable)) {
+  $before = array_keys(module_list());
+  if (!module_enable($drop)) {
     backdrop_set_message(t('The modules could not be enabled: @list. Check that every module they depend on is on this site.', array(
-      '@list' => implode(', ', $to_enable),
+      '@list' => implode(', ', $drop),
     )), 'error');
   }
   else {
-    $messages = array();
-    if (!empty($deps)) {
-      $messages[] = format_plural(count($deps),
-        'Enabled 1 contrib dependency: @list.',
-        'Enabled @count contrib dependencies: @list.',
-        array('@list' => implode(', ', $deps))
-      );
-    }
-    if (!empty($drop)) {
-      $messages[] = format_plural(count($drop),
-        'Enabled 1 Drop Suite module: @list.',
-        'Enabled @count Drop Suite modules: @list.',
-        array('@list' => implode(', ', $drop))
-      );
+    $messages = array(format_plural(count($drop),
+      'Enabled 1 Drop Suite module: @list.',
+      'Enabled @count Drop Suite modules: @list.',
+      array('@list' => implode(', ', array_map('_drop_start_module_label', $drop)))
+    ));
+    $extra = array_diff(array_keys(module_list(TRUE)), $before, $drop);
+    if ($extra) {
+      $messages[] = t('Also enabled what they depend on: @list.', array(
+        '@list' => implode(', ', array_map('_drop_start_module_label', $extra)),
+      ));
     }
     backdrop_set_message(implode(' ', $messages));
   }
@@ -858,6 +818,33 @@ function _drop_start_step_modules_missing_by_module() {
 }
 
 /**
+ * Builds the "also enables X" line shown under a module in the enable table.
+ *
+ * Lists requirements that are on this site but not enabled yet; they are
+ * turned on together with the module.
+ *
+ * @return string
+ *   HTML, or an empty string when nothing else needs enabling.
+ */
+function _drop_start_step_modules_also_enables_note($machine) {
+  $all = system_rebuild_module_data();
+  if (empty($all[$machine])) {
+    return '';
+  }
+  $names = array();
+  foreach (array_keys($all[$machine]->requires) as $dep) {
+    if (!empty($all[$dep]) && empty($all[$dep]->status)) {
+      $names[] = check_plain(_drop_start_module_label($dep));
+    }
+  }
+  if (!$names) {
+    return '';
+  }
+  sort($names);
+  return '<br /><small>' . t('Also enables: @list', array('@list' => implode(', ', $names))) . '</small>';
+}
+
+/**
  * Builds the "needs X" warning shown under a module in the enable table.
  *
  * @return string
@@ -916,63 +903,14 @@ function _drop_start_step_modules_drop_survey() {
       $buckets['missing'][$machine] = array('name' => $machine, 'description' => '');
       continue;
     }
+    // Hidden modules (test helpers) are not offered to site architects.
+    if (!empty($all[$machine]->info['hidden'])) {
+      continue;
+    }
     $name = !empty($all[$machine]->info['name']) ? $all[$machine]->info['name'] : $machine;
     $desc = !empty($all[$machine]->info['description']) ? $all[$machine]->info['description'] : '';
     $bucket = !empty($all[$machine]->status) ? 'enabled' : 'disabled';
     $buckets[$bucket][$machine] = array('name' => $name, 'description' => $desc);
-  }
-  foreach ($buckets as $key => $_) {
-    ksort($buckets[$key]);
-  }
-  return $buckets;
-}
-
-/**
- * Surveys all non-Drop contrib deps referenced by Drop modules and buckets
- * them by current state:
- *   - enabled:  downloaded AND enabled on this site
- *   - disabled: downloaded but disabled (admin can flip here)
- *   - missing:  not downloaded (admin needs the project installer)
- *
- * Each bucket is keyed by module machine name, with {label, needed_by[]}.
- * 'needed_by' lists the Drop modules that depend on this contrib.
- *
- * Used by the Modules wizard step to narrate the dep situation clearly so
- * admins understand what each contrib is for and whether they even need it.
- */
-function _drop_start_step_modules_contrib_dep_survey() {
-  $drop_modules = drop_suite_get_drop_module_names();
-  $all = system_rebuild_module_data();
-  $buckets = array('enabled' => array(), 'disabled' => array(), 'missing' => array());
-
-  foreach (array_keys($drop_modules) as $drop_mod) {
-    if (empty($all[$drop_mod]) || empty($all[$drop_mod]->requires)) {
-      continue;
-    }
-    $drop_label = !empty($all[$drop_mod]->info['name']) ? $all[$drop_mod]->info['name'] : $drop_mod;
-    foreach (array_keys($all[$drop_mod]->requires) as $dep) {
-      // Skip inter-Drop dependencies — those aren't contrib concerns.
-      if (isset($drop_modules[$dep])) {
-        continue;
-      }
-      // Determine bucket.
-      if (empty($all[$dep])) {
-        $bucket = 'missing';
-        $label  = $dep;
-      }
-      elseif (!empty($all[$dep]->status)) {
-        $bucket = 'enabled';
-        $label  = !empty($all[$dep]->info['name']) ? $all[$dep]->info['name'] : $dep;
-      }
-      else {
-        $bucket = 'disabled';
-        $label  = !empty($all[$dep]->info['name']) ? $all[$dep]->info['name'] : $dep;
-      }
-      if (!isset($buckets[$bucket][$dep])) {
-        $buckets[$bucket][$dep] = array('label' => $label, 'needed_by' => array());
-      }
-      $buckets[$bucket][$dep]['needed_by'][] = $drop_label;
-    }
   }
   foreach ($buckets as $key => $_) {
     ksort($buckets[$key]);
