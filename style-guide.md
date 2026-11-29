@@ -522,9 +522,28 @@ Rules:
 - **Button text**: sentence case — "Add ticket", "Save", "Add contact".
   Not title case ("Add Ticket").
 
+### Grouping and arranging fields
+
+- **Name parts share one row** (prefix, first, middle, last, suffix), using a `drop-form-row` container. Other short, related fields go on one row too (birth date and gender, start and end date).
+- **Short option lists run horizontally.** Checkbox and radio lists of short labels (contact type, rating) get the `drop-inline-options` class on the field wrapper. Long labels or more than about ten options stay vertical.
+- **Put rarely used fields in a collapsed fieldset** (for example "Communication preferences"). Forms use `#type => 'fieldset'` with `#collapsible` and `#collapsed`, not `<details>` (see Collapsible Details).
+- **Main column holds what identifies the thing** (name, title, organization, type, rating, status note). The sidebar holds compact metadata (tags, groups, source, dates). Option lists that need width go in the main column, because the sidebar is only about 220px wide.
+- **Move fields into the layout in the form builder**, right after `field_attach_form()`, not in `#after_build`. Moving before `form_builder()` runs keeps the array parents correct for AJAX widgets (Inline Entity Form, "Add another item"). Fields you don't place stay below the layout at full width, so site-specific Field UI fields still appear.
+- **A note is a single line or a two-row textarea**, not a full-size editor. Set `#rows` on short notes.
+
+### Forms inside forms
+
+A form embedded in another (an Inline Entity Form) must not repeat the whole child form. Offer only the fields needed to create the thing (a name and a type) and let people finish it on its own page. Collapse it until someone asks to add one. Two sets of buttons on one page ("Create organization" / "Cancel" above "Save contact" / "Cancel") confuse people, so label the inner ones distinctly ("Add organization", "Discard").
+
+### Help text and labels
+
+- **Labels use sentence case** ("First name", "Job title"), matching button text.
+- **Add help text only when the label isn't enough.** A help line under every field doubles the form's height. Put legal or policy explanations in one line at the top of their fieldset, not under each checkbox.
+- **Don't reuse a label for different things on one form.** A "Status" note and an "Active" checkbox on the same form leave people guessing which is which.
+
 ### Current status
 
-_Last checked April 2026; it has not been updated since and may be out of date. Check the code before relying on it._
+_Last checked April 2026. The Person, Organization and Household rows (one shared form, `crm_contact_form()`) were rechecked on 2026-11-28; the other rows have not been and may be out of date. Check the code before relying on them._
 
 | Form            | Module       | Breadcrumbs | Layout     | Actions #weight | Cancel | CSS attached |
 |-----------------|--------------|-------------|------------|-----------------|--------|--------------|
@@ -532,9 +551,9 @@ _Last checked April 2026; it has not been updated since and may be out of date. 
 | Task            | droptasks    | No          | Single     | Needs fix       | Yes    | No           |
 | Goal            | dropgoals    | No          | Single     | Needs fix       | Yes    | Yes          |
 | Time Entry      | droptime     | No          | Single     | Needs fix       | Yes    | No           |
-| Person          | drop_crm      | No          | Single     | Yes (99)        | No     | No           |
-| Organization    | drop_crm      | No          | Single     | Yes (99)        | No     | No           |
-| Household       | drop_crm      | No          | Single     | Yes (99)        | No     | No           |
+| Person          | drop_crm      | Yes         | Two-column | Yes (99)        | Yes    | Yes          |
+| Organization    | drop_crm      | Yes         | Two-column | Yes (99)        | Yes    | Yes          |
+| Household       | drop_crm      | Yes         | Two-column | Yes (99)        | Yes    | Yes          |
 | Activity        | drop_crm      | No          | Single     | Needs fix       | No     | No           |
 | Project         | drop_suite    | No          | Single     | Needs fix       | Yes    | No           |
 
