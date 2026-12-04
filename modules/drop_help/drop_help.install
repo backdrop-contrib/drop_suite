@@ -1,0 +1,27 @@
+<?php
+/**
+ * @file
+ * Install, update and uninstall functions for Drop Help.
+ */
+
+/**
+ * Implements hook_install().
+ *
+ * Creates the guide book from the guide pages that enabled modules ship, when
+ * Drop Docs is enabled. Safe to run again: it only creates what is missing.
+ */
+function drop_help_install() {
+  if (module_exists('drop_docs')) {
+    drop_help_guide_ensure();
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ *
+ * Deliberately leaves the guide pages alone: people may have edited them.
+ */
+function drop_help_uninstall() {
+  // Per-person panel state in {users}.data is left in place too; it is small
+  // and harmless, and removing it would mean saving every account.
+}

@@ -1,0 +1,589 @@
+<?php
+/**
+ * @file
+ * Drop Help: optional help for Drop Suite.
+ *
+ * Three depths of help, all fed by one registry (hook_drop_help_info()):
+ * - Page help panels: a short "About this page" panel at the top of a page.
+ *   Open the first time, collapsed once a person clicks "Got it", and always
+ *   one click away.
+ * - "?" icons: a small icon next to one thing that opens a short explanation.
+ * - A guide book in Drop Docs (when Drop Docs is enabled) for the longer
+ *   explanations, created from hook_drop_help_guide_info().
+ *
+ * Help is never forced: nothing blocks a page and nothing has to be done in
+ * a particular order.
+ */
+
+/**
+ * Implements hook_config_info().
+ */
+function drop_help_config_info() {
+  $prefixes['drop_help.settings'] = array(
+    'label' => t('Drop Help settings'),
+    'group' => t('Configuration'),
+  );
+  return $prefixes;
+}
+
+/**
+ * Implements hook_permission().
+ */
+function drop_help_permission() {
+  return array(
+    'administer drop_help' => array(
+      'title' => t('Administer Drop Help'),
+      'description' => t('Turn help panels and icons on or off for the whole site and create the guide pages.'),
+    ),
+  );
+}
+
+/**
+ * Implements hook_menu().
+ */
+function drop_help_menu() {
+  $items['drop/help/settings'] = array(
+    'title' => 'Drop Help settings',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('drop_help_settings_form'),
+    'access arguments' => array('administer drop_help'),
+    'file' => 'drop_help.admin.inc',
+    'type' => MENU_CALLBACK,
+  );
+  $items['drop/help/panel/%'] = array(
+    'title' => 'Help panel',
+    'page callback' => 'drop_help_panel_state_page',
+    'page arguments' => array(3),
+    'access callback' => 'user_is_logged_in',
+    'file' => 'drop_help.pages.inc',
+    'type' => MENU_CALLBACK,
+  );
+  return $items;
+}
+
+/**
+ * Implements hook_drop_settings_info().
+ */
+function drop_help_drop_settings_info() {
+  return array(
+    'drop_help' => array(
+      'title' => t('Drop Help'),
+      'description' => t('Help panels, "?" icons and the guide pages.'),
+      'path' => 'drop/help/settings',
+      'permission' => 'administer drop_help',
+      'weight' => 45,
+    ),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Registry
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns every help item from enabled modules.
+ *
+ * Collected from hook_drop_help_info(), given defaults and a 'module' key,
+ * then passed through hook_drop_help_info_alter(). Kept for the request.
+ *
+ * @param bool $reset
+ *   TRUE to rebuild the list.
+ *
+ * @return array
+ *   Help items keyed by id.
+ */
+function drop_help_items($reset = FALSE) {
+  $items = &backdrop_static(__FUNCTION__);
+  if ($reset) {
+    $items = NULL;
+  }
+  if (!isset($items)) {
+    $items = array();
+    foreach (module_implements('drop_help_info') as $module) {
+      $found = module_invoke($module, 'drop_help_info');
+      if (!is_array($found)) {
+        continue;
+      }
+      foreach ($found as $id => $item) {
+        $items[$id] = $item + array(
+          'type' => 'page',
+          'title' => '',
+          'text' => '',
+          'paths' => array(),
+          'form' => array(),
+          'guide' => '',
+          'permission' => '',
+          'weight' => 0,
+          'module' => $module,
+        );
+      }
+    }
+    backdrop_alter('drop_help_info', $items);
+  }
+  return $items;
+}
+
+/**
+ * Returns the guide pages declared by enabled modules.
+ *
+ * @return array
+ *   Guide pages keyed by id, each with a 'module' key.
+ */
+function drop_help_guide_pages() {
+  $pages = array();
+  foreach (module_implements('drop_help_guide_info') as $module) {
+    $found = module_invoke($module, 'drop_help_guide_info');
+    if (!is_array($found)) {
+      continue;
+    }
+    foreach ($found as $id => $page) {
+      $pages[$id] = $page + array(
+        'title' => $id,
+        'body' => '',
+        'parent' => '',
+        'weight' => 0,
+        'module' => $module,
+      );
+    }
+  }
+  return $pages;
+}
+
+/**
+ * Cleans help text for output.
+ *
+ * @param string $text
+ *   The help text.
+ *
+ * @return string
+ *   Text with only links, emphasis and code left as markup.
+ */
+function drop_help_filter_text($text) {
+  return filter_xss((string) $text, array('a', 'em', 'strong', 'code'));
+}
+
+/**
+ * Tells whether the current person may see a help item.
+ *
+ * @param array $item
+ *   A help item.
+ *
+ * @return bool
+ */
+function drop_help_item_access(array $item) {
+  return empty($item['permission']) || user_access($item['permission']);
+}
+
+/**
+ * Returns a short fingerprint of an item's wording.
+ *
+ * Saved with a collapsed panel, so a panel whose text changes opens again.
+ *
+ * @param array $item
+ *   A help item.
+ *
+ * @return string
+ *   Eight hex characters.
+ */
+function drop_help_item_hash(array $item) {
+  return substr(md5($item['title'] . '|' . $item['text']), 0, 8);
+}
+
+// ---------------------------------------------------------------------------
+// Guide links
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns the path of a guide page the current person can read.
+ *
+ * @param string $guide_id
+ *   A guide page id from hook_drop_help_guide_info().
+ *
+ * @return string|false
+ *   The node path, or FALSE when Drop Docs is off, the page has not been
+ *   created, or the person can't view it.
+ */
+function drop_help_guide_path($guide_id) {
+  if (!$guide_id || !module_exists('drop_docs')) {
+    return FALSE;
+  }
+  $pages = config_get('drop_help.settings', 'guide_pages');
+  if (empty($pages[$guide_id])) {
+    return FALSE;
+  }
+  $node = node_load((int) $pages[$guide_id]);
+  if (!$node || !node_access('view', $node)) {
+    return FALSE;
+  }
+  return 'node/' . $node->nid;
+}
+
+/**
+ * Creates the guide book and any guide pages that are missing.
+ *
+ * Needs Drop Docs. Pages that already exist are never changed, so edits made
+ * on a site stay. A page whose node was deleted is created again.
+ *
+ * @return array
+ *   Counts keyed 'created' and 'skipped'.
+ */
+function drop_help_guide_ensure() {
+  $result = array('created' => 0, 'skipped' => 0);
+  if (!module_exists('drop_docs') || !module_exists('book')) {
+    return $result;
+  }
+  $types = node_type_get_types();
+  if (!isset($types['doc'])) {
+    return $result;
+  }
+  $declared = drop_help_guide_pages();
+  if (!$declared) {
+    return $result;
+  }
+
+  $config = config('drop_help.settings');
+  $known = $config->get('guide_pages');
+  $known = is_array($known) ? $known : array();
+
+  // Forget pages whose nodes no longer exist.
+  foreach ($known as $id => $nid) {
+    if (!node_load((int) $nid)) {
+      unset($known[$id]);
+    }
+  }
+
+  // The book root.
+  $bid = (int) $config->get('guide_book');
+  $root = $bid ? node_load($bid) : FALSE;
+  if (!$root) {
+    $root = new Node();
+    $root->type = 'doc';
+    $root->title = t('Drop Suite Guide');
+    $root->language = LANGUAGE_NONE;
+    $root->uid = 1;
+    $root->status = 1;
+    $root->body[LANGUAGE_NONE][0] = array(
+      'value' => '<p>' . t('A short guide to Drop Suite. Edit these pages to fit how your team works.') . '</p>',
+      'format' => 'filtered_html',
+    );
+    $root->book = _book_link_defaults('new');
+    $root->book['bid'] = 'new';
+    node_save($root);
+    $bid = (int) $root->book['bid'];
+    $config->set('guide_book', $bid);
+    $root = node_load($bid, NULL, TRUE);
+  }
+
+  // Create pages, parents first. Loop until a pass creates nothing.
+  do {
+    $progress = FALSE;
+    foreach ($declared as $id => $page) {
+      if (isset($known[$id])) {
+        continue;
+      }
+      $plid = NULL;
+      if (empty($page['parent']) || !isset($declared[$page['parent']])) {
+        $plid = $root->book['mlid'];
+      }
+      elseif (isset($known[$page['parent']])) {
+        $parent = node_load((int) $known[$page['parent']], NULL, TRUE);
+        $plid = !empty($parent->book['mlid']) ? $parent->book['mlid'] : NULL;
+      }
+      if (!$plid) {
+        continue;
+      }
+      $file = backdrop_get_path('module', $page['module']) . '/' . $page['body'];
+      $body = is_file($file) ? file_get_contents($file) : FALSE;
+      if ($body === FALSE) {
+        watchdog('drop_help', 'Guide page %id has no body file at %file.', array('%id' => $id, '%file' => $file), WATCHDOG_WARNING);
+        $declared[$id]['body'] = '';
+        $known[$id] = 0;
+        $result['skipped']++;
+        continue;
+      }
+      $node = new Node();
+      $node->type = 'doc';
+      $node->title = $page['title'];
+      $node->language = LANGUAGE_NONE;
+      $node->uid = 1;
+      $node->status = 1;
+      $node->body[LANGUAGE_NONE][0] = array('value' => $body, 'format' => 'filtered_html');
+      $node->book = array(
+        'bid' => $bid,
+        'plid' => $plid,
+        'weight' => (int) $page['weight'],
+      );
+      node_save($node);
+      $known[$id] = (int) $node->nid;
+      $result['created']++;
+      $progress = TRUE;
+    }
+  } while ($progress);
+
+  // Pages with a missing body file were marked 0 above only to stop the loop;
+  // don't keep the marker, so they are tried again next time.
+  foreach ($known as $id => $nid) {
+    if (!$nid) {
+      unset($known[$id]);
+    }
+  }
+  $config->set('guide_pages', $known);
+  $config->save();
+  return $result;
+}
+
+/**
+ * Implements hook_modules_enabled().
+ *
+ * Adds guide pages for a module enabled after Drop Help, or when Drop Docs
+ * is enabled after it.
+ */
+function drop_help_modules_enabled($modules) {
+  if (module_exists('drop_docs')) {
+    drop_help_guide_ensure();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Page help panels
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns the page help items that match the current path.
+ *
+ * @return array
+ *   Help items, sorted by weight.
+ */
+function drop_help_page_items_for_path() {
+  $path = current_path();
+  $matches = array();
+  foreach (drop_help_items() as $id => $item) {
+    if ($item['type'] !== 'page' || empty($item['paths']) || !drop_help_item_access($item)) {
+      continue;
+    }
+    if (backdrop_match_path($path, implode("\n", (array) $item['paths']))) {
+      $matches[$id] = $item;
+    }
+  }
+  uasort($matches, function ($a, $b) {
+    return (int) $a['weight'] - (int) $b['weight'];
+  });
+  return $matches;
+}
+
+/**
+ * Tells whether a person has collapsed a panel (and the text is unchanged).
+ *
+ * @param string $id
+ *   The help item id.
+ * @param string $hash
+ *   The item's current fingerprint.
+ * @param object|null $account
+ *   The person; defaults to the current one.
+ *
+ * @return bool
+ */
+function drop_help_panel_is_collapsed($id, $hash, $account = NULL) {
+  if ($account === NULL) {
+    global $user;
+    $account = $user;
+  }
+  return !empty($account->data['drop_help']['collapsed'][$id])
+    && $account->data['drop_help']['collapsed'][$id] === $hash;
+}
+
+/**
+ * Builds the HTML for a page help panel.
+ *
+ * Uses the shared Drop Suite details pattern. Open until collapsed. The
+ * "Got it" link works without JavaScript; drop_help.js saves in place.
+ *
+ * @param string $id
+ *   The help item id.
+ * @param array $item
+ *   The help item.
+ *
+ * @return string
+ */
+function drop_help_panel_markup($id, array $item) {
+  $hash = drop_help_item_hash($item);
+  $open = !drop_help_panel_is_collapsed($id, $hash);
+  $query = array('h' => $hash, 'token' => backdrop_get_token('drop_help'));
+  $state_url = url('drop/help/panel/' . rawurlencode($id), array('query' => $query));
+  $gotit_url = url('drop/help/panel/' . rawurlencode($id), array(
+    'query' => $query + array('state' => 'collapsed', 'destination' => current_path()),
+  ));
+
+  $html = '<details class="drop-details drop-help-panel" data-drop-help-url="' . check_plain($state_url) . '"' . ($open ? ' open' : '') . '>';
+  $html .= '<summary class="drop-details-summary">';
+  $html .= '<span class="drop-help-mark" aria-hidden="true">?</span> ' . t('About this page');
+  if ($item['title'] !== '') {
+    $html .= ' — ' . check_plain($item['title']);
+  }
+  $html .= '</summary>';
+  $html .= '<div class="drop-details-body">';
+  $html .= '<p>' . drop_help_filter_text($item['text']) . '</p>';
+  $guide = drop_help_guide_path($item['guide']);
+  if ($guide) {
+    $html .= '<p class="drop-help-more">' . l(t('Read more in the guide'), $guide) . '</p>';
+  }
+  $html .= '<p class="drop-help-actions"><a class="drop-help-gotit" href="' . check_plain($gotit_url) . '">' . t('Got it') . '</a></p>';
+  $html .= '</div></details>';
+  return $html;
+}
+
+/**
+ * Implements hook_block_view_MODULE_DELTA_alter() for the main content block.
+ *
+ * Puts the help panel for the current path just under the page title, above
+ * the page's own content, so it works on any layout and theme.
+ */
+function drop_help_block_view_system_main_alter(&$data, $block) {
+  global $user;
+  if (!$user->uid || empty($data) || !config_get('drop_help.settings', 'panels_enabled')) {
+    return;
+  }
+  if (!backdrop_is_html()) {
+    return;
+  }
+  $markup = '';
+  foreach (drop_help_page_items_for_path() as $id => $item) {
+    $markup .= drop_help_panel_markup($id, $item);
+  }
+  if ($markup === '') {
+    return;
+  }
+  // Wrap the page content instead of adding to it: a render array that
+  // already has #markup would ignore a child element.
+  $page_content = $data['content'];
+  if (!is_array($page_content)) {
+    $page_content = array('#markup' => $page_content);
+  }
+  $data['content'] = array(
+    'drop_help' => array(
+      '#markup' => '<div class="drop-help-panels">' . $markup . '</div>',
+      '#weight' => -1000,
+    ),
+    'page' => $page_content,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// "?" icons
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns a "?" icon that opens the help for an item.
+ *
+ * Plain markup (no button or SVG), so it also survives inside form labels,
+ * which Backdrop filters. Keyboard friendly: it is focusable and opens with
+ * Enter or Space. Without JavaScript the text is the hover title.
+ *
+ * @param string $id
+ *   The help item id (type 'item').
+ *
+ * @return string
+ *   HTML, or an empty string when icons are off, the item is unknown or the
+ *   person may not see it.
+ */
+function drop_help_icon($id) {
+  static $counter = 0;
+  if (!config_get('drop_help.settings', 'icons_enabled')) {
+    return '';
+  }
+  $items = drop_help_items();
+  if (empty($items[$id]) || !drop_help_item_access($items[$id])) {
+    return '';
+  }
+  $item = $items[$id];
+  $counter++;
+  $tip_id = 'drop-help-tip-' . $counter;
+  $text = drop_help_filter_text($item['text']);
+  $plain = trim(preg_replace('/\s+/', ' ', strip_tags($text)));
+  $tip = '<span class="drop-help-tip" id="' . $tip_id . '" role="tooltip" hidden>' . $text;
+  $guide = drop_help_guide_path($item['guide']);
+  if ($guide) {
+    $tip .= ' ' . l(t('Read more in the guide'), $guide);
+  }
+  $tip .= '</span>';
+  return '<span class="drop-help-icon-wrap">'
+    . '<span class="drop-help-icon" role="button" tabindex="0" aria-expanded="false" aria-controls="' . $tip_id . '" title="' . check_plain($plain) . '">'
+    . '<span aria-hidden="true">?</span><span class="element-invisible">' . t('Help') . '</span></span>'
+    . $tip
+    . '</span>';
+}
+
+/**
+ * Implements hook_form_alter().
+ *
+ * Adds "?" icons to the labels of the form elements that help items name in
+ * their 'form' key.
+ */
+function drop_help_form_alter(&$form, &$form_state, $form_id) {
+  if (!config_get('drop_help.settings', 'icons_enabled')) {
+    return;
+  }
+  foreach (drop_help_items() as $id => $item) {
+    if ($item['type'] !== 'item' || empty($item['form']['form_id']) || empty($item['form']['element'])) {
+      continue;
+    }
+    if (!in_array($form_id, (array) $item['form']['form_id'])) {
+      continue;
+    }
+    $icon = drop_help_icon($id);
+    if ($icon === '') {
+      continue;
+    }
+    foreach ((array) $item['form']['element'] as $name) {
+      $target = NULL;
+      if (isset($form[$name]['#title']) && $form[$name]['#title'] !== '') {
+        $target = &$form[$name];
+      }
+      elseif (isset($form[$name][LANGUAGE_NONE]['#title']) && $form[$name][LANGUAGE_NONE]['#title'] !== '') {
+        $target = &$form[$name][LANGUAGE_NONE];
+      }
+      if ($target !== NULL) {
+        $target['#title'] .= ' ' . $icon;
+      }
+      unset($target);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Person preferences
+// ---------------------------------------------------------------------------
+
+/**
+ * Implements hook_form_FORM_ID_alter() for the person edit form.
+ *
+ * Lets a person bring all collapsed help panels back.
+ */
+function drop_help_form_user_profile_form_alter(&$form, &$form_state, $form_id) {
+  $form['drop_help_prefs'] = array(
+    '#type' => 'fieldset',
+    '#title' => t('Help'),
+    '#weight' => 6,
+  );
+  $form['drop_help_prefs']['drop_help_reset'] = array(
+    '#type' => 'checkbox',
+    '#title' => t('Show all help panels again'),
+    '#description' => t('Opens the "About this page" panels you have collapsed.'),
+    '#default_value' => 0,
+  );
+}
+
+/**
+ * Implements hook_user_presave().
+ *
+ * Clears the saved panel state when the "Show all help panels again" box was
+ * ticked. The form value is a property on the account, so it is removed.
+ */
+function drop_help_user_presave($account) {
+  if (!empty($account->drop_help_reset)) {
+    if (!empty($account->data) && is_array($account->data)) {
+      unset($account->data['drop_help']);
+    }
+  }
+  unset($account->drop_help_reset);
+}

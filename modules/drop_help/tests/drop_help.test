@@ -1,0 +1,325 @@
+<?php
+/**
+ * @file
+ * Tests for the Drop Help module.
+ */
+
+/**
+ * Shared helpers for the Drop Help tests.
+ */
+abstract class DropHelpTestBase extends BackdropWebTestCase {
+
+  /** @var object A person who can see the CRM pages and the guide. */
+  protected $adminUser;
+
+  /**
+   * Returns the state-saving URL printed in the first help panel on a page.
+   */
+  protected function panelStateUrl() {
+    $matches = array();
+    $found = preg_match('/data-drop-help-url="([^"]+)"/', $this->backdropGetContent(), $matches);
+    $this->assertTrue($found, 'The page has a help panel with a state URL.');
+    return $found ? html_entity_decode($matches[1], ENT_QUOTES) : '';
+  }
+
+  /**
+   * Requests a URL that was printed in the page, with extra query values.
+   *
+   * backdropGet() wants a path and options, so the URL is split first.
+   */
+  protected function getPageUrl($url, array $extra = array()) {
+    $parts = parse_url($url);
+    $query = array();
+    if (!empty($parts['query'])) {
+      parse_str($parts['query'], $query);
+    }
+    $path = ltrim(isset($parts['path']) ? $parts['path'] : '', '/');
+    return $this->backdropGet($path, array('query' => $extra + $query));
+  }
+
+  /**
+   * Counts help panels on the current page that are open.
+   */
+  protected function openPanelCount() {
+    return preg_match_all('/<details class="drop-details drop-help-panel"[^>]* open/', $this->backdropGetContent());
+  }
+
+  /**
+   * Reads a person's saved help data, bypassing caches.
+   */
+  protected function savedHelpData($uid) {
+    $account = user_load($uid, TRUE);
+    return !empty($account->data['drop_help']) ? $account->data['drop_help'] : array();
+  }
+}
+
+/**
+ * Panels, icons, person preferences and settings, with Drop Docs enabled.
+ */
+class DropHelpTest extends DropHelpTestBase {
+
+  public static function getInfo() {
+    return array(
+      'name' => 'Drop Help',
+      'description' => 'Help panels open first and stay collapsed after Got it, reopen when the text changes; icons; settings; the guide book.',
+      'group' => 'Drop Help',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp('drop_suite', 'book', 'drop_docs', 'drop_help', 'drop_help_test');
+    $this->adminUser = $this->backdropCreateUser(array(
+      'access content',
+      'administer drop_help',
+      'view drop docs book content',
+    ));
+    $this->backdropLogin($this->adminUser);
+  }
+
+  /**
+   * A panel is open the first time and stays collapsed after Got it.
+   */
+  public function testPanelOpenThenCollapsed() {
+    $this->backdropGet('drop/help-test');
+    $this->assertRaw('drop-help-panel', 'The help panel shows on its page.');
+    $this->assertRaw('About this page', 'The panel has its heading.');
+    $this->assertEqual($this->openPanelCount(), 1, 'The panel is open on the first visit.');
+
+    $url = $this->panelStateUrl();
+    $this->getPageUrl($url, array('state' => 'collapsed'));
+    $saved = $this->savedHelpData($this->adminUser->uid);
+    $this->assertTrue(!empty($saved['collapsed']['drop_help_test.page']), 'The collapsed state is saved for the person.');
+
+    $this->backdropGet('drop/help-test');
+    $this->assertRaw('drop-help-panel', 'A collapsed panel is still on the page, to open again.');
+    $this->assertEqual($this->openPanelCount(), 0, 'The panel is collapsed on the next visit.');
+
+    $this->getPageUrl($url, array('state' => 'open'));
+    $this->backdropGet('drop/help-test');
+    $this->assertEqual($this->openPanelCount(), 1, 'Opening the panel again is remembered.');
+  }
+
+  /**
+   * The no-JavaScript Got it link saves and goes back to the page.
+   */
+  public function testGotItLinkWithoutJavascript() {
+    $this->backdropGet('drop/help-test');
+    $matches = array();
+    preg_match('/class="drop-help-gotit" href="([^"]+)"/', $this->backdropGetContent(), $matches);
+    $this->assertTrue(!empty($matches[1]), 'The panel has a Got it link.');
+    $this->getPageUrl(html_entity_decode($matches[1], ENT_QUOTES));
+    $this->assertUrl('drop/help-test', array(), 'Got it returns to the page.');
+    $this->assertEqual($this->openPanelCount(), 0, 'The panel is collapsed after Got it.');
+  }
+
+  /**
+   * A collapsed panel opens again when its text changes.
+   */
+  public function testChangedTextReopensPanel() {
+    $account = user_load($this->adminUser->uid, TRUE);
+    $account->data = is_array($account->data) ? $account->data : array();
+    $account->data['drop_help']['collapsed']['drop_help_test.page'] = 'deadbeef';
+    $account->save();
+    $this->backdropGet('drop/help-test');
+    $this->assertEqual($this->openPanelCount(), 1, 'A panel collapsed under an older wording is open again.');
+  }
+
+  /**
+   * A bad token or an unknown panel saves nothing.
+   */
+  public function testStateNeedsTokenAndKnownPanel() {
+    $this->backdropGet('drop/help-test');
+    $url = $this->panelStateUrl();
+    $this->getPageUrl(preg_replace('/token=[^&]+/', 'token=wrong', $url), array('state' => 'collapsed'));
+    $this->assertEqual($this->savedHelpData($this->adminUser->uid), array(), 'A wrong token saves nothing.');
+
+    $this->getPageUrl(str_replace('drop_help_test.page', 'not.a.panel', $url), array('state' => 'collapsed'));
+    $this->assertEqual($this->savedHelpData($this->adminUser->uid), array(), 'An unknown panel saves nothing.');
+  }
+
+  /**
+   * Panels only show on matching paths, and a missing permission hides one.
+   */
+  public function testPanelPathsAndPermission() {
+    $this->backdropGet('drop/help-test');
+    $this->assertText('Panel text for the test page.', 'The panel shows on its page.');
+    $this->assertNoText('Restricted panel text.', 'A panel for another path does not show here.');
+
+    $this->backdropGet('drop/help-test/restricted');
+    $this->assertText('Restricted panel text.', 'The restricted panel shows for someone with the permission.');
+    $this->assertNoText('Panel text for the test page.', 'The first panel does not show on the other path.');
+
+    $viewer = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($viewer);
+    $this->backdropGet('drop/help-test/restricted');
+    $this->assertNoText('Restricted panel text.', 'Someone without the permission does not see it.');
+    $this->backdropGet('drop/help-test');
+    $this->assertText('Panel text for the test page.', 'They still see panels they are allowed.');
+  }
+
+  /**
+   * "?" icons are added to the declared form labels.
+   */
+  public function testIconsOnContactForm() {
+    $this->backdropGet('drop/help-test/form');
+    $this->assertResponse(200);
+    $this->assertRaw('drop-help-icon', 'The form has "?" icons.');
+    $this->assertRaw('Icon text for the name', 'The icon has its text.');
+
+    config_set('drop_help.settings', 'icons_enabled', FALSE);
+    $this->backdropGet('drop/help-test/form');
+    $this->assertNoRaw('drop-help-icon', 'No icons when they are switched off.');
+  }
+
+  /**
+   * The site-wide switch hides the panels.
+   */
+  public function testPanelsCanBeSwitchedOff() {
+    $this->backdropPost('drop/help/settings', array('panels_enabled' => FALSE, 'icons_enabled' => TRUE), t('Save settings'));
+    $this->assertText('Settings saved.');
+    $this->backdropGet('drop/help-test');
+    $this->assertNoRaw('drop-help-panel', 'No panels when they are switched off.');
+  }
+
+  /**
+   * Ticking "Show all help panels again" clears a person's saved state.
+   */
+  public function testResetFromAccountForm() {
+    $account = user_load($this->adminUser->uid, TRUE);
+    $account->data = is_array($account->data) ? $account->data : array();
+    $account->data['drop_help']['collapsed']['drop_help_test.page'] = 'abcd1234';
+    $account->save();
+    $this->assertTrue(!empty($this->savedHelpData($this->adminUser->uid)), 'State saved before the reset.');
+
+    $this->backdropPost('user/' . $this->adminUser->uid . '/edit', array('drop_help_reset' => TRUE), t('Save'));
+    $this->assertEqual($this->savedHelpData($this->adminUser->uid), array(), 'The reset clears the saved panels.');
+  }
+
+  /**
+   * The guide book and pages are created, kept when edited, and re-created if deleted.
+   */
+  public function testGuideBook() {
+    $config = config('drop_help.settings');
+    $book = (int) $config->get('guide_book');
+    $pages = $config->get('guide_pages');
+    $this->assertTrue($book > 0, 'Enabling Drop Help created the guide book.');
+    $this->assertEqual(count($pages), 3, 'All three guide pages were created.');
+    $this->assertEqual(node_load($book)->title, 'Drop Suite Guide', 'The book is called Drop Suite Guide.');
+
+    $result = drop_help_guide_ensure();
+    $this->assertEqual($result['created'], 0, 'Running it again creates nothing.');
+
+    // An edited page is never overwritten.
+    $node = node_load((int) $pages['test-guide-child'], NULL, TRUE);
+    $node->body[LANGUAGE_NONE][0]['value'] = '<p>Our own words.</p>';
+    node_save($node);
+    drop_help_guide_ensure();
+    $this->assertEqual(node_load((int) $pages['test-guide-child'], NULL, TRUE)->body[LANGUAGE_NONE][0]['value'], '<p>Our own words.</p>', 'An edited guide page is kept.');
+
+    // A deleted page comes back.
+    node_delete((int) $pages['test-guide-two']);
+    $result = drop_help_guide_ensure();
+    $this->assertEqual($result['created'], 1, 'A deleted guide page is created again.');
+
+    // Panels link to the guide.
+    $this->backdropGet('drop/help-test');
+    $this->assertText('Read more in the guide', 'The panel links to the guide.');
+  }
+
+  /**
+   * The settings page can create missing guide pages.
+   */
+  public function testSettingsCreatesMissingGuidePages() {
+    $pages = config_get('drop_help.settings', 'guide_pages');
+    node_delete((int) $pages['test-guide-child']);
+    $this->backdropGet('drop/help/settings');
+    $this->assertText('1 guide page has not been created yet.');
+    $this->backdropPost('drop/help/settings', array(), t('Create missing guide pages'));
+    $this->assertText('Created 1 guide page.');
+  }
+}
+
+/**
+ * Drop Help without Drop Docs: panels and icons work, the guide does not.
+ */
+class DropHelpWithoutDocsTest extends DropHelpTestBase {
+
+  public static function getInfo() {
+    return array(
+      'name' => 'Drop Help without Drop Docs',
+      'description' => 'Panels and icons work on their own; no guide pages or guide links without Drop Docs.',
+      'group' => 'Drop Help',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp('drop_suite', 'drop_help', 'drop_help_test');
+    $this->adminUser = $this->backdropCreateUser(array(
+      'access content',
+      'administer drop_help',
+    ));
+    $this->backdropLogin($this->adminUser);
+  }
+
+  /**
+   * Panels show without a guide link, and no guide is created.
+   */
+  public function testPanelsWorkWithoutDocs() {
+    $this->backdropGet('drop/help-test');
+    $this->assertRaw('drop-help-panel', 'The panel shows without Drop Docs.');
+    $this->assertNoText('Read more in the guide', 'There is no guide link without Drop Docs.');
+    $this->assertEqual((int) config_get('drop_help.settings', 'guide_book'), 0, 'No guide book exists.');
+    $result = drop_help_guide_ensure();
+    $this->assertEqual($result['created'], 0, 'Nothing is created without Drop Docs.');
+
+    $this->backdropGet('drop/help/settings');
+    $this->assertText('Enable Drop Docs to get a guide', 'The settings page explains the guide needs Drop Docs.');
+  }
+}
+
+/**
+ * Checks the help that Drop CRM ships, without enabling Drop CRM.
+ *
+ * Catches typos and missing guide files: every guide link points at a
+ * declared guide page, and every guide page has its body file.
+ */
+class DropHelpCrmDefinitionsTest extends BackdropUnitTestCase {
+
+  public static function getInfo() {
+    return array(
+      'name' => 'Drop Help: Drop CRM definitions',
+      'description' => 'Drop CRM help items are complete and its guide pages have body files.',
+      'group' => 'Drop Help',
+    );
+  }
+
+  public function testCrmHelpDefinitions() {
+    $dir = dirname(backdrop_get_filename('module', 'drop_crm'));
+    $this->assertTrue(is_file($dir . '/drop_crm.help.inc'), 'drop_crm.help.inc exists.');
+    include_once $dir . '/drop_crm.help.inc';
+    $items = _drop_crm_help_items();
+    $pages = _drop_crm_help_guide_pages();
+
+    $this->assertTrue(count($items) > 0, 'Drop CRM declares help items.');
+    foreach ($items as $id => $item) {
+      $this->assertTrue(strpos($id, 'drop_crm.') === 0, "Item $id is named after the module.");
+      $this->assertTrue(in_array($item['type'], array('page', 'item')), "Item $id has a known type.");
+      $this->assertTrue(!empty($item['text']), "Item $id has text.");
+      if ($item['type'] === 'page') {
+        $this->assertTrue(!empty($item['paths']), "Page item $id has paths.");
+      }
+      if (!empty($item['form'])) {
+        $this->assertTrue(!empty($item['form']['form_id']) && !empty($item['form']['element']), "Item $id names a form and an element.");
+      }
+      if (!empty($item['guide'])) {
+        $this->assertTrue(isset($pages[$item['guide']]), "Item $id links to a declared guide page.");
+      }
+    }
+    foreach ($pages as $id => $page) {
+      $this->assertTrue(is_file($dir . '/' . $page['body']), "Guide page $id has its body file.");
+      if (!empty($page['parent'])) {
+        $this->assertTrue(isset($pages[$page['parent']]), "Guide page $id has a declared parent.");
+      }
+    }
+  }
+}

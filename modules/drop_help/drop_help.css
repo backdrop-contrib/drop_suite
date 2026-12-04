@@ -1,0 +1,88 @@
+/**
+ * @file
+ * Drop Help: page panels and "?" icons. Uses Drop Suite's palette variables.
+ */
+
+.drop-help-panels {
+  margin: 0 0 1em;
+}
+
+.drop-help-panel {
+  margin-bottom: 0.5em;
+}
+
+.drop-help-panel .drop-details-body p {
+  margin: 0 0 0.5em;
+  max-width: 70em;
+}
+
+.drop-help-panel .drop-help-actions {
+  margin: 0.25em 0 0;
+}
+
+.drop-help-panel .drop-help-gotit {
+  font-size: 0.9em;
+}
+
+/* The round "?" mark, shared by the panel heading and the inline icon. */
+.drop-help-mark,
+.drop-help-icon {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1.4em;
+  height: 1.4em;
+  border: 1px solid var(--drop-primary, #1565c0);
+  border-radius: 50%;
+  color: var(--drop-primary, #1565c0);
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.25em;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.drop-help-icon-wrap {
+  position: relative;
+  display: inline-block;
+  margin-left: 0.25em;
+}
+
+.drop-help-icon {
+  cursor: pointer;
+  background: transparent;
+}
+
+.drop-help-icon:hover,
+.drop-help-icon:focus,
+.drop-help-icon[aria-expanded="true"] {
+  background: var(--drop-highlight, #e3f2fd);
+  outline: none;
+}
+
+.drop-help-icon:focus {
+  box-shadow: 0 0 0 2px var(--drop-primary, #1565c0);
+}
+
+.drop-help-tip {
+  position: absolute;
+  z-index: 50;
+  top: 1.8em;
+  left: -0.5em;
+  width: 20em;
+  max-width: 80vw;
+  padding: 0.6em 0.8em;
+  border: 1px solid var(--drop-border, #e0e0e0);
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  color: var(--drop-text, #222222);
+  font-size: 0.9rem;
+  font-weight: normal;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+}
+
+.drop-help-tip[hidden] {
+  display: none;
+}
