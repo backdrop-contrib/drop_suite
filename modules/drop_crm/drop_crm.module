@@ -1487,6 +1487,30 @@ function drop_crm_menu_alter(&$items) {
 }
 
 // ---------------------------------------------------------------------------
+// Help (optional Drop Help module)
+// ---------------------------------------------------------------------------
+
+/**
+ * Implements hook_drop_help_info().
+ *
+ * Help for the optional Drop Help module. See drop_crm.help.inc.
+ */
+function drop_crm_drop_help_info() {
+  module_load_include('inc', 'drop_crm', 'drop_crm.help');
+  return _drop_crm_help_items();
+}
+
+/**
+ * Implements hook_drop_help_guide_info().
+ *
+ * Guide pages for the optional Drop Help module. See drop_crm.help.inc.
+ */
+function drop_crm_drop_help_guide_info() {
+  module_load_include('inc', 'drop_crm', 'drop_crm.help');
+  return _drop_crm_help_guide_pages();
+}
+
+// ---------------------------------------------------------------------------
 // Views integration
 // ---------------------------------------------------------------------------
 
