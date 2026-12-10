@@ -214,11 +214,13 @@ GET-based filter forms with instant submit on select change.
 </form>
 ```
 
-- Wrap in `<div class="droptickets-filter-row">` alongside mode buttons and badges.
+- Wrap in `<div class="droptickets-filter-row">`. The row holds only filters and the badges that clear them. Page-wide actions (Project Mode, the unverified badge) go in the tabs row instead: the page callback hands them to `droptickets_section_nav_extra()`, which puts them before "+ New Ticket".
+- Options that change how a list looks rather than which items are in it (Show subtasks, Show tags) go in a **Display** menu (`_droptickets_display_menu_html()`), not as separate checkboxes or toggles in the filter row. It is a `<details>` button with a count of options switched on; each option is a link that flips it and keeps the filters. A page with only one such option can keep a single toggle button.
 - Status dropdown uses `<optgroup>` to organize: default "Active" option, then
   "By status" group, then "Other" group (All tickets, Imported, Discussions).
 - Default select option uses em-dash format: `— All projects —`.
 - Active tag filters show as a dismissible badge with `×` to clear.
+- Filter by person without a dropdown: a **My tickets** tab (`?assignee=me`, so one link works for everyone) and names in the Assignee column that link to that person's tickets. The active filter shows as an "Assigned to …" badge with `×`. Use `me` rather than a uid for the viewer's own link, so the tab lights up.
 - Hidden inputs to preserve persistent filters (e.g. tag filter kept across
   status changes).
 - Shared helper `_droptickets_status_select_html($selected)` builds the status
@@ -235,7 +237,7 @@ Each module's main page follows a consistent structure:
 2. **Attached CSS** for the module.
 3. **Filter bar** (if applicable) — status, project, search, toggles.
 4. **Project Mode button** (tickets) — enter/exit to freeze filters with a
-   persistent back-link on each item.
+   persistent back-link on each item. It sits in the tabs row, to the left of "+ New Ticket", not in the filter bar.
 5. **Content area** — table, list, or summary depending on the module.
 
 The section nav block (placed in the layout) provides sub-page links automatically.
