@@ -9,6 +9,7 @@
  */
 function drop_membership_entity_install() {
   _drop_membership_entity_relabel_member_id();
+  _drop_membership_entity_ensure_date_only_start();
 }
 
 /**
@@ -16,6 +17,13 @@ function drop_membership_entity_install() {
  */
 function drop_membership_entity_update_1000() {
   _drop_membership_entity_relabel_member_id();
+}
+
+/**
+ * Enter term start dates as a date only, where no choice has been saved.
+ */
+function drop_membership_entity_update_1001() {
+  _drop_membership_entity_ensure_date_only_start();
 }
 
 /**
@@ -50,3 +58,33 @@ function _drop_membership_entity_relabel_member_id() {
   }
 }
 
+/**
+ * Sets "Term start date entry" to "Date only" where none is saved yet.
+ *
+ * Only membership types whose settings have been saved are changed: storing
+ * a value in a never-saved type would hide Membership Entity's "using the
+ * default settings" notice. For those, the settings form preselects "Date
+ * only" instead (see drop_membership_entity_membership_entity_settings_alter()).
+ * A choice someone has saved is never changed.
+ */
+function _drop_membership_entity_ensure_date_only_start() {
+  if (!module_exists('membership_entity_term')) {
+    return;
+  }
+  if (module_exists('membership_entity_type')) {
+    foreach (membership_entity_type_load_multiple() as $type) {
+      if (!empty($type->data) && !isset($type->data['start_granularity'])) {
+        $type->data['start_granularity'] = 'day';
+        membership_entity_type_save($type);
+      }
+    }
+    return;
+  }
+  $config = config('membership_entity.settings');
+  $data = $config->get('membership_entity_settings');
+  if (!empty($data) && is_array($data) && !isset($data['start_granularity'])) {
+    $data['start_granularity'] = 'day';
+    $config->set('membership_entity_settings', $data);
+    $config->save();
+  }
+}

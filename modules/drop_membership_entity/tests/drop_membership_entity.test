@@ -408,6 +408,41 @@ class DropMembershipEntityWithoutDropPayTest extends DropMembershipEntityTestBas
   }
 
   /**
+   * Term start dates are entered as a date only unless someone chose otherwise.
+   */
+  public function testDateOnlyStartDefault() {
+    module_load_install('drop_membership_entity');
+    $admin = $this->backdropCreateUser(array('administer memberships', 'administer membership terms'));
+    $this->backdropLogin($admin);
+
+    // setUp() saved type settings without a choice, as on an existing site.
+    $this->backdropGet('admin/memberships/types/manage/membership');
+    $this->assertFieldChecked('edit-start-granularity-day', 'With no saved choice the settings form preselects "Date only".');
+
+    _drop_membership_entity_ensure_date_only_start();
+    $settings = config_get('membership_entity.settings', 'membership_entity_settings');
+    $this->assertEqual($settings['start_granularity'], 'day', 'The install helper stores "Date only" in saved settings that have no choice.');
+
+    $this->backdropGet('drop/memberships/add');
+    $this->assertFieldByName('membership_term[start][day]', NULL, 'The add form asks for the start date.');
+    $this->assertNoFieldByName('membership_term[start][hour]', NULL, 'The add form asks for no start time.');
+    $this->assertFieldByName('membership_term[modifiers][options]', NULL, 'The add form still offers term modifiers.');
+
+    // A saved choice is kept.
+    $settings['start_granularity'] = 'second';
+    config_set('membership_entity.settings', 'membership_entity_settings', $settings);
+    _drop_membership_entity_ensure_date_only_start();
+    $this->assertEqual(config_get('membership_entity.settings', 'membership_entity_settings.start_granularity'), 'second', 'A saved choice is not changed.');
+    $this->backdropGet('admin/memberships/types/manage/membership');
+    $this->assertFieldChecked('edit-start-granularity-second', 'The settings form shows the saved choice.');
+
+    // Settings never saved stay unsaved, so Membership Entity's notice shows.
+    config_set('membership_entity.settings', 'membership_entity_settings', array());
+    _drop_membership_entity_ensure_date_only_start();
+    $this->assertFalse(config_get('membership_entity.settings', 'membership_entity_settings'), 'Settings that were never saved are left unsaved.');
+  }
+
+  /**
    * A member renews and the new term is active straight away.
    */
   public function testMemberRenewsWithoutPayment() {
