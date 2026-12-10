@@ -165,6 +165,7 @@ class DropHelpTest extends DropHelpTestBase {
     $this->assertResponse(200);
     $this->assertRaw('drop-help-icon', 'The form has "?" icons.');
     $this->assertRaw('Icon text for the name', 'The icon has its text.');
+    $this->assertRaw('Icon text for the nested field', 'A field inside a container gets its icon too.');
 
     config_set('drop_help.settings', 'icons_enabled', FALSE);
     $this->backdropGet('drop/help-test/form');

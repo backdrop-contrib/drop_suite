@@ -517,7 +517,7 @@ function drop_help_icon($id) {
  * Implements hook_form_alter().
  *
  * Adds "?" icons to the labels of the form elements that help items name in
- * their 'form' key.
+ * their 'form' key, wherever they sit in the form.
  */
 function drop_help_form_alter(&$form, &$form_state, $form_id) {
   if (!config_get('drop_help.settings', 'icons_enabled')) {
@@ -535,19 +535,46 @@ function drop_help_form_alter(&$form, &$form_state, $form_id) {
       continue;
     }
     foreach ((array) $item['form']['element'] as $name) {
-      $target = NULL;
-      if (isset($form[$name]['#title']) && $form[$name]['#title'] !== '') {
-        $target = &$form[$name];
-      }
-      elseif (isset($form[$name][LANGUAGE_NONE]['#title']) && $form[$name][LANGUAGE_NONE]['#title'] !== '') {
-        $target = &$form[$name][LANGUAGE_NONE];
-      }
-      if ($target !== NULL) {
-        $target['#title'] .= ' ' . $icon;
-      }
-      unset($target);
+      _drop_help_add_icon($form, $name, $icon);
     }
   }
+}
+
+/**
+ * Adds a "?" icon to the label of a named form element.
+ *
+ * Forms often move fields into containers or fieldsets (for example a
+ * two-column layout), so the element is looked for at any depth, not only at
+ * the top of the form. Field widgets keep their label one level down, under
+ * the language key.
+ *
+ * @param array $elements
+ *   The form, or a part of it, to search.
+ * @param string $name
+ *   The element's key, such as 'field_contact_type'.
+ * @param string $icon
+ *   The icon markup from drop_help_icon().
+ *
+ * @return bool
+ *   TRUE when the icon was added.
+ */
+function _drop_help_add_icon(array &$elements, $name, $icon) {
+  if (isset($elements[$name]) && is_array($elements[$name])) {
+    if (isset($elements[$name]['#title']) && $elements[$name]['#title'] !== '') {
+      $elements[$name]['#title'] .= ' ' . $icon;
+      return TRUE;
+    }
+    if (isset($elements[$name][LANGUAGE_NONE]['#title']) && $elements[$name][LANGUAGE_NONE]['#title'] !== '') {
+      $elements[$name][LANGUAGE_NONE]['#title'] .= ' ' . $icon;
+      return TRUE;
+    }
+  }
+  foreach (element_children($elements) as $key) {
+    if ($key !== $name && is_array($elements[$key]) && _drop_help_add_icon($elements[$key], $name, $icon)) {
+      return TRUE;
+    }
+  }
+  return FALSE;
 }
 
 // ---------------------------------------------------------------------------

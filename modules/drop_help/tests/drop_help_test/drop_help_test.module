@@ -43,6 +43,8 @@ function drop_help_test_page() {
 function drop_help_test_form($form, &$form_state) {
   $form['name'] = array('#type' => 'textfield', '#title' => t('Name'));
   $form['other'] = array('#type' => 'textfield', '#title' => t('Other'));
+  // A field moved into a container, as two-column forms do.
+  $form['layout']['side']['nested'] = array('#type' => 'textfield', '#title' => t('Nested'));
   return $form;
 }
 
@@ -70,6 +72,14 @@ function drop_help_test_drop_help_info() {
     'form' => array(
       'form_id' => 'drop_help_test_form',
       'element' => 'name',
+    ),
+  );
+  $items['drop_help_test.nested'] = array(
+    'type' => 'item',
+    'text' => t('Icon text for the nested field.'),
+    'form' => array(
+      'form_id' => 'drop_help_test_form',
+      'element' => 'nested',
     ),
   );
   return $items;
