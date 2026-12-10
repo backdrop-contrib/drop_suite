@@ -91,7 +91,9 @@ Four layered surfaces. Order from site-wide to page-specific:
 3. **Local Tasks** — alternate views of the current page (View / Edit / Delete).
 4. **Action Bar** — verbs acting on the current entity (Renew, Record payment, Cancel…). See *Action Bar* section below.
 
-Each surface sits directly below the next broader one in the layout (primary → section → tabs → action bar → page title → content).
+Each surface sits directly below the next broader one in the layout (primary → section → tabs → action bar → page title → content). Status messages sit just above the page title and Local Actions ("Add task") just below it, so neither pushes the primary nav down the page.
+
+**Drop Suite is its own section of the site.** The site's main menu (the theme's menu bar) has one link into Drop Suite. Once inside, on every `/drop/*` page and on Drop Docs pages, the main menu is gone and the Drop Suite primary nav takes its place. The nav's first item, "Website" (`<front>`, hidden automatically when the front page is itself a Drop Suite page), leads back; the site logo does too. Drop Suite never adds its nav to other layouts by default: the Drop Start home page step offers it, unticked, for sites used mainly as a work tool. The `drop_pages` and `drop_docs` layouts therefore have no `system:main-menu` block.
 
 **Breadcrumbs are not a navigation surface.** The Drop Suite layout has no
 breadcrumb block. Entity forms and pages still set a breadcrumb with
@@ -100,7 +102,8 @@ breadcrumb block, or use another layout, get a sensible trail.
 
 **Primary nav** (`drop-nav` block from drop_suite):
 - Modules register links via `hook_drop_nav_links()` returning `title`, `path`,
-  `permission`, `weight`, and optional `separator`.
+  `permission`, `weight`, and optional `icon`, `separator`, `separator_after`
+  and `visible`.
 - Right-side extras (e.g. notification bell) via `hook_drop_nav_extras()`.
 - Rendered as `<nav class="drop-nav">` with flex layout, centered anchors.
 - Active link gets `drop-nav-active` class.
@@ -123,7 +126,9 @@ breadcrumb block, or use another layout, get a sensible trail.
 
 **Local Actions** (`MENU_LOCAL_ACTION`):
 - Use for user-facing "Add new X" links on listing pages (e.g. `+ Add Person`
-  on the People view). These render as action links below the page title.
+  on the People view). These render as action links below the page title
+  (the `action_links` page component sits right after the title block in
+  `drop_pages`).
 
 **Admin path nesting.** When a module presents itself as a sub-section of a
 parent module in section nav, its admin paths should live under the parent's

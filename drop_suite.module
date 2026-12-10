@@ -19,6 +19,13 @@
  *   - path: (string) Backdrop path for the link.
  *   - permission: (string) Permission required to see the link.
  *   - weight: (int) Sort order.
+ *   - icon: (string) Phosphor icon name.
+ *   - separator: (bool) Draw a divider before the link.
+ *   - separator_after: (bool) Draw a divider after the link.
+ *   - visible: (bool) FALSE to hide the link at runtime.
+ *
+ * On Drop Suite pages this nav replaces the site's main menu; its first item,
+ * "Website", leads back to the rest of the site.
  */
 
 /**
@@ -621,6 +628,9 @@ function _drop_suite_render_nav() {
       }
     }
     $items_html .= '<a href="' . url($link['path']) . '"' . $class . '>' . $icon_html . check_plain($link['title']) . $badge_html . '</a>';
+    if (!empty($link['separator_after'])) {
+      $items_html .= '<span class="drop-nav-separator"></span>';
+    }
   }
 
   // Allow other modules to add content to the right side of the nav.
@@ -1731,7 +1741,20 @@ function drop_suite_permission() {
  * Implements hook_drop_nav_links().
  */
 function drop_suite_drop_nav_links() {
+  // Drop Suite pages replace the site's main menu with this nav, so the first
+  // item leads back to the rest of the site. Not shown when the front page is
+  // itself a Drop Suite page (a site used only as a work tool); Site
+  // Architects can also hide or rename it at drop/settings/navigation.
+  $front = (string) config_get('system.core', 'site_frontpage');
   return array(
+    array(
+      'title'           => t('Website'),
+      'path'            => '<front>',
+      'weight'          => -100,
+      'icon'            => 'arrow-left',
+      'separator_after' => TRUE,
+      'visible'         => $front !== 'drop' && strpos($front, 'drop/') !== 0,
+    ),
     array(
       'title'      => t('Projects'),
       'path'       => 'drop/projects',

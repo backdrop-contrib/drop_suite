@@ -210,8 +210,11 @@ function _drop_suite_setup_drop_pages_layout() {
     _drop_suite_ensure_block_in_region($layout, $plugin, 'top');
   }
 
-  // Header region: site header (logo + site name + user menu) and main-menu
-  // dropdown. Added idempotently so existing user customizations survive.
+  // Header region: site header (logo + site name + user menu). Added
+  // idempotently so existing user customizations survive. The site's main
+  // menu is deliberately left out: Drop Suite pages are their own section of
+  // the site, and the Drop Suite nav replaces the main menu there (its
+  // "Website" item leads back). See style-guide.md § Navigation.
   $header_uuid = _drop_suite_ensure_block_in_region($layout, 'system:header', 'header');
   if ($header_uuid && isset($layout->content[$header_uuid])) {
     $layout->content[$header_uuid]->settings['block_settings'] = array(
@@ -219,22 +222,6 @@ function _drop_suite_setup_drop_pages_layout() {
       'logo'        => 1,
       'site_name'   => 1,
       'site_slogan' => 0,
-    );
-  }
-  $main_menu_uuid = _drop_suite_ensure_block_in_region($layout, 'system:main-menu', 'header');
-  if ($main_menu_uuid && isset($layout->content[$main_menu_uuid])) {
-    $layout->content[$main_menu_uuid]->settings['title_display'] = 'none';
-    $layout->content[$main_menu_uuid]->settings['block_settings'] = array(
-      'menu_name'   => 'main-menu',
-      'style'       => 'dropdown',
-      'level'       => '1',
-      'depth'       => '0',
-      'expand_all'  => 0,
-      'clickdown'   => '0',
-      'toggle'      => 1,
-      'toggle_text' => 'Menu',
-      'collapse'    => 'default',
-      'accordion'   => 0,
     );
   }
 
@@ -247,6 +234,7 @@ function _drop_suite_setup_drop_pages_layout() {
 
   _drop_suite_reorder_tabs_below_section_nav($layout);
   _drop_suite_move_title_to_end_of_top($layout);
+  _drop_suite_move_messages_and_actions_below_nav($layout);
   _drop_suite_dedupe_layout_positions($layout);
   _drop_suite_strip_orphan_regions($layout);
 
@@ -289,6 +277,94 @@ function _drop_suite_move_title_to_end_of_top($layout) {
   array_splice($positions, $idx, 1);
   $positions[] = $title_uuid;
   $layout->positions['top'] = $positions;
+}
+
+/**
+ * Moves status messages and action links in the TOP region below the nav.
+ *
+ * Status messages go just above the page title and action links (such as
+ * "Add task") just below it, so neither pushes the Drop Suite nav down the
+ * page. Only blocks that sit above the Drop Suite nav, where Drop Suite used
+ * to put them, are moved: a Site Architect's own placement below the nav is
+ * left alone. Idempotent.
+ *
+ * @param Layout $layout
+ *   Layout object (loaded via layout_load).
+ *
+ * @return bool
+ *   TRUE if a block was moved.
+ */
+function _drop_suite_move_messages_and_actions_below_nav($layout) {
+  if (empty($layout->positions['top'])) {
+    return FALSE;
+  }
+  $uuids = array();
+  foreach ($layout->content as $uuid => $block) {
+    if (isset($block->plugin)) {
+      $uuids[$block->plugin] = $uuid;
+    }
+  }
+  if (!isset($uuids['drop_suite:drop_nav']) || !isset($uuids['system:page_components:title'])) {
+    return FALSE;
+  }
+  $positions = array_values($layout->positions['top']);
+  $nav_pos = array_search($uuids['drop_suite:drop_nav'], $positions, TRUE);
+  if ($nav_pos === FALSE || array_search($uuids['system:page_components:title'], $positions, TRUE) === FALSE) {
+    return FALSE;
+  }
+
+  $moved = FALSE;
+  // Status messages go just before the title, action links just after it.
+  $plugins = array(
+    'system:page_components:messages' => 'before',
+    'system:page_components:action_links' => 'after',
+  );
+  foreach ($plugins as $plugin => $where) {
+    if (!isset($uuids[$plugin])) {
+      continue;
+    }
+    $pos = array_search($uuids[$plugin], $positions, TRUE);
+    $nav_pos = array_search($uuids['drop_suite:drop_nav'], $positions, TRUE);
+    if ($pos === FALSE || $pos > $nav_pos) {
+      continue;
+    }
+    array_splice($positions, $pos, 1);
+    $title_pos = array_search($uuids['system:page_components:title'], $positions, TRUE);
+    $insert_at = $where === 'before' ? $title_pos : $title_pos + 1;
+    array_splice($positions, $insert_at, 0, array($uuids[$plugin]));
+    $moved = TRUE;
+  }
+  $layout->positions['top'] = $positions;
+  return $moved;
+}
+
+/**
+ * Removes the site's main menu block from a layout's header region.
+ *
+ * Drop Suite pages are their own section of the site: the Drop Suite nav
+ * takes the main menu's place there. Only a main-menu block in the header
+ * region (where Drop Suite and Drop Docs put it) is removed; a main menu a
+ * Site Architect placed in another region stays.
+ *
+ * @param Layout $layout
+ *   Layout object (loaded via layout_load).
+ *
+ * @return bool
+ *   TRUE if a block was removed.
+ */
+function _drop_suite_remove_header_main_menu($layout) {
+  if (empty($layout->positions['header'])) {
+    return FALSE;
+  }
+  $removed = FALSE;
+  foreach ($layout->content as $uuid => $block) {
+    if (isset($block->plugin) && $block->plugin === 'system:main-menu'
+      && in_array($uuid, $layout->positions['header'], TRUE)) {
+      $layout->removeBlock($uuid);
+      $removed = TRUE;
+    }
+  }
+  return $removed;
 }
 
 /**
@@ -839,4 +915,78 @@ function drop_suite_update_1211() {
   $settings['extra_fields']['form'] = array();
   field_bundle_settings('drop_project', 'drop_project', $settings);
   return t('Reset the saved project form field order; Project name now comes first.');
+}
+
+/**
+ * Make Drop Suite pages their own section of the site.
+ *
+ * On the Drop Suite pages layout (drop_pages) and the Drop Docs layout
+ * (drop_docs):
+ * - Removes the site's main menu from the header region; the Drop Suite nav
+ *   takes its place, and its new "Website" item leads back to the site.
+ * - Moves status messages and action links ("Add task") from above the
+ *   Drop Suite nav to around the page title, so they no longer push the nav
+ *   down the page.
+ * - Drop Docs only: moves the tabs from above the Drop Suite nav to below the
+ *   section nav, as on other Drop Suite pages.
+ *
+ * Blocks a Site Architect has moved elsewhere are left alone. Fresh installs
+ * get the same result from _drop_suite_setup_drop_pages_layout() and the
+ * shipped Drop Docs layout.
+ */
+function drop_suite_update_1212() {
+  $changed = array();
+  foreach (array('drop_pages', 'drop_docs') as $name) {
+    $layout = layout_load($name);
+    if (!$layout) {
+      continue;
+    }
+    $save = _drop_suite_remove_header_main_menu($layout);
+    if ($name === 'drop_docs' && _drop_suite_tabs_above_nav($layout)) {
+      _drop_suite_reorder_tabs_below_section_nav($layout);
+      $save = TRUE;
+    }
+    if (_drop_suite_move_messages_and_actions_below_nav($layout)) {
+      $save = TRUE;
+    }
+    if ($save) {
+      _drop_suite_dedupe_layout_positions($layout);
+      $layout->save();
+      $changed[] = $name;
+    }
+  }
+  if ($changed) {
+    return t('Updated the navigation of these layouts: @list.', array('@list' => implode(', ', $changed)));
+  }
+  return t('No Drop Suite layouts needed a navigation update.');
+}
+
+/**
+ * Checks whether the tabs block sits above the Drop Suite nav in TOP.
+ *
+ * @param Layout $layout
+ *   Layout object (loaded via layout_load).
+ *
+ * @return bool
+ *   TRUE if both blocks are in the TOP region and the tabs come first.
+ */
+function _drop_suite_tabs_above_nav($layout) {
+  if (empty($layout->positions['top'])) {
+    return FALSE;
+  }
+  $positions = array_values($layout->positions['top']);
+  $tabs_pos = FALSE;
+  $nav_pos = FALSE;
+  foreach ($layout->content as $uuid => $block) {
+    if (!isset($block->plugin)) {
+      continue;
+    }
+    if ($block->plugin === 'system:page_components:tabs') {
+      $tabs_pos = array_search($uuid, $positions, TRUE);
+    }
+    elseif ($block->plugin === 'drop_suite:drop_nav') {
+      $nav_pos = array_search($uuid, $positions, TRUE);
+    }
+  }
+  return $tabs_pos !== FALSE && $nav_pos !== FALSE && $tabs_pos < $nav_pos;
 }
