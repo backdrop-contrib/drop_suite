@@ -30,6 +30,8 @@
   --drop-success:                  #2e7d32;
   --drop-warning:                  #b26a00;
   --drop-danger:                   #c62828;
+  --drop-nav-bg:                   #263238;
+  --drop-nav-text:                 #ffffff;
 
   /* Priority — 5 levels: none / low / normal / high / critical */
   --drop-priority-critical-color:  #7b0000;
@@ -249,10 +251,17 @@ a.drop-section-add {
   align-items: center;
   justify-content: center;
   gap: 0.25rem;
-  padding: 0.5rem 1.5rem 0.75rem;
+  padding: 0.6rem 1.5rem;
   margin-bottom: 1rem;
-  border-bottom: 2px solid var(--drop-border, #e0e0e0);
+  background: var(--drop-nav-bg, #263238);
+  color: var(--drop-nav-text, #ffffff);
   box-sizing: border-box;
+}
+
+/* The bar replaces the site's main menu on Drop Suite pages, so it sits flush
+ * under the site header, the way a theme's menu bar does. */
+.l-top:has(> .block-drop-suite-drop-nav:first-child) {
+  padding-top: 0;
 }
 
 /* The primary nav block escapes whatever page-width wrapper it's in so the
@@ -272,34 +281,52 @@ a.drop-section-add {
   margin-right: auto;
 }
 
-.drop-nav a {
+/* :link and :visited are listed so a theme's visited-link colour can't turn
+ * some items a different colour from the rest. */
+.drop-nav a,
+.drop-nav a:link,
+.drop-nav a:visited {
   padding: 0.3rem 0.9rem;
   border-radius: 2em;
   font-size: 0.875em;
   font-weight: 600;
   text-decoration: none;
-  color: var(--drop-text-secondary, #555);
+  color: var(--drop-nav-text, #ffffff);
   border: 1px solid transparent;
   transition: background 0.1s, color 0.1s;
 }
 
-.drop-nav a:hover {
-  background: var(--drop-border, #eee);
-  color: var(--drop-text, #222);
+.drop-nav a:hover,
+.drop-nav a:focus {
+  background: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--drop-nav-text, #ffffff) 15%, transparent);
+  color: var(--drop-nav-text, #ffffff);
 }
 
 .drop-nav-separator {
   width: 1px;
   height: 1.2em;
-  background: var(--drop-border, #ccc);
+  background: rgba(255, 255, 255, 0.35);
+  background: color-mix(in srgb, var(--drop-nav-text, #ffffff) 35%, transparent);
   margin: 0 0.3rem;
   flex-shrink: 0;
 }
 
-.drop-nav a.drop-nav-active {
-  background: var(--drop-primary, #1565c0);
-  color: #fff;
-  border-color: var(--drop-primary, #1565c0);
+/* Active item: a pill in the text colour, so it stands out on any bar
+ * colour. */
+.drop-nav a.drop-nav-active,
+.drop-nav a.drop-nav-active:link,
+.drop-nav a.drop-nav-active:visited,
+.drop-nav a.drop-nav-active:hover {
+  background: var(--drop-nav-text, #ffffff);
+  color: var(--drop-nav-bg, #263238);
+  border-color: var(--drop-nav-text, #ffffff);
+}
+
+/* Items other modules add on the right (the notification bell) take the bar's
+ * text colour. */
+.drop-nav .drop-nav-extras a {
+  color: inherit;
 }
 
 .drop-nav .drop-nav-icon {
@@ -570,8 +597,10 @@ ul.action-links li a:focus {
   margin: 0;
   padding: 0;
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: flex-end;
+  justify-content: center;
 }
 
 .drop-snav__item a {

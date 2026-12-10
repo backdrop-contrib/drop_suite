@@ -106,7 +106,7 @@ breadcrumb block, or use another layout, get a sensible trail.
   and `visible`.
 - Right-side extras (e.g. notification bell) via `hook_drop_nav_extras()`.
 - Rendered as `<nav class="drop-nav">` with flex layout, centered anchors.
-- Active link gets `drop-nav-active` class.
+- Rendered as a full-width bar in `--drop-nav-bg`, flush under the site header (it replaces the main menu). The active link (`drop-nav-active` class) is a pill in `--drop-nav-text`.
 
 **Section nav** (`drop_section_nav` block from drop_suite):
 - Per-module sub-navigation based on the second URL segment (e.g. `drop/tickets/*`).
@@ -115,7 +115,7 @@ breadcrumb block, or use another layout, get a sensible trail.
 - Badges render as `<span class="drop-snav__badge">` — used for counts (flagged,
   unread, etc.).
 - Pinned reports automatically appear in section nav at weight 50+.
-- Active links get bottom border; admin-only links render smaller and gray.
+- Links are centered, like the primary nav. Active links get bottom border; admin-only links render smaller and gray.
 
 **Local Tasks** (`MENU_LOCAL_TASK`):
 - Use for standard Backdrop **View / Edit / Delete** tabs on entity view pages, and for admin sub-pages (Settings, Field UI, etc.) under a section root.
@@ -289,6 +289,8 @@ in sync):
 | `--drop-success` | #2e7d32 | Completed, success states |
 | `--drop-warning` | #b26a00 | Warnings and attention flags |
 | `--drop-danger` | #c62828 | Errors, destructive actions |
+| `--drop-nav-bg` | #263238 | Primary nav bar background (deliberately not the theme's menu colour, so Drop Suite reads as its own section) |
+| `--drop-nav-text` | #ffffff | Primary nav bar text, icons and the active item's pill |
 
 **Design Tokens.** When the Design Tokens module is enabled, the palette
 appears as a "Drop Suite" group on the theme's Design Tokens page (added by

@@ -2646,6 +2646,8 @@ function drop_suite_palette() {
     'drop-success'        => array('label' => t('Success'), 'default' => '#2e7d32'),
     'drop-warning'        => array('label' => t('Warning'), 'default' => '#b26a00'),
     'drop-danger'         => array('label' => t('Danger'), 'default' => '#c62828'),
+    'drop-nav-bg'         => array('label' => t('Navigation bar background'), 'default' => '#263238'),
+    'drop-nav-text'       => array('label' => t('Navigation bar text'), 'default' => '#ffffff'),
   );
 }
 
