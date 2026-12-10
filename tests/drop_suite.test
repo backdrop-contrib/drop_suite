@@ -105,6 +105,66 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
   }
 
   /**
+   * The site's main menu is not part of the drop_pages layout.
+   */
+  public function testNoMainMenuOnDropPages() {
+    $layout = layout_load('drop_pages');
+    $this->assertFalse($this->layoutHasPlugin($layout, 'system:main-menu'), 'Main menu block is not placed in the drop_pages layout.');
+  }
+
+  /**
+   * The TOP region follows the style-guide order.
+   *
+   * Nav, section nav, tabs, messages, title, action links: messages and
+   * action links never push the nav down.
+   */
+  public function testTopRegionOrder() {
+    $layout = layout_load('drop_pages');
+    $order = array();
+    foreach ($layout->positions['top'] as $uuid) {
+      $order[] = $layout->content[$uuid]->plugin;
+    }
+    $expected = array(
+      'drop_suite:drop_nav',
+      'drop_suite:drop_section_nav',
+      'system:page_components:tabs',
+      'system:page_components:messages',
+      'system:page_components:title',
+      'system:page_components:action_links',
+    );
+    $actual = array_values(array_intersect($order, $expected));
+    $this->assertEqual($expected, $actual, 'TOP region order: ' . implode(', ', $actual));
+  }
+
+  /**
+   * The nav leads back to the website, unless the front page is in Drop.
+   */
+  public function testWebsiteNavLink() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access projects'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('drop/projects');
+    $this->assertNoRaw('block-system-main-menu', 'Main menu is not shown on a Drop Suite page.');
+    $links = $this->xpath('//nav[contains(@class, "drop-nav")]/a[1]');
+    $this->assertTrue(!empty($links) && trim((string) $links[0]) === 'Website', 'The first nav link is Website.');
+
+    config_set('system.core', 'site_frontpage', 'drop/projects');
+    $this->backdropGet('drop/projects');
+    $this->assertNoPattern('|<nav class="drop-nav">.*>Website</a>|s', 'Website link is hidden when the front page is a Drop Suite page.');
+  }
+
+  /**
+   * Action links render as section nav buttons, not below the title.
+   */
+  public function testActionLinksInSectionNav() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access projects'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('drop/projects');
+    $buttons = $this->xpath('//nav[contains(@class, "drop-snav")]//a[contains(@class, "drop-snav__action-btn")]');
+    $this->assertTrue(!empty($buttons) && trim((string) $buttons[0]) === 'Add project', 'Add project is a button in the section nav.');
+    $this->assertNoRaw('<ul class="action-links">', 'No action links below the page title.');
+  }
+
+  /**
    * Helper: checks whether a layout has a block with a given plugin name.
    *
    * @param Layout $layout

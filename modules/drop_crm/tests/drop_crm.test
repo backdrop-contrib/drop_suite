@@ -321,7 +321,7 @@ class DropCrmContactCRUDTest extends DropCrmTestBase {
     $this->backdropLogin($this->crmUser);
     $this->backdropGet('drop/crm/people');
     $this->assertResponse(200);
-    $this->assertLink('Add Person', 0, 'Add Person action link is present on the People list page.');
+    $this->assertLink('Add person', 0, 'Add Person action link is present on the People list page.');
   }
 
   /**
@@ -331,7 +331,7 @@ class DropCrmContactCRUDTest extends DropCrmTestBase {
     $this->backdropLogin($this->crmUser);
     $this->backdropGet('drop/crm/organizations');
     $this->assertResponse(200);
-    $this->assertLink('Add Organization', 0, 'Add Organization action link is present on the Organizations list page.');
+    $this->assertLink('Add organization', 0, 'Add Organization action link is present on the Organizations list page.');
   }
 
   /**
@@ -366,7 +366,7 @@ class DropCrmContactCRUDTest extends DropCrmTestBase {
     $this->backdropLogin($this->crmUser);
     $this->backdropGet('drop/crm/households');
     $this->assertResponse(200);
-    $this->assertLink('Add Household', 0, 'Add Household action link is present on the Households list page.');
+    $this->assertLink('Add household', 0, 'Add Household action link is present on the Households list page.');
   }
 
   /**

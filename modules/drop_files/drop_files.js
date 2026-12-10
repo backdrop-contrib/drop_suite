@@ -29,11 +29,17 @@
       }
       toggle.dataset.initialized = '1';
 
-      toggle.addEventListener('click', function () {
+      toggle.setAttribute('aria-controls', 'drop-files-dropzone-wrapper');
+      toggle.setAttribute('aria-expanded', 'false');
+      // The toggle is a link to the upload page; on this page it opens the
+      // drag-and-drop zone instead.
+      toggle.addEventListener('click', function (e) {
+        e.preventDefault();
         var isVisible = wrapper.classList.contains('drop-files-dropzone-wrapper--visible');
         if (isVisible) {
           wrapper.classList.remove('drop-files-dropzone-wrapper--visible');
           toggle.classList.remove('drop-files-upload-toggle--active');
+          toggle.setAttribute('aria-expanded', 'false');
           // After transition, hide fully.
           setTimeout(function () {
             if (!wrapper.classList.contains('drop-files-dropzone-wrapper--visible')) {
@@ -47,6 +53,7 @@
           wrapper.offsetHeight;
           wrapper.classList.add('drop-files-dropzone-wrapper--visible');
           toggle.classList.add('drop-files-upload-toggle--active');
+          toggle.setAttribute('aria-expanded', 'true');
         }
       });
     }

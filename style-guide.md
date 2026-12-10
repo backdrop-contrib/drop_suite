@@ -91,7 +91,9 @@ Four layered surfaces. Order from site-wide to page-specific:
 3. **Local Tasks** — alternate views of the current page (View / Edit / Delete).
 4. **Action Bar** — verbs acting on the current entity (Renew, Record payment, Cancel…). See *Action Bar* section below.
 
-Each surface sits directly below the next broader one in the layout (primary → section → tabs → action bar → page title → content).
+Each surface sits directly below the next broader one in the layout (primary → section → tabs → action bar → page title → content). Status messages sit just above the page title, and Local Actions ("Add task") on the right of the section nav (below the title on pages without one), so neither pushes the primary nav down the page.
+
+**Drop Suite is its own section of the site.** The site's main menu (the theme's menu bar) has one link into Drop Suite. Once inside, on every `/drop/*` page and on Drop Docs pages, the main menu is gone and the Drop Suite primary nav takes its place. The nav's first item, "Website" (`<front>`, hidden automatically when the front page is itself a Drop Suite page), leads back; the site logo does too. Drop Suite never adds its nav to other layouts by default: the Drop Start home page step offers it, unticked, for sites used mainly as a work tool. The `drop_pages` and `drop_docs` layouts therefore have no `system:main-menu` block.
 
 **Breadcrumbs are not a navigation surface.** The Drop Suite layout has no
 breadcrumb block. Entity forms and pages still set a breadcrumb with
@@ -100,10 +102,11 @@ breadcrumb block, or use another layout, get a sensible trail.
 
 **Primary nav** (`drop-nav` block from drop_suite):
 - Modules register links via `hook_drop_nav_links()` returning `title`, `path`,
-  `permission`, `weight`, and optional `separator`.
+  `permission`, `weight`, and optional `icon`, `separator`, `separator_after`
+  and `visible`.
 - Right-side extras (e.g. notification bell) via `hook_drop_nav_extras()`.
 - Rendered as `<nav class="drop-nav">` with flex layout, centered anchors.
-- Active link gets `drop-nav-active` class.
+- Rendered as a full-width bar in `--drop-nav-bg`, flush under the site header (it replaces the main menu). The active link (`drop-nav-active` class) is a pill in `--drop-nav-text`.
 
 **Section nav** (`drop_section_nav` block from drop_suite):
 - Per-module sub-navigation based on the second URL segment (e.g. `drop/tickets/*`).
@@ -112,7 +115,7 @@ breadcrumb block, or use another layout, get a sensible trail.
 - Badges render as `<span class="drop-snav__badge">` — used for counts (flagged,
   unread, etc.).
 - Pinned reports automatically appear in section nav at weight 50+.
-- Active links get bottom border; admin-only links render smaller and gray.
+- Links are centered, like the primary nav. Active links get bottom border; admin-only links render smaller and gray.
 
 **Local Tasks** (`MENU_LOCAL_TASK`):
 - Use for standard Backdrop **View / Edit / Delete** tabs on entity view pages, and for admin sub-pages (Settings, Field UI, etc.) under a section root.
@@ -122,8 +125,13 @@ breadcrumb block, or use another layout, get a sensible trail.
 - Use Backdrop's conventions. Content editors coming from other Backdrop sites should recognise the View/Edit tab pattern immediately.
 
 **Local Actions** (`MENU_LOCAL_ACTION`):
-- Use for user-facing "Add new X" links on listing pages (e.g. `+ Add Person`
-  on the People view). These render as action links below the page title.
+- Use for user-facing "Add new X" links on listing pages (e.g. "Add person" on the People view). Declare them the Backdrop way: a `MENU_LOCAL_ACTION` menu item, or an entry in `$data['actions']['output']` from `hook_menu_local_tasks_alter()` when the action belongs on several pages or points outside the section (see `droptickets_menu_local_tasks_alter()`).
+- Label them "Add <thing>", sentence case, no "+" prefix and no "New".
+- **They render as buttons on the right of the section nav**, the same spot on every Drop Suite page. The first is the solid primary button; any further actions are outline buttons. Drop Suite does this centrally (`_drop_suite_section_nav_actions()`): modules never add the button themselves.
+- On wide screens (narrow page width + 400px or more) the buttons hang just outside the right edge of the section nav, so the links stay centred and use the full narrow width. Below that, links and buttons share a line when they fit; when they don't, the buttons move to their own line above the links, centred. A section with buttons but no links shows them centred.
+- An action can still do something on the page: Drop Files' "Upload files" links to the upload page, and on the file list its JavaScript opens the drag-and-drop zone instead.
+- On a page without a section nav (or a layout without the section nav block), they stay in the `action_links` page component just below the page title.
+- `hook_drop_section_nav_extras($section)` is for tools on the right of the section nav, not for "Add" buttons.
 
 **Admin path nesting.** When a module presents itself as a sub-section of a
 parent module in section nav, its admin paths should live under the parent's
@@ -289,6 +297,8 @@ in sync):
 | `--drop-success` | #2e7d32 | Completed, success states |
 | `--drop-warning` | #b26a00 | Warnings and attention flags |
 | `--drop-danger` | #c62828 | Errors, destructive actions |
+| `--drop-nav-bg` | #263238 | Primary nav bar background (deliberately not the theme's menu colour, so Drop Suite reads as its own section) |
+| `--drop-nav-text` | #ffffff | Primary nav bar text, icons and the active item's pill |
 
 **Design Tokens.** When the Design Tokens module is enabled, the palette
 appears as a "Drop Suite" group on the theme's Design Tokens page (added by

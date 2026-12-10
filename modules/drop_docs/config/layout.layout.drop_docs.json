@@ -17,14 +17,13 @@
     },
     "positions": {
         "header": [
-            "dd_fdcf5a31_40d9_49fa_b608_8ca15c478cd3",
-            "dd_05c574b5_efc7_4ef4_bc00_e3a52f3b961f"
+            "dd_fdcf5a31_40d9_49fa_b608_8ca15c478cd3"
         ],
         "top": [
-            "dd_b1e88f2e_95f7_4da2_ab26_38d96d50fe84",
             "dd_81e581cf_9d69_4955_b309_9a2884eac4a4",
             "dd_620b8557_3a9b_432e_a300_bc86da219e01",
             "dd_09c0b51e_33d8_4a05_9800_0df6c5eec4ac",
+            "dd_b1e88f2e_95f7_4da2_ab26_38d96d50fe84",
             "dd_aef3c5c6_6dc6_4632_8207_7c7f25b4e539",
             "dd_3005f712_d450_4c51_a300_b265f453b357"
         ],
@@ -62,34 +61,6 @@
                     "contexts": []
                 },
                 "uuid": "dd_fdcf5a31_40d9_49fa_b608_8ca15c478cd3",
-                "style": {
-                    "plugin": "default",
-                    "data": {
-                        "settings": {
-                            "classes": ""
-                        }
-                    }
-                }
-            }
-        },
-        "dd_05c574b5_efc7_4ef4_bc00_e3a52f3b961f": {
-            "plugin": "system:main-menu",
-            "data": {
-                "status": 1,
-                "module": "system",
-                "delta": "main-menu",
-                "settings": {
-                    "title_display": "none",
-                    "title": "",
-                    "style": "default",
-                    "block_settings": {
-                        "style": "dropdown",
-                        "level": 1,
-                        "depth": 0
-                    },
-                    "contexts": []
-                },
-                "uuid": "dd_05c574b5_efc7_4ef4_bc00_e3a52f3b961f",
                 "style": {
                     "plugin": "default",
                     "data": {

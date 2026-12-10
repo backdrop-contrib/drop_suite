@@ -19,6 +19,13 @@
  *   - path: (string) Backdrop path for the link.
  *   - permission: (string) Permission required to see the link.
  *   - weight: (int) Sort order.
+ *   - icon: (string) Phosphor icon name.
+ *   - separator: (bool) Draw a divider before the link.
+ *   - separator_after: (bool) Draw a divider after the link.
+ *   - visible: (bool) FALSE to hide the link at runtime.
+ *
+ * On Drop Suite pages this nav replaces the site's main menu; its first item,
+ * "Website", leads back to the rest of the site.
  */
 
 /**
@@ -51,6 +58,18 @@ function drop_suite_preprocess_layout(&$variables) {
   if ($path !== 'drop' && strpos($path, 'drop/') !== 0) {
     return;
   }
+
+  // Section nav buttons ("Add person"): on screens with room beside the
+  // narrow-width section nav, they hang just outside its right edge, so the
+  // links stay centred and on one line. Below that width the static CSS
+  // wraps them onto their own centred line. Built here because a media query
+  // can't read the configured width from a CSS variable.
+  $snav_width = $narrow_width ? $narrow_width : 1000;
+  $side = 200;
+  backdrop_add_css('@media (min-width: ' . ($snav_width + 2 * $side) . 'px) {'
+    . ' .drop-snav--side-actions { position: relative; flex-wrap: nowrap; }'
+    . ' .drop-snav--side-actions .drop-snav__extras { position: absolute; left: 100%; bottom: 0; margin: 0; padding-left: 1rem; flex-wrap: nowrap; }'
+    . ' }', 'inline');
 
   // If no sidebar regions have content, add a class so CSS can expand the
   // main content column to full width.
@@ -93,9 +112,19 @@ function drop_suite_theme_registry_alter(&$registry) {
  * backwards compatibility — the admin form still lives there). Each message
  * is hashed; dismissing sets a per-user state flag so the banner stays gone
  * until the admin changes the text.
+ *
+ * Also empties the action links below the page title when the section nav
+ * shows them as buttons (see _drop_suite_section_nav_actions()).
  */
 function drop_suite_preprocess_page_components(&$variables) {
   global $user;
+
+  // Action links move to the section nav when it shows them; don't repeat
+  // them below the page title.
+  if (in_array($variables['child_delta'], array('action_links', 'title_combo'), TRUE)
+    && _drop_suite_section_nav_actions()) {
+    $variables['action_links'] = '';
+  }
 
   if ($variables['child_delta'] !== 'messages') {
     return;
@@ -388,14 +417,25 @@ function _drop_suite_report_pin_action_item($path) {
  * Implements hook_menu_local_tasks_alter().
  *
  * Injects the report pin/unpin button into the Page Local Actions list on
- * report pages. Replaces the deprecated drop_pin_action block — keeps the
- * action co-located with other local actions like "+ New ticket" rather
- * than occupying its own block slot in the layout.
+ * report pages (replacing the deprecated drop_pin_action block), and
+ * "Add person" on the Team page.
  */
 function drop_suite_menu_local_tasks_alter(&$data, $router_item, $root_path) {
   $item = _drop_suite_report_pin_action_item(current_path());
   if ($item) {
     $data['actions']['output'][] = $item;
+  }
+
+  // Team page: add a person (a user account), then come back.
+  if ($root_path === 'drop/team' && user_access('administer users')) {
+    $data['actions']['output'][] = array(
+      '#theme' => 'menu_local_action',
+      '#link' => array(
+        'title' => t('Add person'),
+        'href' => 'admin/people/create',
+        'localized_options' => array('query' => array('destination' => 'drop/team')),
+      ),
+    );
   }
 }
 
@@ -621,6 +661,9 @@ function _drop_suite_render_nav() {
       }
     }
     $items_html .= '<a href="' . url($link['path']) . '"' . $class . '>' . $icon_html . check_plain($link['title']) . $badge_html . '</a>';
+    if (!empty($link['separator_after'])) {
+      $items_html .= '<span class="drop-nav-separator"></span>';
+    }
   }
 
   // Allow other modules to add content to the right side of the nav.
@@ -686,6 +729,38 @@ function _drop_suite_section_nav_block() {
   if (!$section) {
     return FALSE;
   }
+  $links = _drop_suite_section_nav_links();
+
+  // Modules can add tools to the right side of the section nav by
+  // implementing hook_drop_section_nav_extras($section). The page's action
+  // links ("Add person") come first, as buttons.
+  $extras = array_merge(
+    _drop_suite_section_nav_actions(),
+    module_invoke_all('drop_section_nav_extras', $section)
+  );
+
+  // A section without links still gets the bar when it has buttons, so
+  // "Add" is in the same place on every Drop Suite page.
+  return _drop_suite_render_section_nav($links, $extras);
+}
+
+/**
+ * Returns the sorted section nav links for the current page.
+ *
+ * @return array
+ *   Link definitions (see hook_drop_section_links()), sorted by weight; empty
+ *   when the current page has no section or the section has no links.
+ */
+function _drop_suite_section_nav_links() {
+  $links = &backdrop_static(__FUNCTION__);
+  if (isset($links)) {
+    return $links;
+  }
+  $links = array();
+  $section = _drop_suite_get_section();
+  if (!$section) {
+    return $links;
+  }
 
   // Gather links from all modules.
   $links = module_invoke_all('drop_section_links', $section);
@@ -722,16 +797,83 @@ function _drop_suite_section_nav_block() {
   }
 
   if (empty($links)) {
-    return FALSE;
+    $links = array();
+    return $links;
   }
 
   uasort($links, 'drupal_sort_weight');
+  return $links;
+}
 
-  // Allow modules to add extras (e.g. action buttons) to the right side of
-  // the section nav by implementing hook_drop_section_nav_extras($section).
-  $extras = module_invoke_all('drop_section_nav_extras', $section);
+/**
+ * Returns the page's action links as section nav buttons.
+ *
+ * On a Drop Suite page whose layout shows the section nav, the page's action
+ * links ("Add person", "Add task": MENU_LOCAL_ACTION items and those added in
+ * hook_menu_local_tasks_alter()) render as buttons on the right of the
+ * section nav, and the action links block below the page title is emptied
+ * (see drop_suite_preprocess_page_components()). A section without section
+ * links gets a bar with just the buttons. Pages outside a section (settings
+ * pages) or on a layout without the section nav block keep their action
+ * links below the title.
+ *
+ * @return array
+ *   HTML links; the first is the primary button. Empty when the action links
+ *   stay below the page title.
+ */
+function _drop_suite_section_nav_actions() {
+  $actions = &backdrop_static(__FUNCTION__);
+  if (isset($actions)) {
+    return $actions;
+  }
+  $actions = array();
+  if (!_drop_suite_get_section() || !_drop_suite_layout_shows_section_nav()) {
+    return $actions;
+  }
 
-  return _drop_suite_render_section_nav($links, $extras);
+  $tasks = menu_local_tasks();
+  $items = isset($tasks['actions']['output']) ? $tasks['actions']['output'] : array();
+  $links = array();
+  foreach ($items as $item) {
+    if (isset($item['#access']) && !$item['#access']) {
+      continue;
+    }
+    // Anything that isn't a plain link (such as the "Pin limit reached" note)
+    // keeps all the actions below the title, where it renders as designed.
+    if (empty($item['#link']['href'])) {
+      return $actions;
+    }
+    $links[] = $item['#link'];
+  }
+
+  foreach ($links as $i => $link) {
+    $options = isset($link['localized_options']) ? $link['localized_options'] : array();
+    $options['attributes']['class'][] = 'drop-snav__action-btn';
+    if ($i > 0) {
+      $options['attributes']['class'][] = 'drop-snav__action-btn--secondary';
+    }
+    $actions[] = l($link['title'], $link['href'], $options);
+  }
+  return $actions;
+}
+
+/**
+ * Checks whether the current page's layout includes the section nav block.
+ *
+ * @return bool
+ *   TRUE if the layout chosen for this page has a drop_section_nav block.
+ */
+function _drop_suite_layout_shows_section_nav() {
+  $layout = layout_get_layout_by_path();
+  if (!$layout || empty($layout->content)) {
+    return FALSE;
+  }
+  foreach ($layout->content as $block) {
+    if (isset($block->plugin) && $block->plugin === 'drop_suite:drop_section_nav') {
+      return TRUE;
+    }
+  }
+  return FALSE;
 }
 
 /**
@@ -862,16 +1004,20 @@ function _drop_suite_render_section_nav(array $links, array $extras = array()) {
     $items[]    = '<li class="' . implode(' ', $classes) . '">' . $item_html . '</li>';
   }
 
-  if (empty($items)) {
+  if (empty($items) && empty($extras)) {
     return FALSE;
   }
 
+  $list_html = $items ? '<ul class="drop-snav__list">' . implode('', $items) . '</ul>' : '';
   $extras_html = !empty($extras)
     ? '<div class="drop-snav__extras">' . implode('', $extras) . '</div>'
     : '';
 
-  return '<nav class="drop-snav" aria-label="' . t('Section navigation') . '">'
-    . '<ul class="drop-snav__list">' . implode('', $items) . '</ul>'
+  // With both links and buttons, wide screens put the buttons beside the
+  // links (see drop_suite_preprocess_layout()).
+  $nav_class = ($items && $extras) ? 'drop-snav drop-snav--side-actions' : 'drop-snav';
+  return '<nav class="' . $nav_class . '" aria-label="' . t('Section navigation') . '">'
+    . $list_html
     . $extras_html
     . '</nav>';
 }
@@ -1731,7 +1877,20 @@ function drop_suite_permission() {
  * Implements hook_drop_nav_links().
  */
 function drop_suite_drop_nav_links() {
+  // Drop Suite pages replace the site's main menu with this nav, so the first
+  // item leads back to the rest of the site. Not shown when the front page is
+  // itself a Drop Suite page (a site used only as a work tool); Site
+  // Architects can also hide or rename it at drop/settings/navigation.
+  $front = (string) config_get('system.core', 'site_frontpage');
   return array(
+    array(
+      'title'           => t('Website'),
+      'path'            => '<front>',
+      'weight'          => -100,
+      'icon'            => 'arrow-left',
+      'separator_after' => TRUE,
+      'visible'         => $front !== 'drop' && strpos($front, 'drop/') !== 0,
+    ),
     array(
       'title'      => t('Projects'),
       'path'       => 'drop/projects',
@@ -1939,19 +2098,8 @@ function drop_suite_platform_options() {
 function drop_suite_team_page() {
   backdrop_set_title(t('Team'));
 
+  // "Add person" is a local action (drop_suite_menu_local_tasks_alter()).
   $build = array();
-
-  if (user_access('administer users')) {
-    $icon = icon('user-plus', array('attributes' => array('width' => 18, 'height' => 18)));
-    $links = array(
-      l($icon . ' ' . t('Add Person'), 'admin/people/create', array(
-        'html' => TRUE,
-        'query' => array('destination' => 'drop/team'),
-        'attributes' => array('class' => array('button')),
-      )),
-    );
-    $build['actions'] = array('#markup' => drop_suite_page_actions($links));
-  }
 
   $uids = db_select('users', 'u')
     ->fields('u', array('uid'))
@@ -2623,6 +2771,8 @@ function drop_suite_palette() {
     'drop-success'        => array('label' => t('Success'), 'default' => '#2e7d32'),
     'drop-warning'        => array('label' => t('Warning'), 'default' => '#b26a00'),
     'drop-danger'         => array('label' => t('Danger'), 'default' => '#c62828'),
+    'drop-nav-bg'         => array('label' => t('Navigation bar background'), 'default' => '#263238'),
+    'drop-nav-text'       => array('label' => t('Navigation bar text'), 'default' => '#ffffff'),
   );
 }
 

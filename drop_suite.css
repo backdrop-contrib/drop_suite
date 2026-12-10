@@ -30,6 +30,8 @@
   --drop-success:                  #2e7d32;
   --drop-warning:                  #b26a00;
   --drop-danger:                   #c62828;
+  --drop-nav-bg:                   #263238;
+  --drop-nav-text:                 #ffffff;
 
   /* Priority — 5 levels: none / low / normal / high / critical */
   --drop-priority-critical-color:  #7b0000;
@@ -249,10 +251,17 @@ a.drop-section-add {
   align-items: center;
   justify-content: center;
   gap: 0.25rem;
-  padding: 0.5rem 1.5rem 0.75rem;
+  padding: 0.6rem 1.5rem;
   margin-bottom: 1rem;
-  border-bottom: 2px solid var(--drop-border, #e0e0e0);
+  background: var(--drop-nav-bg, #263238);
+  color: var(--drop-nav-text, #ffffff);
   box-sizing: border-box;
+}
+
+/* The bar replaces the site's main menu on Drop Suite pages, so it sits flush
+ * under the site header, the way a theme's menu bar does. */
+.l-top:has(> .block-drop-suite-drop-nav:first-child) {
+  padding-top: 0;
 }
 
 /* The primary nav block escapes whatever page-width wrapper it's in so the
@@ -272,34 +281,52 @@ a.drop-section-add {
   margin-right: auto;
 }
 
-.drop-nav a {
+/* :link and :visited are listed so a theme's visited-link colour can't turn
+ * some items a different colour from the rest. */
+.drop-nav a,
+.drop-nav a:link,
+.drop-nav a:visited {
   padding: 0.3rem 0.9rem;
   border-radius: 2em;
   font-size: 0.875em;
   font-weight: 600;
   text-decoration: none;
-  color: var(--drop-text-secondary, #555);
+  color: var(--drop-nav-text, #ffffff);
   border: 1px solid transparent;
   transition: background 0.1s, color 0.1s;
 }
 
-.drop-nav a:hover {
-  background: var(--drop-border, #eee);
-  color: var(--drop-text, #222);
+.drop-nav a:hover,
+.drop-nav a:focus {
+  background: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--drop-nav-text, #ffffff) 15%, transparent);
+  color: var(--drop-nav-text, #ffffff);
 }
 
 .drop-nav-separator {
   width: 1px;
   height: 1.2em;
-  background: var(--drop-border, #ccc);
+  background: rgba(255, 255, 255, 0.35);
+  background: color-mix(in srgb, var(--drop-nav-text, #ffffff) 35%, transparent);
   margin: 0 0.3rem;
   flex-shrink: 0;
 }
 
-.drop-nav a.drop-nav-active {
-  background: var(--drop-primary, #1565c0);
-  color: #fff;
-  border-color: var(--drop-primary, #1565c0);
+/* Active item: a pill in the text colour, so it stands out on any bar
+ * colour. */
+.drop-nav a.drop-nav-active,
+.drop-nav a.drop-nav-active:link,
+.drop-nav a.drop-nav-active:visited,
+.drop-nav a.drop-nav-active:hover {
+  background: var(--drop-nav-text, #ffffff);
+  color: var(--drop-nav-bg, #263238);
+  border-color: var(--drop-nav-text, #ffffff);
+}
+
+/* Items other modules add on the right (the notification bell) take the bar's
+ * text colour. */
+.drop-nav .drop-nav-extras a {
+  color: inherit;
 }
 
 .drop-nav .drop-nav-icon {
@@ -533,15 +560,28 @@ ul.action-links li a:focus {
 .drop-snav {
   border-bottom: 1px solid #ddd;
   margin-bottom: 1.25rem;
+  /* The links and the buttons ("Add person") share one line when they fit:
+   * links centred in the space left of the buttons, buttons at the right.
+   * When they don't fit, the buttons wrap onto their own line, which
+   * wrap-reverse puts above the links, and are centred there (auto margins
+   * only take space when no item on the line grows). No breakpoint: this
+   * follows the number of links. */
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  flex-wrap: wrap-reverse;
+  /* With wrap-reverse, flex-start is the bottom: the active link's underline
+   * stays on the bar's bottom border. */
+  align-items: flex-start;
 }
 
 .drop-snav__extras {
+  flex: 0 0 auto;
+  margin-left: auto;
+  margin-right: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  padding-bottom: 0.4rem;
+  padding: 0.25rem 0 0.4rem 1rem;
   gap: 0.5rem;
 }
 
@@ -552,6 +592,7 @@ ul.action-links li a:focus {
   padding: 0.3rem 0.85rem;
   background: var(--drop-primary, #1565c0);
   color: #fff !important;
+  border: 1px solid var(--drop-primary, #1565c0);
   border-radius: 4px;
   font-size: 0.82rem;
   font-weight: 600;
@@ -565,13 +606,33 @@ ul.action-links li a:focus {
   text-decoration: none !important;
 }
 
+/* Further actions on the same page ("Add location" next to "Add event"). */
+.drop-snav__action-btn--secondary {
+  background: transparent;
+  color: var(--drop-primary, #1565c0) !important;
+  border: 1px solid var(--drop-primary, #1565c0);
+}
+
+.drop-snav__action-btn--secondary:hover {
+  background: var(--drop-highlight, #e3f2fd);
+}
+
+/* Pages without a section nav keep their action links below the title: line
+ * them up with the title instead of the theme's list indent. */
+.layout--drop-suite ul.action-links {
+  margin-left: 0;
+  padding-left: 0;
+}
+
 .drop-snav__list {
+  flex: 1 1 auto;
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
+  justify-content: center;
 }
 
 .drop-snav__item a {

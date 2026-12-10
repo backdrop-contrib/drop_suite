@@ -199,14 +199,39 @@ function drop_files_drop_section_links($section) {
     'active_paths' => array('drop/files', 'drop/files/list'),
   );
 
-  $links[] = array(
-    'title' => t('Upload'),
-    'href' => 'drop/files/upload',
-    'weight' => 0,
-    'permission' => 'upload drop_files',
-  );
-
+  // Uploading is the "Upload files" action, not a section link.
   return $links;
+}
+
+/**
+ * Implements hook_menu_local_tasks_alter().
+ *
+ * Adds an "Upload files" action to the file pages; Drop Suite shows it as a
+ * button on the right of the section nav. On the file list it opens the
+ * drag-and-drop zone (drop_files.js); elsewhere, or without JavaScript, it
+ * goes to the upload page.
+ */
+function drop_files_menu_local_tasks_alter(&$data, $router_item, $root_path) {
+  $path = current_path();
+  if ($path !== 'drop/files' && strpos($path, 'drop/files/') !== 0) {
+    return;
+  }
+  if ($path === 'drop/files/upload' || preg_match('#^drop/files/settings(/|$)#', $path)) {
+    return;
+  }
+  if (!user_access('upload drop_files')) {
+    return;
+  }
+  $data['actions']['output'][] = array(
+    '#theme' => 'menu_local_action',
+    '#link' => array(
+      'title' => t('Upload files'),
+      'href' => 'drop/files/upload',
+      'localized_options' => array(
+        'attributes' => array('id' => 'drop-files-upload-toggle'),
+      ),
+    ),
+  );
 }
 
 /**

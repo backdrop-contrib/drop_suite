@@ -27,18 +27,9 @@ function drop_files_library_page() {
     ),
   );
 
-  // Page actions: upload toggle button (replaces the old "Upload file" link).
+  // The "Upload files" action (drop_files_menu_local_tasks_alter()) opens
+  // this drag-and-drop zone; without JavaScript it goes to the upload page.
   if (user_access('upload drop_files')) {
-    $upload_toggle = '<button type="button" id="drop-files-upload-toggle" class="drop-files-upload-toggle">'
-      . icon('upload-simple', array('attributes' => array('width' => 16, 'height' => 16)))
-      . ' ' . t('Upload files')
-      . '</button>';
-    $actions = array($upload_toggle);
-    $output['actions'] = array(
-      '#markup' => drop_suite_page_actions($actions),
-      '#weight' => -100,
-    );
-
     // Drag-and-drop upload zone (hidden by default, toggled via JS).
     $config = config('drop_files.settings');
     $extensions = $config->get('allowed_extensions');

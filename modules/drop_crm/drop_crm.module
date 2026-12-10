@@ -1321,7 +1321,7 @@ function drop_crm_menu() {
   //   drop/crm/people, drop/crm/organizations, drop/crm/households.
   // Action links on each list page.
   $items['drop/crm/people/add'] = array(
-    'title'            => 'Add Person',
+    'title'            => 'Add person',
     'page callback'    => 'drop_crm_contact_add_page',
     'page arguments'   => array('crm_person'),
     'access callback'  => 'drop_crm_contact_access',
@@ -1330,7 +1330,7 @@ function drop_crm_menu() {
     'type'             => MENU_LOCAL_ACTION,
   );
   $items['drop/crm/organizations/add'] = array(
-    'title'            => 'Add Organization',
+    'title'            => 'Add organization',
     'page callback'    => 'drop_crm_contact_add_page',
     'page arguments'   => array('crm_organization'),
     'access callback'  => 'drop_crm_contact_access',
@@ -1339,7 +1339,7 @@ function drop_crm_menu() {
     'type'             => MENU_LOCAL_ACTION,
   );
   $items['drop/crm/households/add'] = array(
-    'title'            => 'Add Household',
+    'title'            => 'Add household',
     'page callback'    => 'drop_crm_contact_add_page',
     'page arguments'   => array('crm_household'),
     'access callback'  => 'drop_crm_contact_access',
