@@ -1,0 +1,52 @@
+<?php
+/**
+ * @file
+ * Installation hooks for Drop Membership Entity.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function drop_membership_entity_install() {
+  _drop_membership_entity_relabel_member_id();
+}
+
+/**
+ * Relabel the member ID column and exposed filter "ID number".
+ */
+function drop_membership_entity_update_1000() {
+  _drop_membership_entity_relabel_member_id();
+}
+
+/**
+ * Relabels "Site id number" as "ID number" in the memberships view.
+ *
+ * Only labels still at Membership Entity's default are changed.
+ */
+function _drop_membership_entity_relabel_member_id() {
+  $view = config('views.view.membership_entity_memberships');
+  $display = 'display.default.display_options';
+  $field = $display . '.fields.member_id';
+  $filter = $display . '.filters.member_id';
+  $changed = FALSE;
+
+  // The stock column inherits its label from the field when none is saved.
+  $label = $view->get($field . '.label');
+  if ($view->get($field . '.field') === 'member_id' && ($label === NULL || $label === 'Site id number')) {
+    $view->set($field . '.label', 'ID number');
+    $changed = TRUE;
+  }
+
+  if ($view->get($filter . '.field') === 'member_id'
+    && $view->get($filter . '.exposed')
+    && $view->get($filter . '.expose.label') === 'Site id number') {
+    $view->set($filter . '.expose.label', 'ID number');
+    $changed = TRUE;
+  }
+
+  if ($changed) {
+    $view->save();
+    views_invalidate_cache();
+  }
+}
+

@@ -349,6 +349,8 @@ class DropMembershipEntityPagesTest extends DropMembershipEntityTestBase {
 
     $this->backdropGet('drop/memberships');
     $this->assertResponse(200, 'The memberships list loads.');
+    $this->assertTrue((bool) $this->xpath('//label[@for="edit-member-id" and normalize-space(.) = "ID number"]'), 'The exposed ID filter uses the installed label.');
+    $this->assertTrue((bool) $this->xpath('//th[normalize-space(.) = "ID number"]'), 'The ID column uses the installed label.');
 
     $this->backdropGet('drop/memberships/add');
     $this->assertResponse(200, 'The add page loads.');
