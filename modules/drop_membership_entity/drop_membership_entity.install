@@ -1,0 +1,90 @@
+<?php
+/**
+ * @file
+ * Installation hooks for Drop Membership Entity.
+ */
+
+/**
+ * Implements hook_install().
+ */
+function drop_membership_entity_install() {
+  _drop_membership_entity_relabel_member_id();
+  _drop_membership_entity_ensure_date_only_start();
+}
+
+/**
+ * Relabel the member ID column and exposed filter "ID number".
+ */
+function drop_membership_entity_update_1000() {
+  _drop_membership_entity_relabel_member_id();
+}
+
+/**
+ * Enter term start dates as a date only, where no choice has been saved.
+ */
+function drop_membership_entity_update_1001() {
+  _drop_membership_entity_ensure_date_only_start();
+}
+
+/**
+ * Relabels "Site id number" as "ID number" in the memberships view.
+ *
+ * Only labels still at Membership Entity's default are changed.
+ */
+function _drop_membership_entity_relabel_member_id() {
+  $view = config('views.view.membership_entity_memberships');
+  $display = 'display.default.display_options';
+  $field = $display . '.fields.member_id';
+  $filter = $display . '.filters.member_id';
+  $changed = FALSE;
+
+  // The stock column inherits its label from the field when none is saved.
+  $label = $view->get($field . '.label');
+  if ($view->get($field . '.field') === 'member_id' && ($label === NULL || $label === 'Site id number')) {
+    $view->set($field . '.label', 'ID number');
+    $changed = TRUE;
+  }
+
+  if ($view->get($filter . '.field') === 'member_id'
+    && $view->get($filter . '.exposed')
+    && $view->get($filter . '.expose.label') === 'Site id number') {
+    $view->set($filter . '.expose.label', 'ID number');
+    $changed = TRUE;
+  }
+
+  if ($changed) {
+    $view->save();
+    views_invalidate_cache();
+  }
+}
+
+/**
+ * Sets "Term start date entry" to "Date only" where none is saved yet.
+ *
+ * Only membership types whose settings have been saved are changed: storing
+ * a value in a never-saved type would hide Membership Entity's "using the
+ * default settings" notice. For those, the settings form preselects "Date
+ * only" instead (see drop_membership_entity_membership_entity_settings_alter()).
+ * A choice someone has saved is never changed.
+ */
+function _drop_membership_entity_ensure_date_only_start() {
+  if (!module_exists('membership_entity_term')) {
+    return;
+  }
+  if (module_exists('membership_entity_type')) {
+    foreach (membership_entity_type_load_multiple() as $type) {
+      if (!empty($type->data) && !isset($type->data['start_granularity'])) {
+        $type->data['start_granularity'] = 'day';
+        membership_entity_type_save($type);
+      }
+    }
+    return;
+  }
+  $config = config('membership_entity.settings');
+  $data = $config->get('membership_entity_settings');
+  if (!empty($data) && is_array($data) && !isset($data['start_granularity'])) {
+    $data['start_granularity'] = 'day';
+    $config->set('membership_entity_settings', $data);
+    $config->save();
+  }
+}

@@ -317,10 +317,20 @@ function drop_membership_entity_membership_entity_bundle_settings_defaults() {
 /**
  * Implements hook_membership_entity_settings_alter().
  *
- * Adds a price for each term length to the membership type settings form.
- * The values are saved with the type's other settings.
+ * Preselects "Date only" for "Term start date entry" and adds a price for
+ * each term length to the membership type settings form. The values are saved
+ * with the type's other settings.
  */
 function drop_membership_entity_membership_entity_settings_alter(&$form, &$form_state, $data) {
+  // Drop Suite enters term start dates as a date only. Preselect that where
+  // no choice is saved; a saved choice is shown as it is.
+  if (isset($form['membership_settings']['start_granularity'])) {
+    $stored = _drop_membership_entity_stored_settings($form_state);
+    if (!isset($stored['start_granularity'])) {
+      $form['membership_settings']['start_granularity']['#default_value'] = 'day';
+    }
+  }
+
   if (!module_exists('drop_pay')) {
     return;
   }
@@ -351,6 +361,25 @@ function drop_membership_entity_membership_entity_settings_alter(&$form, &$form_
       '#term_length'      => $length,
     );
   }
+}
+
+/**
+ * Returns a membership type's saved settings, without defaults merged in.
+ *
+ * @param array $form_state
+ *   The settings form state. With Membership Entity Types, its first build
+ *   argument is the membership type being edited.
+ *
+ * @return array
+ *   The saved settings, or an empty array when none have been saved.
+ */
+function _drop_membership_entity_stored_settings(array $form_state) {
+  if (module_exists('membership_entity_type')) {
+    $type = isset($form_state['build_info']['args'][0]) ? $form_state['build_info']['args'][0] : NULL;
+    return (is_object($type) && !empty($type->data) && is_array($type->data)) ? $type->data : array();
+  }
+  $data = config_get('membership_entity.settings', 'membership_entity_settings');
+  return is_array($data) ? $data : array();
 }
 
 /**
@@ -409,10 +438,12 @@ function _drop_membership_entity_online_ready() {
  * Implements hook_module_implements_alter().
  *
  * Our form alters must run after membership_entity_term_form_alter(), which
- * adds the term fields and submit handler. Alphabetically we would run first.
+ * adds the term fields and submit handler, and our settings alter after the
+ * one that adds the term settings. Alphabetically we would run first.
  */
 function drop_membership_entity_module_implements_alter(&$implementations, $hook) {
-  if ($hook === 'form_alter' && isset($implementations['drop_membership_entity'])) {
+  $hooks = array('form_alter', 'membership_entity_settings_alter');
+  if (in_array($hook, $hooks, TRUE) && isset($implementations['drop_membership_entity'])) {
     $group = $implementations['drop_membership_entity'];
     unset($implementations['drop_membership_entity']);
     $implementations['drop_membership_entity'] = $group;
