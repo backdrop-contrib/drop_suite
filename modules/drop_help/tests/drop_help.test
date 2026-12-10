@@ -166,6 +166,9 @@ class DropHelpTest extends DropHelpTestBase {
     $this->assertRaw('drop-help-icon', 'The form has "?" icons.');
     $this->assertRaw('Icon text for the name', 'The icon has its text.');
     $this->assertRaw('Icon text for the nested field', 'A field inside a container gets its icon too.');
+    // Labels go through filter_xss_admin(), which breaks a bare "hidden".
+    $this->assertRaw('role="tooltip" hidden="hidden"', 'The popover text starts hidden.');
+    $this->assertNoRaw('0="hidden"', 'The hidden attribute survives the label filter.');
 
     config_set('drop_help.settings', 'icons_enabled', FALSE);
     $this->backdropGet('drop/help-test/form');

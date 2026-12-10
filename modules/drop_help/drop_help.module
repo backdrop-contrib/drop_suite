@@ -500,7 +500,7 @@ function drop_help_icon($id) {
   $tip_id = 'drop-help-tip-' . $counter;
   $text = drop_help_filter_text($item['text']);
   $plain = trim(preg_replace('/\s+/', ' ', strip_tags($text)));
-  $tip = '<span class="drop-help-tip" id="' . $tip_id . '" role="tooltip" hidden>' . $text;
+  $tip = '<span class="drop-help-tip" id="' . $tip_id . '" role="tooltip" hidden="hidden">' . $text;
   $guide = drop_help_guide_path($item['guide']);
   if ($guide) {
     $tip .= ' ' . l(t('Read more in the guide'), $guide);
