@@ -214,8 +214,8 @@ GET-based filter forms with instant submit on select change.
 </form>
 ```
 
-- Wrap in `<div class="droptickets-filter-row">`. The row holds only filters and the badges that clear them. Page-wide actions (Project Mode, the unverified badge) go in the tabs row instead: the page callback hands them to `droptickets_section_nav_extra()`, which puts them before "+ New Ticket".
-- Options that change how a list looks rather than which items are in it (Show subtasks, Show tags) go in a **Display** menu (`_droptickets_display_menu_html()`), not as separate checkboxes or toggles in the filter row. It is a `<details>` button with a count of options switched on; each option is a link that flips it and keeps the filters. A page with only one such option can keep a single toggle button.
+- Wrap in `<div class="droptickets-filter-row">` alongside mode buttons and badges.
+- Options that change how a list looks rather than which items are in it (Show subtasks, Show tags) go in a **Display** menu (`_droptickets_display_menu_html()`), not as separate checkboxes or toggles in the filter row. It shows a count of options switched on; each option is a link that flips it and keeps the filters. A page with only one such option can keep a single toggle button. Build it from a plain button and list, never `<details>`: themes style `details` and `summary` as collapsible fieldsets (Opera adds its own triangle and an uppercase header), which fights a small button. Without JavaScript the options show as a plain list.
 - Status dropdown uses `<optgroup>` to organize: default "Active" option, then
   "By status" group, then "Other" group (All tickets, Imported, Discussions).
 - Default select option uses em-dash format: `— All projects —`.
@@ -237,7 +237,7 @@ Each module's main page follows a consistent structure:
 2. **Attached CSS** for the module.
 3. **Filter bar** (if applicable) — status, project, search, toggles.
 4. **Project Mode button** (tickets) — enter/exit to freeze filters with a
-   persistent back-link on each item. It sits in the tabs row, to the left of "+ New Ticket", not in the filter bar.
+   persistent back-link on each item.
 5. **Content area** — table, list, or summary depending on the module.
 
 The section nav block (placed in the layout) provides sub-page links automatically.
