@@ -223,6 +223,9 @@ GET-based filter forms with instant submit on select change.
   status changes).
 - Shared helper `_droptickets_status_select_html($selected)` builds the status
   dropdown for pages that share the same filter set (Review, Recent, Stale).
+- Recent shows a compact **Needs triage** count alongside its filters for
+  ticket administrators and project managers when the configured triage
+  project has active tickets. The count links to that project's active list.
 
 ## Landing Pages for Modules
 
@@ -813,6 +816,19 @@ _Last checked April 2026; it has not been updated since and may be out of date. 
 | Ticket          | droptickets | Yes       | No           | Partial    | No            |
 | Task            | droptasks   | Yes       | No           | Partial    | No            |
 | Time Entry      | droptime    | Yes       | No           | Partial    | No            |
+
+## Ticket activity timeline
+
+Show closed and reopened ticket events as full-width, labeled dividers in the
+comment timeline. Keep the actor or automation message and timestamp visible
+in the divider. The activity toggle hides dividers along with other events.
+Use secondary text for the first-opened date and reopen count above the ticket
+content.
+
+Put **Merge into another ticket** with the source ticket's actions. Show a
+confirmation with both ticket titles and the comment count before moving
+content. The retained ticket displays a link to the destination above its
+description.
 
 ## Status Messages
 
