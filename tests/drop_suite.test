@@ -153,6 +153,18 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
   }
 
   /**
+   * Action links render as section nav buttons, not below the title.
+   */
+  public function testActionLinksInSectionNav() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access projects'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('drop/projects');
+    $buttons = $this->xpath('//nav[contains(@class, "drop-snav")]//a[contains(@class, "drop-snav__action-btn")]');
+    $this->assertTrue(!empty($buttons) && trim((string) $buttons[0]) === 'Add project', 'Add project is a button in the section nav.');
+    $this->assertNoRaw('<ul class="action-links">', 'No action links below the page title.');
+  }
+
+  /**
    * Helper: checks whether a layout has a block with a given plugin name.
    *
    * @param Layout $layout

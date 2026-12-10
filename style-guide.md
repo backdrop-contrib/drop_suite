@@ -91,7 +91,7 @@ Four layered surfaces. Order from site-wide to page-specific:
 3. **Local Tasks** — alternate views of the current page (View / Edit / Delete).
 4. **Action Bar** — verbs acting on the current entity (Renew, Record payment, Cancel…). See *Action Bar* section below.
 
-Each surface sits directly below the next broader one in the layout (primary → section → tabs → action bar → page title → content). Status messages sit just above the page title and Local Actions ("Add task") just below it, so neither pushes the primary nav down the page.
+Each surface sits directly below the next broader one in the layout (primary → section → tabs → action bar → page title → content). Status messages sit just above the page title, and Local Actions ("Add task") on the right of the section nav (below the title on pages without one), so neither pushes the primary nav down the page.
 
 **Drop Suite is its own section of the site.** The site's main menu (the theme's menu bar) has one link into Drop Suite. Once inside, on every `/drop/*` page and on Drop Docs pages, the main menu is gone and the Drop Suite primary nav takes its place. The nav's first item, "Website" (`<front>`, hidden automatically when the front page is itself a Drop Suite page), leads back; the site logo does too. Drop Suite never adds its nav to other layouts by default: the Drop Start home page step offers it, unticked, for sites used mainly as a work tool. The `drop_pages` and `drop_docs` layouts therefore have no `system:main-menu` block.
 
@@ -125,10 +125,11 @@ breadcrumb block, or use another layout, get a sensible trail.
 - Use Backdrop's conventions. Content editors coming from other Backdrop sites should recognise the View/Edit tab pattern immediately.
 
 **Local Actions** (`MENU_LOCAL_ACTION`):
-- Use for user-facing "Add new X" links on listing pages (e.g. `+ Add Person`
-  on the People view). These render as action links below the page title
-  (the `action_links` page component sits right after the title block in
-  `drop_pages`).
+- Use for user-facing "Add new X" links on listing pages (e.g. "Add person" on the People view). Declare them the Backdrop way: a `MENU_LOCAL_ACTION` menu item, or an entry in `$data['actions']['output']` from `hook_menu_local_tasks_alter()` when the action belongs on several pages or points outside the section (see `droptickets_menu_local_tasks_alter()`).
+- Label them "Add <thing>", sentence case, no "+" prefix and no "New".
+- **They render as buttons on the right of the section nav**, the same spot on every Drop Suite page. The first is the solid primary button; any further actions are outline buttons. Drop Suite does this centrally (`_drop_suite_section_nav_actions()`): modules never add the button themselves.
+- On a page without a section nav (or a layout without the section nav block), they stay in the `action_links` page component just below the page title.
+- `hook_drop_section_nav_extras($section)` is for tools on the right of the section nav, not for "Add" buttons.
 
 **Admin path nesting.** When a module presents itself as a sub-section of a
 parent module in section nav, its admin paths should live under the parent's
