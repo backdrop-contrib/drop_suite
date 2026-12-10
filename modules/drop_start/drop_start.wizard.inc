@@ -1010,7 +1010,8 @@ function drop_start_step_home_page($form, &$form_state) {
 
   $subform['intro'] = array(
     '#markup' => '<h2>' . t('Set up your home page') . '</h2>'
-      . '<p>' . t('Backdrop\'s home page has its own layout separate from the rest of the site. This step offers three quick adjustments: add the Drop Suite navigation, remove the stock Hero block, and remove the stock Promoted cards block.') . '</p>'
+      . '<p>' . t('Backdrop\'s home page has its own layout separate from the rest of the site. This step can remove the stock Hero and Promoted cards blocks.') . '</p>'
+      . '<p>' . t('Drop Suite pages have their own navigation, so the home page normally keeps the site\'s main menu, with a link to Drop Suite. If this site is used mainly as a work tool, you can add the Drop Suite navigation to the home page as well.') . '</p>'
       . '<p>' . t('You can always fine-tune placement later at <em>Structure → Layouts → Home page</em>.') . '</p>',
   );
 
@@ -1042,7 +1043,7 @@ function drop_start_step_home_page($form, &$form_state) {
     )),
   );
 
-  // Toggles — each default-checked in the "probably what admin wants" state.
+  // Toggles: removals are checked by default, adding the nav is not.
   $subform['actions'] = array(
     '#type'  => 'fieldset',
     '#title' => t('What to change'),
@@ -1053,7 +1054,7 @@ function drop_start_step_home_page($form, &$form_state) {
     $subform['actions']['add_nav'] = array(
       '#type'          => 'checkbox',
       '#title'         => t('Add Drop Suite navigation to home page'),
-      '#default_value' => TRUE,
+      '#default_value' => FALSE,
       '#description'   => t('Drop Navigation and Drop Section Navigation will appear at the top of the home layout.'),
     );
   }
@@ -1086,10 +1087,10 @@ function drop_start_step_home_page($form, &$form_state) {
     );
   }
 
-  // If nothing to do, say so.
-  if (empty($state['nav_missing']) && empty($state['removable_present'])) {
+  // If nothing is left to remove, say so.
+  if (empty($state['removable_present'])) {
     $subform['nothing'] = array(
-      '#markup' => '<p><strong>' . t('✓ Your home page is already configured for Drop Suite.') . '</strong> ' . t('Nothing else to do here.') . '</p>',
+      '#markup' => '<p><strong>' . t('✓ The stock blocks are already removed.') . '</strong> ' . t('Nothing else is needed here.') . '</p>',
     );
   }
 
@@ -1097,17 +1098,16 @@ function drop_start_step_home_page($form, &$form_state) {
 }
 
 /**
- * Status: 'configured' if Drop nav is present AND no stock removables remain;
- * 'not_started' otherwise.
+ * Status: 'configured' once no stock removables remain; 'not_started'
+ * otherwise. The Drop Suite nav on the home page is optional, so it does not
+ * count.
  */
 function drop_start_step_home_page_status() {
   $state = _drop_start_home_page_state();
   if (!$state['layout']) {
     return 'configured';
   }
-  $nav_ok       = empty($state['nav_missing']);
-  $removable_ok = empty($state['removable_present']);
-  return ($nav_ok && $removable_ok) ? 'configured' : 'not_started';
+  return empty($state['removable_present']) ? 'configured' : 'not_started';
 }
 
 /**
