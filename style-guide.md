@@ -215,14 +215,19 @@ GET-based filter forms with instant submit on select change.
 ```
 
 - Wrap in `<div class="droptickets-filter-row">` alongside mode buttons and badges.
+- Options that change how a list looks rather than which items are in it (Show subtasks, Show tags) go in a **Display** menu (`_droptickets_display_menu_html()`), not as separate checkboxes or toggles in the filter row. It shows a count of options switched on; each option is a link that flips it and keeps the filters. A page with only one such option can keep a single toggle button. Build it from a plain button and list, never `<details>`: themes style `details` and `summary` as collapsible fieldsets (Opera adds its own triangle and an uppercase header), which fights a small button. Without JavaScript the options show as a plain list.
 - Status dropdown uses `<optgroup>` to organize: default "Active" option, then
   "By status" group, then "Other" group (All tickets, Imported, Discussions).
 - Default select option uses em-dash format: `— All projects —`.
 - Active tag filters show as a dismissible badge with `×` to clear.
+- Filter by person without a dropdown: a **My tickets** tab (`?assignee=me`, so one link works for everyone) and names in the Assignee column that link to that person's tickets. The active filter shows as an "Assigned to …" badge with `×`. Use `me` rather than a uid for the viewer's own link, so the tab lights up.
 - Hidden inputs to preserve persistent filters (e.g. tag filter kept across
   status changes).
 - Shared helper `_droptickets_status_select_html($selected)` builds the status
   dropdown for pages that share the same filter set (Review, Recent, Stale).
+- Recent shows a compact **Needs triage** count alongside its filters for
+  ticket administrators and project managers when the configured triage
+  project has active tickets. The count links to that project's active list.
 
 ## Landing Pages for Modules
 
@@ -813,6 +818,19 @@ _Last checked April 2026; it has not been updated since and may be out of date. 
 | Ticket          | droptickets | Yes       | No           | Partial    | No            |
 | Task            | droptasks   | Yes       | No           | Partial    | No            |
 | Time Entry      | droptime    | Yes       | No           | Partial    | No            |
+
+## Ticket activity timeline
+
+Show closed and reopened ticket events as full-width, labeled dividers in the
+comment timeline. Keep the actor or automation message and timestamp visible
+in the divider. The activity toggle hides dividers along with other events.
+Use secondary text for the first-opened date and reopen count above the ticket
+content.
+
+Put **Merge into another ticket** with the source ticket's actions. Show a
+confirmation with both ticket titles and the comment count before moving
+content. The retained ticket displays a link to the destination above its
+description.
 
 ## Status Messages
 
