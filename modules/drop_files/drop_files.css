@@ -3,23 +3,8 @@
  * Styles for Drop Files file library.
  */
 
-/* Upload toggle button */
-.drop-files-upload-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.8rem;
-  background: var(--drop-primary, #1565c0);
-  color: #fff;
-  border: none;
-  border-radius: 3px;
-  cursor: pointer;
-  font-size: 0.9rem;
-}
-.drop-files-upload-toggle:hover {
-  opacity: 0.9;
-}
-.drop-files-upload-toggle--active {
+/* "Upload files" button (a section nav action) while the zone is open. */
+.drop-snav__action-btn.drop-files-upload-toggle--active {
   background: var(--drop-primary-dark, #0d47a1);
 }
 
