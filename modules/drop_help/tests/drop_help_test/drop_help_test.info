@@ -1,0 +1,7 @@
+name = Drop Help test
+description = Help items for the Drop Help tests.
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = drop_help

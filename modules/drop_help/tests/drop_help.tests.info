@@ -1,0 +1,17 @@
+[DropHelpTest]
+name = Drop Help
+description = Help panels open first and stay collapsed after Got it, reopen when the text changes; icons; settings; the guide book.
+group = Drop Help
+file = drop_help.test
+
+[DropHelpWithoutDocsTest]
+name = Drop Help without Drop Docs
+description = Panels and icons work on their own; no guide pages or guide links without Drop Docs.
+group = Drop Help
+file = drop_help.test
+
+[DropHelpCrmDefinitionsTest]
+name = Drop Help: Drop CRM definitions
+description = Drop CRM help items are complete and its guide pages have body files.
+group = Drop Help
+file = drop_help.test

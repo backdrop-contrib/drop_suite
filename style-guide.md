@@ -350,6 +350,15 @@ overlapping time entries): an inline icon next to the item it describes,
 coloured with `--drop-warning` (or `--drop-danger` for errors), with a `title`
 that says what is wrong, e.g. "Overlaps with 10:30–11:15".
 
+## Help panels and "?" icons
+
+Help is shown by the optional Drop Help sub-module (`modules/drop_help`). A module describes its help in `hook_drop_help_info()` (see `drop_help.api.php`) and never prints help markup itself, so help for a disabled module can't appear and a site without Drop Help shows nothing.
+
+- **Page help panel.** An "About this page" panel under the page title, built on the shared `<details class="drop-details">` pattern. Two to four sentences about what the page is for and the one thing to do next. It is open the first time; "Got it" collapses it to its heading line, which stays on the page. Never hide it for good and never block the page. Write for someone new, in plain words, and don't repeat what the page title already says.
+- **"?" icon.** A small round "?" next to one thing: a status, a field, a button. One or two sentences, opened on click (and with Enter or Space), closed with Escape or a click elsewhere. It is plain markup, not an SVG, so it survives inside form labels, which Backdrop filters. Use it where the label can't say enough, and not on every field: a help line under every field doubles the form's height (see *Help text and labels*).
+- **Longer explanations** go in the guide (a book in Drop Docs) and are linked as "Read more in the guide". Keep panel and icon text short and put the detail there.
+- **Colours** come from the palette variables (`--drop-primary`, `--drop-highlight`, `--drop-border`); help adds none of its own.
+
 ## Selects
 
 Long or growing lists (projects, people, clients) use the Select2 module's

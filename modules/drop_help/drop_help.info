@@ -1,0 +1,10 @@
+name = Drop Help
+description = Optional help for Drop Suite: page help panels, "?" icons and a guide book in Drop Docs.
+type = module
+backdrop = 1.x
+version = 1.x-1.0-dev
+dependencies[] = drop_suite
+package = Drop Suite
+configure = drop/help/settings
+stylesheets[all][] = drop_help.css
+scripts[] = drop_help.js

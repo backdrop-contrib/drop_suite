@@ -1,0 +1,108 @@
+<?php
+/**
+ * @file
+ * Test helper for Drop Help: a page, a form and some help for them.
+ */
+
+/**
+ * Implements hook_menu().
+ */
+function drop_help_test_menu() {
+  $items['drop/help-test'] = array(
+    'title' => 'Help test page',
+    'page callback' => 'drop_help_test_page',
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK,
+  );
+  $items['drop/help-test/restricted'] = array(
+    'title' => 'Help test restricted page',
+    'page callback' => 'drop_help_test_page',
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK,
+  );
+  $items['drop/help-test/form'] = array(
+    'title' => 'Help test form',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('drop_help_test_form'),
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK,
+  );
+  return $items;
+}
+
+/**
+ * Page callback.
+ */
+function drop_help_test_page() {
+  return array('#markup' => '<p>Test page content.</p>');
+}
+
+/**
+ * Form builder.
+ */
+function drop_help_test_form($form, &$form_state) {
+  $form['name'] = array('#type' => 'textfield', '#title' => t('Name'));
+  $form['other'] = array('#type' => 'textfield', '#title' => t('Other'));
+  // A field moved into a container, as two-column forms do.
+  $form['layout']['side']['nested'] = array('#type' => 'textfield', '#title' => t('Nested'));
+  return $form;
+}
+
+/**
+ * Implements hook_drop_help_info().
+ */
+function drop_help_test_drop_help_info() {
+  $items['drop_help_test.page'] = array(
+    'type' => 'page',
+    'title' => t('Test page'),
+    'text' => t('Panel text for the test page.'),
+    'paths' => array('drop/help-test'),
+    'guide' => 'test-guide',
+  );
+  $items['drop_help_test.restricted'] = array(
+    'type' => 'page',
+    'title' => t('Restricted'),
+    'text' => t('Restricted panel text.'),
+    'paths' => array('drop/help-test/restricted'),
+    'permission' => 'administer drop_help',
+  );
+  $items['drop_help_test.name'] = array(
+    'type' => 'item',
+    'text' => t('Icon text for the name.'),
+    'form' => array(
+      'form_id' => 'drop_help_test_form',
+      'element' => 'name',
+    ),
+  );
+  $items['drop_help_test.nested'] = array(
+    'type' => 'item',
+    'text' => t('Icon text for the nested field.'),
+    'form' => array(
+      'form_id' => 'drop_help_test_form',
+      'element' => 'nested',
+    ),
+  );
+  return $items;
+}
+
+/**
+ * Implements hook_drop_help_guide_info().
+ */
+function drop_help_test_drop_help_guide_info() {
+  $pages['test-guide'] = array(
+    'title' => t('Test guide'),
+    'body' => 'help/test-guide.html',
+    'weight' => 1,
+  );
+  $pages['test-guide-child'] = array(
+    'title' => t('Test guide child'),
+    'body' => 'help/test-guide-child.html',
+    'parent' => 'test-guide',
+  );
+  $pages['test-guide-two'] = array(
+    'title' => t('Second test guide'),
+    'body' => 'help/test-guide-two.html',
+    'weight' => 2,
+  );
+  return $pages;
+}
