@@ -370,6 +370,13 @@ function _drop_start_delete_entity($entity_type, $entity_id) {
     return FALSE;
   }
 
+  // The module that owned this type may be disabled, uninstalled or renamed
+  // since the content was made (entity_load() is fatal for an unknown type).
+  // There is nothing left to delete, and the caller drops the record.
+  if (!entity_get_info($entity_type)) {
+    return FALSE;
+  }
+
   $entities = entity_load($entity_type, array($entity_id));
   if (!empty($entities)) {
     $entity = reset($entities);
