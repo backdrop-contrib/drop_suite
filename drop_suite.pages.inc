@@ -5,6 +5,22 @@
  */
 
 /**
+ * Page callback for drop: sends the person to the first Drop Suite section
+ * they can open (the first link of the Drop nav, other than "Website").
+ *
+ * Only used when Drop Dashboard, which has its own page at drop, is not
+ * enabled.
+ */
+function drop_suite_front_door() {
+  foreach (_drop_suite_nav_links() as $link) {
+    if ($link['path'] !== '<front>' && $link['path'] !== 'drop') {
+      backdrop_goto($link['path']);
+    }
+  }
+  backdrop_access_denied();
+}
+
+/**
  * Settings dashboard — shows links to all Drop module settings pages.
  *
  * Invokes hook_drop_settings_info() to collect settings page definitions

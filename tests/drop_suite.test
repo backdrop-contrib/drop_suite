@@ -165,6 +165,75 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
   }
 
   /**
+   * A fresh install puts a working "Drop Suite" link in the main menu.
+   *
+   * It points to the front door (drop), which people who aren't admins can
+   * open, and it survives a menu rebuild (every cache clear): Backdrop deletes
+   * unedited menu links whose path isn't a normal menu item.
+   */
+  public function testMainMenuLinkOnFreshInstall() {
+    $mlid = db_query("SELECT mlid FROM {menu_links} WHERE menu_name = 'main-menu' AND link_title = 'Drop Suite'")->fetchField();
+    $this->assertTrue($mlid, 'Install created a Drop Suite link in the main menu.');
+    $link = menu_link_load($mlid);
+    $this->assertEqual($link['link_path'], 'drop', 'The main menu link points to the front door.');
+
+    menu_rebuild();
+    $this->assertTrue(menu_link_load($mlid), 'The main menu link survives a menu rebuild.');
+
+    $member = $this->backdropCreateUser(array('access projects', 'access content'));
+    $this->backdropLogin($member);
+    $this->backdropGet('<front>');
+    $this->assertLink('Drop Suite', 0, 'A person without admin rights sees the Drop Suite link in the main menu.');
+
+    // Without Drop Dashboard, the front door forwards to the first section.
+    $this->backdropGet('drop');
+    $this->assertEqual($this->getUrl(), url('drop/projects', array('absolute' => TRUE)), 'The front door forwards to the first section the person can open.');
+  }
+
+  /**
+   * The update moves an old settings-page link to the front door.
+   *
+   * Existing sites have the link pointing to drop/settings, which only Site
+   * Architects can open, so Backdrop hid it from the team.
+   */
+  public function testMainMenuLinkUpdate() {
+    db_delete('menu_links')
+      ->condition('menu_name', 'main-menu')
+      ->condition('link_title', 'Drop Suite')
+      ->execute();
+    $item = array(
+      'link_title' => 'Drop Suite',
+      'link_path'  => 'drop/settings',
+      'menu_name'  => 'main-menu',
+      'module'     => 'menu',
+    );
+    $mlid = menu_link_save($item);
+    $member = $this->backdropCreateUser(array('access projects', 'access content'));
+    $this->backdropLogin($member);
+    $this->backdropGet('<front>');
+    $this->assertNoLink('Drop Suite', 'The old link is hidden from a person without admin rights.');
+
+    module_load_install('drop_suite');
+    drop_suite_update_1213();
+    $link = menu_link_load($mlid);
+    $this->assertEqual($link['link_path'], 'drop', 'The update points the main menu link to the front door.');
+    $this->backdropGet('<front>');
+    $this->assertLink('Drop Suite', 0, 'After the update the person sees the link.');
+  }
+
+  /**
+   * The front door is closed to people who can open no section.
+   */
+  public function testFrontDoorWithoutAccess() {
+    $this->backdropGet('drop');
+    $this->assertResponse(403, 'The front door is closed to anonymous visitors.');
+    $nobody = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($nobody);
+    $this->backdropGet('drop');
+    $this->assertResponse(403, 'A person who can open no Drop Suite section gets access denied.');
+  }
+
+  /**
    * Helper: checks whether a layout has a block with a given plugin name.
    *
    * @param Layout $layout

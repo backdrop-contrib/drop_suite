@@ -1266,16 +1266,7 @@ function drop_crm_todo_page() {
 
   $output['#attached']['css'][] = backdrop_get_path('module', 'drop_crm') . '/drop_crm.admin.css';
 
-  $output['add_link'] = array(
-    '#markup' => l(
-      t('+ Add task'),
-      'drop/crm/activities/add',
-      array('query' => array('status' => 'planned'))
-    ),
-    '#prefix' => '<p class="crm-add-link">',
-    '#suffix' => '</p>',
-  );
-
+  // "Add task" is a local action (drop_crm_menu_local_tasks_alter()).
   $output['table'] = array(
     '#theme'      => 'table',
     '#header'     => $header,

@@ -22,15 +22,7 @@ function drop_docs_index_page() {
 
   $output = array();
 
-  // Page actions (add doc).
-  if (node_access('create', 'doc')) {
-    $output['actions'] = array(
-      '#markup' => drop_suite_page_actions(array(
-        l(t('Add @name', array('@name' => strtolower(drop_docs_display_name('singular')))), 'node/add/doc', array('attributes' => array('class' => array('button', 'button-primary')))),
-      )),
-    );
-  }
-
+  // "Add doc" is a local action (drop_docs_menu_local_tasks_alter()).
   $doc_books = _drop_docs_get_doc_books();
 
   if (empty($doc_books)) {

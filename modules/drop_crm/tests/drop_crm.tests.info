@@ -45,3 +45,9 @@ name = Drop CRM organization role links
 description = Link a person to an organization with a role, see it on both pages, and remove it.
 group = Drop CRM
 file = drop_crm_org_links.test
+
+[DropCrmTodoActionTest]
+name = Drop CRM To Do action
+description = The To Do list has an Add task button in the section nav, for people who may create activities.
+group = Drop CRM
+file = drop_crm.test

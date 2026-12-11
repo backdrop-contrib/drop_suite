@@ -1187,3 +1187,44 @@ class DropCrmClientsReportTest extends DropCrmTestBase {
   }
 
 }
+
+/**
+ * Tests the "Add task" action on the To Do list.
+ */
+class DropCrmTodoActionTest extends DropCrmTestBase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop CRM To Do action',
+      'description' => 'The To Do list has an Add task button in the section nav, for people who may create activities.',
+      'group'       => 'Drop CRM',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp('drop_suite', 'drop_crm');
+  }
+
+  /**
+   * "Add task" is a section nav button with the planned status preset.
+   */
+  public function testAddTaskButton() {
+    $user = $this->backdropCreateUser(array('access crm', 'create crm activities'));
+    $this->backdropLogin($user);
+    $this->backdropGet('drop/crm/todo');
+    $buttons = $this->xpath('//nav[contains(@class, "drop-snav")]//a[contains(@class, "drop-snav__action-btn")]');
+    $this->assertTrue(!empty($buttons) && trim((string) $buttons[0]) === 'Add task', 'Add task is a button in the section nav.');
+    $this->assertRaw('status=planned', 'The button presets the planned status.');
+    $this->assertNoRaw('crm-add-link', 'No separate link above the list.');
+  }
+
+  /**
+   * Without permission to create activities there is no button.
+   */
+  public function testNoButtonWithoutAccess() {
+    $user = $this->backdropCreateUser(array('access crm'));
+    $this->backdropLogin($user);
+    $this->backdropGet('drop/crm/todo');
+    $this->assertNoLink('Add task', 'No Add task link without permission to create activities.');
+  }
+}

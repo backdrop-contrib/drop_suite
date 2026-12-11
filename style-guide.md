@@ -132,6 +132,7 @@ breadcrumb block, or use another layout, get a sensible trail.
 - An action can still do something on the page: Drop Files' "Upload files" links to the upload page, and on the file list its JavaScript opens the drag-and-drop zone instead.
 - On a page without a section nav (or a layout without the section nav block), they stay in the `action_links` page component just below the page title.
 - `hook_drop_section_nav_extras($section)` is for tools on the right of the section nav, not for "Add" buttons.
+- Don't build an "Add …" link or button into the page output ("+ Add task" above a table, an action bar "Add" on a list page). The Action Bar is for verbs on one item (Edit, Renew, Delete); an "Add" on a list is a Local Action. Links inside an item's own page, such as "+ Add activity" in a contact's Activities section, are part of that content and stay.
 
 **Admin path nesting.** When a module presents itself as a sub-section of a
 parent module in section nav, its admin paths should live under the parent's
