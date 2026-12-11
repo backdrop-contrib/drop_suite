@@ -82,6 +82,14 @@ list above the table instead of a prose intro. When building a similar
 management UI, open that page first and mirror its density.
 See `drop_suite.nav_admin.inc` in this module.
 
+## Screens: not for phones
+
+Drop Suite is a desktop tool. It is not built for phones and we don't test on them. Laptops and iPads (about 1024px wide and up) must work well: on screens narrower than 1200px the side menu starts collapsed to icons.
+
+## App layout
+
+Drop Suite pages use the **Drop Suite app** layout template (`drop_app`): the Drop Suite nav in a left rail (region `rail`), the page in the middle, an optional right sidebar (region `sidebar`, Drop Docs puts its book navigation there). Both sidebars collapse; each person's choice is kept in their browser. The site-wide setting *Navigation* at `drop/settings/base` (`drop_suite.settings:nav_position`) switches between **Side menu** (the rail; content left-aligned, full width) and **Top bar** (the rail drawn as a bar across the top; content centred). The markup is the same for both, so Site Architects keep one layout. The website header (`system:header`) and "Powered by" footer stay in the layouts but only show to visitors who are not logged in. Rail colours are the tokens `--drop-rail-bg` and `--drop-rail-text`. The older `drop_suite` template is still available for sites that chose it.
+
 ## Navigation
 
 Four layered surfaces. Order from site-wide to page-specific:
@@ -269,7 +277,8 @@ The section nav block (placed in the layout) provides sub-page links automatical
 
 ## Page Width
 
-- **Default max-width**: 1600px via `.l-wrapper-inner` in the Drop Suite layout.
+- **Side menu (default)**: content starts next to the rail and uses the full width; narrow pages keep their max-width but sit on the left. The per-person Page width preference is hidden, as it has nothing to change.
+- **Default max-width (top bar)**: 1600px via `.l-wrapper-inner`.
 - **Narrow pages**: Entity view pages (ticket, task, contact, goal, doc, settings)
   get the `drop-narrow-page` class, which applies a configurable max-width
   (set at `drop/settings/base`). This keeps reading-focused pages comfortable.

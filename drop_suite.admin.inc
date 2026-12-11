@@ -879,6 +879,16 @@ function drop_suite_settings_form($form, &$form_state) {
     '#collapsible' => TRUE,
     '#collapsed' => TRUE,
   );
+  $form['page_layout']['nav_position'] = array(
+    '#type'          => 'radios',
+    '#title'         => t('Navigation'),
+    '#options'       => array(
+      'side' => t('Side menu: the Drop Suite menu runs down the left of the page, and pages use the full width.'),
+      'top'  => t('Top bar: the Drop Suite menu is a bar across the top, and pages are centred.'),
+    ),
+    '#default_value' => drop_suite_nav_position(),
+    '#description'   => t('Applies to everyone, on every page that uses the Drop Suite app layout.'),
+  );
   $form['page_layout']['narrow_page_width'] = array(
     '#type'          => 'number',
     '#title'         => t('Narrow page width'),
@@ -919,6 +929,7 @@ function drop_suite_settings_form($form, &$form_state) {
  */
 function drop_suite_settings_form_submit($form, &$form_state) {
   $config = config('drop_suite.settings');
+  $config->set('nav_position', $form_state['values']['nav_position'] === 'top' ? 'top' : 'side');
   $config->set('narrow_page_width', (int) $form_state['values']['narrow_page_width']);
   if (isset($form_state['values']['meeting_enabled'])) {
     $config->set('meeting_enabled', (bool) $form_state['values']['meeting_enabled']);

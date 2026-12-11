@@ -184,11 +184,10 @@ function _drop_suite_setup_drop_pages_layout() {
     ));
   }
 
-  // Switch to the Drop Suite template (safe on re-save too).
-  $layout->layout_template = 'drop_suite';
-
-  // Ensure the positions array has all Drop Suite regions.
-  foreach (array('header', 'navigation', 'messages', 'top', 'content', 'sidebar', 'bottom', 'footer') as $region) {
+  // Ensure the positions array has the regions the blocks below go into. The
+  // template itself is switched to drop_app at the end, by
+  // _drop_suite_convert_layout_to_app().
+  foreach (array('header', 'top', 'content', 'sidebar', 'bottom', 'footer') as $region) {
     if (!isset($layout->positions[$region])) {
       $layout->positions[$region] = array();
     }
@@ -238,6 +237,7 @@ function _drop_suite_setup_drop_pages_layout() {
   _drop_suite_reorder_tabs_below_section_nav($layout);
   _drop_suite_move_title_to_end_of_top($layout);
   _drop_suite_move_messages_and_actions_below_nav($layout);
+  _drop_suite_convert_layout_to_app($layout);
   _drop_suite_dedupe_layout_positions($layout);
   _drop_suite_strip_orphan_regions($layout);
 
@@ -368,6 +368,94 @@ function _drop_suite_remove_header_main_menu($layout) {
     }
   }
   return $removed;
+}
+
+/**
+ * Moves a Drop Suite layout onto the app layout template (drop_app).
+ *
+ * - Switches the template to drop_app.
+ * - Moves the Drop Suite nav into the rail region.
+ * - Shows the website header (system:header) and the "Powered by" footer
+ *   only to visitors who are not logged in: the team sees the app frame,
+ *   while public pages (Drop Docs, the login page) keep the site's header.
+ * - Moves blocks from regions drop_app does not have (navigation, messages,
+ *   title) to the end of the TOP region, so nothing a Site Architect placed
+ *   is lost.
+ *
+ * Idempotent. Does not save the layout.
+ *
+ * @param Layout $layout
+ *   Layout object (loaded via layout_load).
+ *
+ * @return bool
+ *   TRUE if the layout changed.
+ */
+function _drop_suite_convert_layout_to_app($layout) {
+  $changed = FALSE;
+  $regions = array('header', 'rail', 'top', 'content', 'sidebar', 'bottom', 'footer');
+
+  if ($layout->layout_template !== 'drop_app') {
+    $layout->layout_template = 'drop_app';
+    $changed = TRUE;
+  }
+  foreach ($regions as $region) {
+    if (!isset($layout->positions[$region])) {
+      $layout->positions[$region] = array();
+    }
+  }
+
+  // Blocks in regions drop_app lacks would be dropped on render (and deleted
+  // by _drop_suite_strip_orphan_regions()): keep them, in TOP.
+  foreach (array_keys($layout->positions) as $region) {
+    if (in_array($region, $regions, TRUE)) {
+      continue;
+    }
+    foreach ($layout->positions[$region] as $uuid) {
+      $layout->positions['top'][] = $uuid;
+      $changed = TRUE;
+    }
+    unset($layout->positions[$region]);
+  }
+
+  foreach ($layout->content as $uuid => $block) {
+    if (!isset($block->plugin)) {
+      continue;
+    }
+    if ($block->plugin === 'drop_suite:drop_nav' && !in_array($uuid, $layout->positions['rail'], TRUE)) {
+      foreach (array_keys($layout->positions) as $region) {
+        $layout->positions[$region] = array_values(array_diff($layout->positions[$region], array($uuid)));
+      }
+      array_unshift($layout->positions['rail'], $uuid);
+      $changed = TRUE;
+    }
+    if (in_array($block->plugin, array('system:header', 'system:powered-by'), TRUE)
+      && _drop_suite_block_for_visitors_only($block)) {
+      $changed = TRUE;
+    }
+  }
+  return $changed;
+}
+
+/**
+ * Limits a block to visitors who are not logged in.
+ *
+ * Adds a "User role: anonymous" condition, unless the block already has
+ * conditions (a Site Architect's own choice wins).
+ *
+ * @param LayoutBlock $block
+ *   A block in a layout.
+ *
+ * @return bool
+ *   TRUE if the condition was added.
+ */
+function _drop_suite_block_for_visitors_only($block) {
+  if (!empty($block->conditions)) {
+    return FALSE;
+  }
+  $block->conditions[] = layout_create_access('user_role', array(
+    'settings' => array('roles' => array(BACKDROP_ANONYMOUS_ROLE)),
+  ));
+  return TRUE;
 }
 
 /**
@@ -1029,4 +1117,40 @@ function drop_suite_update_1214() {
     return t('Created the Add menu configuration.');
   }
   return t('The Add menu configuration already exists.');
+}
+
+/**
+ * Moves Drop Suite pages and Drop Docs onto the app layout.
+ *
+ * The drop_pages and drop_docs layouts switch to the drop_app template, with
+ * the Drop Suite nav in a left rail and Drop Docs' book navigation in the
+ * right sidebar. The website header (and the Drop Docs "Powered by" footer)
+ * now only show to visitors who are not logged in. Adds the site-wide
+ * nav_position setting (side menu) if it is missing. Fresh installs get the
+ * same from _drop_suite_setup_drop_pages_layout() and drop_docs_install().
+ */
+function drop_suite_update_1215() {
+  $config = config('drop_suite.settings');
+  if ($config->get('nav_position') === NULL) {
+    $config->set('nav_position', 'side');
+    $config->save();
+  }
+
+  $changed = array();
+  foreach (array('drop_pages', 'drop_docs') as $name) {
+    $layout = layout_load($name);
+    if (!$layout) {
+      continue;
+    }
+    if (_drop_suite_convert_layout_to_app($layout)) {
+      _drop_suite_dedupe_layout_positions($layout);
+      $layout->save();
+      $changed[] = $name;
+    }
+  }
+  layout_reset_caches();
+  if ($changed) {
+    return t('Moved these layouts to the Drop Suite app layout: @list.', array('@list' => implode(', ', $changed)));
+  }
+  return t('The Drop Suite layouts already use the app layout.');
 }

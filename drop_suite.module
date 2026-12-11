@@ -55,6 +55,11 @@ function drop_suite_preprocess_layout(&$variables) {
     }
   }
 
+  $is_app = isset($variables['layout']->layout_template) && $variables['layout']->layout_template === 'drop_app';
+  if ($is_app) {
+    _drop_suite_preprocess_app_layout($variables);
+  }
+
   if ($path !== 'drop' && strpos($path, 'drop/') !== 0) {
     return;
   }
@@ -63,13 +68,17 @@ function drop_suite_preprocess_layout(&$variables) {
   // narrow-width section nav, they hang just outside its right edge, so the
   // links stay centred and on one line. Below that width the static CSS
   // wraps them onto their own centred line. Built here because a media query
-  // can't read the configured width from a CSS variable.
-  $snav_width = $narrow_width ? $narrow_width : 1000;
-  $side = 200;
-  backdrop_add_css('@media (min-width: ' . ($snav_width + 2 * $side) . 'px) {'
-    . ' .drop-snav--side-actions { position: relative; flex-wrap: nowrap; }'
-    . ' .drop-snav--side-actions .drop-snav__extras { position: absolute; left: 100%; bottom: 0; margin: 0; padding-left: 1rem; flex-wrap: nowrap; }'
-    . ' }', 'inline');
+  // can't read the configured width from a CSS variable. Not with the side
+  // rail: there the section nav is left-aligned and its buttons sit at its
+  // right end.
+  if (!$is_app || drop_suite_nav_position() !== 'side') {
+    $snav_width = $narrow_width ? $narrow_width : 1000;
+    $side = 200;
+    backdrop_add_css('@media (min-width: ' . ($snav_width + 2 * $side) . 'px) {'
+      . ' .drop-snav--side-actions { position: relative; flex-wrap: nowrap; }'
+      . ' .drop-snav--side-actions .drop-snav__extras { position: absolute; left: 100%; bottom: 0; margin: 0; padding-left: 1rem; flex-wrap: nowrap; }'
+      . ' }', 'inline');
+  }
 
   // If no sidebar regions have content, add a class so CSS can expand the
   // main content column to full width.
@@ -83,6 +92,36 @@ function drop_suite_preprocess_layout(&$variables) {
   if (!$has_sidebar) {
     $variables['classes'][] = 'layout--no-sidebar';
   }
+}
+
+/**
+ * Prepares the Drop Suite app layout (drop_app template).
+ *
+ * Adds the navigation position class (drop-app--side or drop-app--top), the
+ * script for the collapsible sidebars, and a small script in the page head
+ * that applies the person's saved collapsed state before the page is drawn,
+ * so the layout doesn't jump on every page load.
+ *
+ * @param array $variables
+ *   Variables for the layout template, passed by reference.
+ */
+function _drop_suite_preprocess_app_layout(array &$variables) {
+  $position = drop_suite_nav_position();
+  $variables['classes'][] = 'drop-app--' . $position;
+
+  // Without a saved choice, the rail starts collapsed on screens narrower
+  // than this (laptops with a small window, iPads).
+  $breakpoint = 1200;
+  $collapse_rail = $position === 'side'
+    ? "var r=s.getItem('dropSuiteApp.rail');if(r==='1'||(r===null&&window.innerWidth<" . $breakpoint . ")){h.className+=' drop-rail-collapsed';}"
+    : '';
+  backdrop_add_js("(function(h){try{var s=window.localStorage;" . $collapse_rail
+    . "if(s.getItem('dropSuiteApp.sidebar')==='1'){h.className+=' drop-sidebar-collapsed';}}catch(e){}})(document.documentElement);", array(
+      'type' => 'inline',
+      'scope' => 'header',
+      'weight' => -100,
+    ));
+  backdrop_add_js(backdrop_get_path('module', 'drop_suite') . '/drop_suite.app.js');
 }
 
 /**
@@ -602,7 +641,14 @@ function _drop_suite_render_nav() {
       $items_html .= '<span class="drop-nav-separator"></span>';
     }
     $is_active = _drop_suite_nav_is_active($link['path'], $path);
-    $class = $is_active ? ' class="drop-nav-active"' : '';
+    $classes = array();
+    if ($is_active) {
+      $classes[] = 'drop-nav-active';
+    }
+    if ($link['path'] === '<front>') {
+      $classes[] = 'drop-nav-website';
+    }
+    $class = $classes ? ' class="' . implode(' ', $classes) . '"' : '';
     $badge_html = '';
     if (isset($link['badge']) && $link['badge'] !== '' && $link['badge'] !== 0) {
       $badge_html = ' <span class="drop-nav-badge">' . check_plain((string) $link['badge']) . '</span>';
@@ -616,7 +662,11 @@ function _drop_suite_render_nav() {
         $icon_html = '<span class="drop-nav-icon">' . $rendered . '</span>';
       }
     }
-    $items_html .= '<a href="' . url($link['path']) . '"' . $class . '>' . $icon_html . check_plain($link['title']) . $badge_html . '</a>';
+    // Without an icon, the collapsed side rail shows the first letter.
+    if (!$icon_html) {
+      $icon_html = '<span class="drop-nav-initial" aria-hidden="true">' . check_plain(backdrop_strtoupper(backdrop_substr($link['title'], 0, 1))) . '</span>';
+    }
+    $items_html .= '<a href="' . url($link['path']) . '"' . $class . '>' . $icon_html . '<span class="drop-nav-label">' . check_plain($link['title']) . '</span>' . $badge_html . '</a>';
     if (!empty($link['separator_after'])) {
       $items_html .= '<span class="drop-nav-separator"></span>';
     }
@@ -2105,7 +2155,38 @@ function drop_suite_layout_info() {
     'template' => 'layout--drop-suite',
     'libraries' => array('bootstrap4-gs'),
   );
+  $layouts['drop_app'] = array(
+    'title' => t('Drop Suite app'),
+    'path' => 'layouts/drop_app',
+    'regions' => array(
+      'header'  => t('Header'),
+      'rail'    => t('Rail (Drop Suite navigation)'),
+      'top'     => t('Top'),
+      'content' => t('Content'),
+      'sidebar' => t('Right sidebar'),
+      'bottom'  => t('Bottom'),
+      'footer'  => t('Footer'),
+    ),
+    'default region' => 'content',
+    'preview' => 'drop_app.png',
+    'stylesheets' => array(
+      'all' => array('layout--drop-app.css'),
+    ),
+    'template' => 'layout--drop-app',
+  );
   return $layouts;
+}
+
+/**
+ * Returns where the Drop Suite nav sits in the app layout.
+ *
+ * @return string
+ *   'side' (a left rail) or 'top' (a bar across the top). Site-wide setting,
+ *   drop_suite.settings:nav_position.
+ */
+function drop_suite_nav_position() {
+  $position = config_get('drop_suite.settings', 'nav_position');
+  return $position === 'top' ? 'top' : 'side';
 }
 
 /**
@@ -2349,6 +2430,10 @@ function drop_suite_form_user_profile_form_alter(&$form, &$form_state, $form_id)
     '#tree' => TRUE,
   );
   $form['drop_display']['page_width'] = array(
+    // With the side menu, pages use the full width, so the choice does
+    // nothing. Hidden, not removed: the saved value is kept (Form API keeps
+    // the default value of an element without access).
+    '#access' => drop_suite_nav_position() !== 'side',
     '#type' => 'select',
     '#title' => t('Page width'),
     '#description' => t('Maximum content width on Drop Suite pages.'),
@@ -2845,6 +2930,8 @@ function drop_suite_palette() {
     'drop-danger'         => array('label' => t('Danger'), 'default' => '#c62828'),
     'drop-nav-bg'         => array('label' => t('Navigation bar background'), 'default' => '#263238'),
     'drop-nav-text'       => array('label' => t('Navigation bar text'), 'default' => '#ffffff'),
+    'drop-rail-bg'        => array('label' => t('Side menu background'), 'default' => '#f4f5f7'),
+    'drop-rail-text'      => array('label' => t('Side menu text'), 'default' => '#2b2f36'),
   );
 }
 

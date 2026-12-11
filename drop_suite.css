@@ -32,6 +32,8 @@
   --drop-danger:                   #c62828;
   --drop-nav-bg:                   #263238;
   --drop-nav-text:                 #ffffff;
+  --drop-rail-bg:                  #f4f5f7;
+  --drop-rail-text:                #2b2f36;
 
   /* Priority — 5 levels: none / low / normal / high / critical */
   --drop-priority-critical-color:  #7b0000;

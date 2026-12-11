@@ -27,12 +27,40 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
   }
 
   /**
-   * The drop_pages layout uses the drop_suite template after install.
+   * The drop_pages layout uses the app template, nav in the rail.
    */
-  public function testLayoutUsesDropSuiteTemplate() {
+  public function testLayoutUsesAppTemplate() {
     $layout = layout_load('drop_pages');
     $this->assertTrue(!empty($layout), 'drop_pages layout exists after install.');
-    $this->assertEqual('drop_suite', $layout->layout_template, 'drop_pages layout uses the drop_suite template.');
+    $this->assertEqual('drop_app', $layout->layout_template, 'drop_pages layout uses the drop_app template.');
+    $rail = array();
+    foreach ($layout->positions['rail'] as $uuid) {
+      $rail[] = $layout->content[$uuid]->plugin;
+    }
+    $this->assertEqual(array('drop_suite:drop_nav'), $rail, 'The Drop Suite nav is the only block in the rail.');
+  }
+
+  /**
+   * The website header shows to visitors only; the team sees the app frame.
+   */
+  public function testHeaderForVisitorsOnly() {
+    $layout = layout_load('drop_pages');
+    foreach ($layout->content as $block) {
+      if ($block->plugin === 'system:header') {
+        $roles = isset($block->conditions[0]->settings['roles']) ? $block->conditions[0]->settings['roles'] : array();
+        $this->assertEqual(array(BACKDROP_ANONYMOUS_ROLE), $roles, 'The header block is limited to anonymous visitors.');
+      }
+    }
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access projects'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('drop/projects');
+    $this->assertNoRaw('class="l-header"', 'No website header for a logged-in person.');
+    $this->assertRaw('drop-app--side', 'Side menu is the default navigation position.');
+    $this->assertRaw('class="l-rail"', 'The rail is drawn.');
+
+    config_set('drop_suite.settings', 'nav_position', 'top');
+    $this->backdropGet('drop/projects');
+    $this->assertRaw('drop-app--top', 'The top bar setting switches the layout class.');
   }
 
   /**
@@ -115,8 +143,8 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
   /**
    * The TOP region follows the style-guide order.
    *
-   * Nav, section nav, tabs, messages, title, action links: messages and
-   * action links never push the nav down.
+   * Section nav, tabs, messages, title, action links (the primary nav is in
+   * the rail): messages and action links never push the nav down.
    */
   public function testTopRegionOrder() {
     $layout = layout_load('drop_pages');
@@ -125,7 +153,6 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
       $order[] = $layout->content[$uuid]->plugin;
     }
     $expected = array(
-      'drop_suite:drop_nav',
       'drop_suite:drop_section_nav',
       'system:page_components:tabs',
       'system:page_components:messages',
@@ -145,11 +172,11 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
     $this->backdropGet('drop/projects');
     $this->assertNoRaw('block-system-main-menu', 'Main menu is not shown on a Drop Suite page.');
     $links = $this->xpath('//nav[contains(@class, "drop-nav")]/a[1]');
-    $this->assertTrue(!empty($links) && trim((string) $links[0]) === 'Website', 'The first nav link is Website.');
+    $this->assertTrue(!empty($links) && trim(strip_tags($links[0]->asXML())) === 'Website', 'The first nav link is Website.');
 
     config_set('system.core', 'site_frontpage', 'drop/projects');
     $this->backdropGet('drop/projects');
-    $this->assertNoPattern('|<nav class="drop-nav">.*>Website</a>|s', 'Website link is hidden when the front page is a Drop Suite page.');
+    $this->assertNoPattern('|<nav class="drop-nav">.*>Website</span></a>|s', 'Website link is hidden when the front page is a Drop Suite page.');
   }
 
   /**
