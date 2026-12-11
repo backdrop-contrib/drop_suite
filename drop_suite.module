@@ -449,6 +449,8 @@ function drop_suite_menu_local_tasks_alter(&$data, $router_item, $root_path) {
  * than in hook_menu() with a module_exists() check: while Drop Dashboard is
  * being disabled neither version would exist for a moment, and Backdrop
  * deletes menu links whose path is gone.
+ *
+ * @see _menu_navigation_links_rebuild()
  */
 function drop_suite_menu_alter(&$items) {
   if (!isset($items['drop'])) {
@@ -458,7 +460,10 @@ function drop_suite_menu_alter(&$items) {
       'access callback'  => 'user_is_logged_in',
       'file'             => 'drop_suite.pages.inc',
       'file path'        => backdrop_get_path('module', 'drop_suite'),
-      'type'             => MENU_CALLBACK,
+      // A normal item, like Drop Dashboard's: a menu rebuild deletes unedited
+      // menu links whose path is not a normal menu item, which would remove
+      // the main menu's "Drop Suite" link every time caches are cleared.
+      'type'             => MENU_NORMAL_ITEM,
     );
   }
 }
