@@ -2087,6 +2087,21 @@ function drop_crm_all_contacts_autocomplete($string = '') {
  * task URL so that saving the edit form returns to the original report.
  */
 function drop_crm_menu_local_tasks_alter(&$data, $router_item, $root_path) {
+  // The To Do list: "Add task" as a local action, which Drop Suite shows as a
+  // button on the right of the section nav.
+  if ($root_path === 'drop/crm/todo') {
+    $target = menu_get_item('drop/crm/activities/add');
+    $data['actions']['output'][] = array(
+      '#theme' => 'menu_local_action',
+      '#access' => !empty($target['access']),
+      '#link' => array(
+        'title' => t('Add task'),
+        'href' => 'drop/crm/activities/add',
+        'localized_options' => array('query' => array('status' => 'planned')),
+      ),
+    );
+  }
+
   // On the main CRM page, strip all local tasks.
   // Operational navigation lives in the Drop Section Navigation block;
   // settings is accessible via the settings dashboard (drop/settings).
