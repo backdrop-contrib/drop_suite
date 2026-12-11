@@ -329,6 +329,111 @@ a.drop-section-add {
   color: inherit;
 }
 
+/* The Add menu: a details element in the extras area, drawn as a pill like
+ * the nav items, with a white card under it. Works without JavaScript. */
+/* Themes style every details element as a collapsible box (Opera: a coloured
+ * top border, a tinted bar, capitals and a triangle; Basis: a blue span). The
+ * rules below reset all of that so the menu looks the same on any theme. */
+.drop-nav details.drop-quickadd {
+  position: relative;
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.drop-nav .drop-quickadd > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--drop-nav-text, #ffffff);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--drop-nav-text, #ffffff);
+  font-size: inherit;
+  font-weight: inherit;
+  text-transform: none;
+  text-decoration: none;
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.drop-nav .drop-quickadd > summary::before,
+.drop-nav .drop-quickadd > summary::after {
+  content: none;
+  display: none;
+}
+
+.drop-nav .drop-quickadd > summary::-webkit-details-marker {
+  display: none;
+}
+
+.drop-nav .drop-quickadd > summary span {
+  color: inherit;
+  font-size: inherit;
+}
+
+.drop-nav .drop-quickadd > summary:hover,
+.drop-nav .drop-quickadd > summary:focus-visible,
+.drop-nav .drop-quickadd[open] > summary {
+  background: var(--drop-nav-text, #ffffff);
+  border-color: var(--drop-nav-text, #ffffff);
+  color: var(--drop-nav-bg, #263238);
+  text-decoration: none;
+}
+
+.drop-nav .drop-quickadd[open] > summary {
+  border-bottom: 1px solid var(--drop-nav-text, #ffffff);
+}
+
+.drop-nav .drop-quickadd > summary svg {
+  display: block;
+}
+
+.drop-quickadd__list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 50;
+  min-width: 12rem;
+  max-height: 70vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid #d0d5d9;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.drop-quickadd__list li {
+  margin: 0;
+  padding: 0;
+}
+
+.drop-nav .drop-quickadd__list a {
+  display: flex;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  color: #263238;
+  background: transparent;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.drop-nav .drop-quickadd__list a:hover,
+.drop-nav .drop-quickadd__list a:focus {
+  background: #eceff1;
+  color: #263238;
+}
+
 .drop-nav .drop-nav-icon {
   display: inline-flex;
   align-items: center;

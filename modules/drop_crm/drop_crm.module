@@ -2362,3 +2362,23 @@ function drop_crm_warmth_rank_formula($column) {
   return "(CASE $column WHEN 'hot' THEN 0 WHEN 'warm' THEN 1 WHEN 'cold' THEN 2 ELSE 3 END)";
 }
 
+
+/**
+ * Implements hook_drop_quick_add_links().
+ */
+function drop_crm_drop_quick_add_links() {
+  return array(
+    array(
+      'title'  => t('Person'),
+      'path'   => 'drop/crm/people/add',
+      'icon'   => 'address-book',
+      'weight' => 20,
+    ),
+    array(
+      'title'  => t('Organization'),
+      'path'   => 'drop/crm/organizations/add',
+      'icon'   => 'buildings',
+      'weight' => 30,
+    ),
+  );
+}

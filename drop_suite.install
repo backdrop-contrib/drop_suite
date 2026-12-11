@@ -1013,3 +1013,20 @@ function drop_suite_update_1213() {
   menu_link_save($item);
   return t('The main menu "Drop Suite" link now points to the Drop Suite front page.');
 }
+
+/**
+ * Creates the Add menu configuration (drop_suite.quick_add).
+ *
+ * Fresh installs get it from config/drop_suite.quick_add.json. An existing
+ * Add menu setup is left alone.
+ */
+function drop_suite_update_1214() {
+  $config = config('drop_suite.quick_add');
+  if ($config->isNew()) {
+    $config->set('overrides', array());
+    $config->set('shortcuts', array());
+    $config->save();
+    return t('Created the Add menu configuration.');
+  }
+  return t('The Add menu configuration already exists.');
+}

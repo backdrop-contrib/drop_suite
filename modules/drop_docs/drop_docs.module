@@ -381,3 +381,17 @@ function drop_docs_preprocess_layout(&$variables) {
 
   backdrop_set_breadcrumb($crumb);
 }
+
+/**
+ * Implements hook_drop_quick_add_links().
+ */
+function drop_docs_drop_quick_add_links() {
+  return array(
+    array(
+      'title'  => t('Doc'),
+      'path'   => 'node/add/doc',
+      'icon'   => 'book-open',
+      'weight' => 60,
+    ),
+  );
+}

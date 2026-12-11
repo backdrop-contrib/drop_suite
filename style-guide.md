@@ -134,6 +134,13 @@ breadcrumb block, or use another layout, get a sensible trail.
 - `hook_drop_section_nav_extras($section)` is for tools on the right of the section nav, not for "Add" buttons.
 - Don't build an "Add …" link or button into the page output ("+ Add task" above a table, an action bar "Add" on a list page). The Action Bar is for verbs on one item (Edit, Renew, Delete); an "Add" on a list is a Local Action. Links inside an item's own page, such as "+ Add activity" in a contact's Activities section, are part of that content and stay.
 
+**The Add menu** (`hook_drop_quick_add_links()`): the "add something from anywhere" door, a button labelled **Add** in the Drop nav bar, left of the bell. A list's own Local Action button is for adding where you are; the Add menu is for adding from any page, so both show.
+
+- A module offers its creating pages as entries (`title`, `path`, optional `query`, `icon`, `permission`, `weight`). Titles are nouns ("Task", "Person"), because the button already says "Add". Access comes from the target page; add `permission` for entries that need an extra one.
+- A login account is a **Team member**; "Person" always means a CRM contact.
+- Site Architects reorder, rename, hide and add their own at `drop/settings/quick-add` (config `drop_suite.quick_add`). Never put "Add …" shortcut buttons on a settings page: add an entry instead.
+- Keep the list short (about ten). Admin-only entries (Team member, Board) carry a permission.
+
 **Admin path nesting.** When a module presents itself as a sub-section of a
 parent module in section nav, its admin paths should live under the parent's
 URL namespace (e.g. `drop/crm/events/*` for DropEvents since Events appears
