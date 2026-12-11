@@ -379,3 +379,106 @@ class DropSuiteAdminPermissionsTest extends BackdropWebTestCase {
     }
   }
 }
+
+
+/**
+ * Tests the Add menu in the Drop nav bar and its settings page.
+ */
+class DropSuiteQuickAddTest extends BackdropWebTestCase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop Suite Add menu',
+      'description' => 'The Add menu in the Drop nav bar: entries from modules, access, settings and custom entries.',
+      'group'       => 'Drop Suite',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp('drop_suite');
+  }
+
+  /**
+   * Administrators see the Add menu with the Drop Suite entries.
+   */
+  public function testMenuForAdministrator() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'administer users'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('drop/settings');
+    $this->assertRaw('class="drop-quickadd"', 'The Add menu is in the nav bar.');
+    $this->assertRaw('<span>Add</span>', 'The button says "Add".');
+    $this->assertLink('Team member', 0, 'Team member is offered.');
+    $this->assertNoText('Add Board', 'The settings page has no hard-coded Add Board button.');
+    $this->assertNoText('Add Person', 'The settings page has no hard-coded Add Person button.');
+  }
+
+  /**
+   * An entry needing a permission is hidden from people who lack it.
+   */
+  public function testEntryNeedsPermission() {
+    $person = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($person);
+    $this->backdropGet('drop/settings');
+    $this->assertNoLink('Team member', 'Team member is hidden without "administer users".');
+  }
+
+  /**
+   * Site Architects can hide, rename and add entries.
+   */
+  public function testSettingsForm() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'administer users', 'access administration pages'));
+    $this->backdropLogin($admin);
+
+    $this->backdropGet('drop/settings/quick-add');
+    $this->assertResponse(200);
+    $this->assertText('admin/people/create', 'The module entry is listed on the settings page.');
+
+    $edit = array(
+      'new_shortcut[title]' => 'Config shortcut',
+      'new_shortcut[path]'  => 'admin/config',
+    );
+    $this->backdropPost('drop/settings/quick-add', $edit, t('Save Add menu'));
+    $this->assertText('Add menu saved.');
+    $this->backdropGet('drop/settings');
+    $this->assertLink('Config shortcut', 0, 'The custom entry shows in the menu.');
+
+    // The target page decides who sees an entry.
+    $other = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($other);
+    $this->backdropGet('drop/settings');
+    $this->assertNoLink('Config shortcut', 'An entry whose page the person cannot open is hidden.');
+    $this->backdropLogin($admin);
+
+    // Hide the module entry.
+    $edit = array('items[mod:admin/people/create][hidden]' => TRUE);
+    $this->backdropPost('drop/settings/quick-add', $edit, t('Save Add menu'));
+    $this->backdropGet('drop/settings');
+    $this->assertNoLink('Team member', 'A hidden entry is gone from the menu.');
+    $this->assertLink('Config shortcut', 0, 'Other entries stay.');
+
+    // Reset.
+    $this->backdropPost('drop/settings/quick-add', array(), t('Reset to defaults'));
+    $this->backdropGet('drop/settings');
+    $this->assertLink('Team member', 0, 'Reset brings the default entries back.');
+    $this->assertNoLink('Config shortcut', 'Reset removes custom entries.');
+  }
+
+  /**
+   * Only people who administer the site may open the settings page.
+   */
+  public function testSettingsAccess() {
+    $this->backdropGet('drop/settings/quick-add');
+    $this->assertResponse(403, 'Anonymous visitors are denied.');
+  }
+
+  /**
+   * The Team page offers "Add team member", not "Add person".
+   */
+  public function testTeamPageLabel() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'administer users', 'access drop team'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('drop/team');
+    $this->assertLink('Add team member');
+    $this->assertNoLink('Add person');
+  }
+}
