@@ -165,6 +165,52 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
   }
 
   /**
+   * A main menu link to the front door works for people who aren't admins.
+   *
+   * The link used to point to drop/settings, which only Site Architects can
+   * open, so Backdrop hid it from the team. drop_suite_update_1213() moves
+   * it to the front door (drop).
+   */
+  public function testMainMenuLinkForTeamMember() {
+    // The old link, as existing sites have it.
+    $item = array(
+      'link_title' => 'Drop Suite',
+      'link_path'  => 'drop/settings',
+      'menu_name'  => 'main-menu',
+      'module'     => 'menu',
+    );
+    $mlid = menu_link_save($item);
+    $member = $this->backdropCreateUser(array('access projects', 'access content'));
+    $this->backdropLogin($member);
+    $this->backdropGet('<front>');
+    $this->assertNoLink('Drop Suite', 'The old link is hidden from a person without admin rights.');
+
+    module_load_install('drop_suite');
+    drop_suite_update_1213();
+    $link = menu_link_load($mlid);
+    $this->assertEqual($link['link_path'], 'drop', 'The update points the main menu link to the front door.');
+
+    $this->backdropGet('<front>');
+    $this->assertLink('Drop Suite', 0, 'A person without admin rights sees the Drop Suite link in the main menu.');
+
+    // Without Drop Dashboard, the front door forwards to the first section.
+    $this->backdropGet('drop');
+    $this->assertEqual($this->getUrl(), url('drop/projects', array('absolute' => TRUE)), 'The front door forwards to the first section the person can open.');
+  }
+
+  /**
+   * The front door is closed to people who can open no section.
+   */
+  public function testFrontDoorWithoutAccess() {
+    $this->backdropGet('drop');
+    $this->assertResponse(403, 'The front door is closed to anonymous visitors.');
+    $nobody = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($nobody);
+    $this->backdropGet('drop');
+    $this->assertResponse(403, 'A person who can open no Drop Suite section gets access denied.');
+  }
+
+  /**
    * Helper: checks whether a layout has a block with a given plugin name.
    *
    * @param Layout $layout

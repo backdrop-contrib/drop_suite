@@ -101,10 +101,13 @@ function drop_suite_install() {
   // silently fails because it can't find a matching router_path.
   menu_rebuild();
 
-  // Create a "Drop Suite" link in the primary navigation menu.
+  // Create a "Drop Suite" link in the primary navigation menu. It points to
+  // the front door, drop, which everyone with access to Drop Suite can open
+  // (drop/settings is for Site Architects only, so the link would be hidden
+  // from the team).
   $item = array(
     'link_title' => 'Drop Suite',
-    'link_path'  => 'drop/settings',
+    'link_path'  => 'drop',
     'weight'     => 50,
   );
   $mlid = menu_link_save($item);
@@ -112,7 +115,7 @@ function drop_suite_install() {
   // Silent on success — the install just finished, admin knows.
   // Only report if the menu link couldn't be created.
   if (!$mlid) {
-    backdrop_set_message(t('Failed to create Drop Suite menu link. The path drop/settings may not be registered yet.'), 'warning');
+    backdrop_set_message(t('Failed to create Drop Suite menu link. The path drop may not be registered yet.'), 'warning');
   }
 
   // Switch the default layout to the Drop Suite layout template, then add
@@ -989,4 +992,24 @@ function _drop_suite_tabs_above_nav($layout) {
     }
   }
   return $tabs_pos !== FALSE && $nav_pos !== FALSE && $tabs_pos < $nav_pos;
+}
+
+/**
+ * Point the main menu's "Drop Suite" link at the front door, drop.
+ *
+ * The link pointed to drop/settings, which only Site Architects can open, so
+ * Backdrop hid it from everyone else and the team had no way in from the
+ * site menu. A link a Site Architect has renamed, moved to another path or
+ * deleted is left alone. Fresh installs create it with the right path in
+ * drop_suite_install().
+ */
+function drop_suite_update_1213() {
+  $mlid = db_query("SELECT mlid FROM {menu_links} WHERE menu_name = 'main-menu' AND module = 'menu' AND link_path = 'drop/settings' AND link_title = 'Drop Suite'")->fetchField();
+  if (!$mlid) {
+    return t('No "Drop Suite" link to the settings page in the main menu.');
+  }
+  $item = menu_link_load($mlid);
+  $item['link_path'] = 'drop';
+  menu_link_save($item);
+  return t('The main menu "Drop Suite" link now points to the Drop Suite front page.');
 }

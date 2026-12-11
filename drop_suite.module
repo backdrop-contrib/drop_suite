@@ -440,6 +440,30 @@ function drop_suite_menu_local_tasks_alter(&$data, $router_item, $root_path) {
 }
 
 /**
+ * Implements hook_menu_alter().
+ *
+ * Makes sure drop, the front door of Drop Suite and the target of the main
+ * menu's "Drop Suite" link, always exists. Drop Dashboard provides it (the
+ * daily list); without it this page sends people to the first section they
+ * can open. Added here, after all modules' menu items are collected, rather
+ * than in hook_menu() with a module_exists() check: while Drop Dashboard is
+ * being disabled neither version would exist for a moment, and Backdrop
+ * deletes menu links whose path is gone.
+ */
+function drop_suite_menu_alter(&$items) {
+  if (!isset($items['drop'])) {
+    $items['drop'] = array(
+      'title'            => 'Drop Suite',
+      'page callback'    => 'drop_suite_front_door',
+      'access callback'  => 'user_is_logged_in',
+      'file'             => 'drop_suite.pages.inc',
+      'file path'        => backdrop_get_path('module', 'drop_suite'),
+      'type'             => MENU_CALLBACK,
+    );
+  }
+}
+
+/**
  * Implements hook_theme().
  */
 function drop_suite_theme() {
@@ -552,15 +576,66 @@ function _drop_suite_hook_nav_items() {
 function _drop_suite_render_nav() {
   $path = current_path();
 
+  $links = _drop_suite_nav_links();
+  if (empty($links)) {
+    return FALSE;
+  }
+  $show_icons = config_get('drop_suite.navigation', 'show_icons');
+  if ($show_icons === NULL) {
+    $show_icons = TRUE;
+  }
+
+  // Render nav items, marking the active section.
+  $items_html = '';
+  foreach ($links as $link) {
+    if (!empty($link['separator'])) {
+      $items_html .= '<span class="drop-nav-separator"></span>';
+    }
+    $is_active = _drop_suite_nav_is_active($link['path'], $path);
+    $class = $is_active ? ' class="drop-nav-active"' : '';
+    $badge_html = '';
+    if (isset($link['badge']) && $link['badge'] !== '' && $link['badge'] !== 0) {
+      $badge_html = ' <span class="drop-nav-badge">' . check_plain((string) $link['badge']) . '</span>';
+    }
+    $icon_html = '';
+    if ($show_icons && !empty($link['icon']) && function_exists('icon')) {
+      $rendered = icon(strtolower($link['icon']), array(
+        'attributes' => array('width' => 16, 'height' => 16, 'class' => array('drop-nav-icon-svg')),
+      ));
+      if ($rendered) {
+        $icon_html = '<span class="drop-nav-icon">' . $rendered . '</span>';
+      }
+    }
+    $items_html .= '<a href="' . url($link['path']) . '"' . $class . '>' . $icon_html . check_plain($link['title']) . $badge_html . '</a>';
+    if (!empty($link['separator_after'])) {
+      $items_html .= '<span class="drop-nav-separator"></span>';
+    }
+  }
+
+  // Allow other modules to add content to the right side of the nav.
+  $extras = module_invoke_all('drop_nav_extras');
+  $extras_html = !empty($extras) ? '<span class="drop-nav-extras">' . implode('', $extras) . '</span>' : '';
+
+  return '<nav class="drop-nav">' . $items_html . $extras_html . '</nav>';
+}
+
+/**
+ * Returns the Drop nav links the current person may see, sorted by weight.
+ *
+ * Combines hook_drop_nav_links() results with the drop_suite.navigation config
+ * overrides and Site Architect shortcuts, then drops hidden links and links
+ * the person has no access to.
+ *
+ * @return array
+ *   Link definitions (title, path, weight and optional keys, see
+ *   hook_drop_nav_links()); empty if there are none.
+ */
+function _drop_suite_nav_links() {
   // Load hook items, overrides, and shortcuts.
   $hook_items = _drop_suite_hook_nav_items();
   $config = config('drop_suite.navigation');
   $overrides = $config->get('overrides');
   $shortcuts = $config->get('shortcuts');
-  $show_icons = $config->get('show_icons');
-  if ($show_icons === NULL) {
-    $show_icons = TRUE;
-  }
   if (!is_array($overrides)) {
     $overrides = array();
   }
@@ -635,42 +710,10 @@ function _drop_suite_render_nav() {
     return TRUE;
   });
   if (empty($links)) {
-    return FALSE;
+    return array();
   }
   uasort($links, 'drupal_sort_weight');
-
-  // Render nav items, marking the active section.
-  $items_html = '';
-  foreach ($links as $link) {
-    if (!empty($link['separator'])) {
-      $items_html .= '<span class="drop-nav-separator"></span>';
-    }
-    $is_active = _drop_suite_nav_is_active($link['path'], $path);
-    $class = $is_active ? ' class="drop-nav-active"' : '';
-    $badge_html = '';
-    if (isset($link['badge']) && $link['badge'] !== '' && $link['badge'] !== 0) {
-      $badge_html = ' <span class="drop-nav-badge">' . check_plain((string) $link['badge']) . '</span>';
-    }
-    $icon_html = '';
-    if ($show_icons && !empty($link['icon']) && function_exists('icon')) {
-      $rendered = icon(strtolower($link['icon']), array(
-        'attributes' => array('width' => 16, 'height' => 16, 'class' => array('drop-nav-icon-svg')),
-      ));
-      if ($rendered) {
-        $icon_html = '<span class="drop-nav-icon">' . $rendered . '</span>';
-      }
-    }
-    $items_html .= '<a href="' . url($link['path']) . '"' . $class . '>' . $icon_html . check_plain($link['title']) . $badge_html . '</a>';
-    if (!empty($link['separator_after'])) {
-      $items_html .= '<span class="drop-nav-separator"></span>';
-    }
-  }
-
-  // Allow other modules to add content to the right side of the nav.
-  $extras = module_invoke_all('drop_nav_extras');
-  $extras_html = !empty($extras) ? '<span class="drop-nav-extras">' . implode('', $extras) . '</span>' : '';
-
-  return '<nav class="drop-nav">' . $items_html . $extras_html . '</nav>';
+  return $links;
 }
 
 /**
