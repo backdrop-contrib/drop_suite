@@ -959,6 +959,7 @@ function _drop_suite_section_nav_actions() {
     if ($i > 0) {
       $options['attributes']['class'][] = 'drop-snav__action-btn--secondary';
     }
+    drop_suite_modal_link_options($link['href'], $options);
     $actions[] = l($link['title'], $link['href'], $options);
   }
   return $actions;
@@ -3050,4 +3051,140 @@ function drop_suite_drop_quick_add_links() {
       'weight'     => 100,
     ),
   );
+}
+
+// ---------------------------------------------------------------------------
+// Add forms in a modal (hook_drop_modal_paths)
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns the paths of forms that open in a modal from Drop Suite links.
+ *
+ * Modules list their "Add" pages with hook_drop_modal_paths(). The Add menu
+ * and the "Add …" buttons in the section nav open these in a modal dialog;
+ * the page itself still works on its own (direct links, middle-click, no
+ * JavaScript).
+ *
+ * @return array
+ *   Internal paths, without query strings, keyed by path.
+ */
+function drop_suite_modal_paths() {
+  $paths = &backdrop_static(__FUNCTION__);
+  if (!isset($paths)) {
+    $paths = array();
+    foreach (module_invoke_all('drop_modal_paths') as $path) {
+      $paths[$path] = $path;
+    }
+    backdrop_alter('drop_modal_paths', $paths);
+  }
+  return $paths;
+}
+
+/**
+ * Adds modal attributes to the options of a link that opens a modal form.
+ *
+ * @param string $path
+ *   The link's internal path.
+ * @param array $options
+ *   Options for l() or url(), changed in place when the path opens in a
+ *   modal.
+ *
+ * @return bool
+ *   TRUE if the link opens in a modal.
+ */
+function drop_suite_modal_link_options($path, array &$options) {
+  if (!isset(drop_suite_modal_paths()[$path])) {
+    return FALSE;
+  }
+  backdrop_add_library('system', 'backdrop.dialog.ajax');
+  $options['attributes']['class'][] = 'use-ajax';
+  $options['attributes']['data-dialog'] = 'true';
+  $options['attributes']['data-dialog-options'] = backdrop_json_encode(array(
+    'width' => 820,
+    'dialogClass' => 'drop-modal',
+  ));
+  return TRUE;
+}
+
+/**
+ * Implements hook_form_alter().
+ *
+ * A form on a modal path, opened in a dialog, saves by AJAX: validation
+ * errors show inside the modal; after a successful save the page the modal
+ * was opened from reloads, showing the form's own message (for example
+ * "Ticket RENO-3 saved." with a link).
+ */
+function drop_suite_form_alter(&$form, &$form_state, $form_id) {
+  if (empty($form_state['drop_modal'])) {
+    if (!backdrop_is_dialog() || !isset(drop_suite_modal_paths()[current_path()])) {
+      return;
+    }
+    // Kept in the form state, so it survives rebuilds (file uploads) that
+    // happen in AJAX requests, which are not dialog requests.
+    $form_state['drop_modal'] = TRUE;
+    $form_state['drop_modal_return'] = _drop_suite_modal_return_url();
+  }
+
+  $form['#attributes']['class'][] = 'drop-modal-form';
+  if (empty($form['actions'])) {
+    return;
+  }
+  foreach (element_children($form['actions']) as $key) {
+    $element = &$form['actions'][$key];
+    if (isset($element['#type']) && $element['#type'] === 'submit') {
+      $element['#ajax'] = array(
+        'callback' => 'drop_suite_modal_form_ajax',
+        'progress' => array('type' => 'throbber'),
+      );
+    }
+    // A Cancel link closes the modal instead of leaving the page.
+    elseif ($key === 'cancel') {
+      $element = array(
+        '#markup' => '<a href="#" class="button button-secondary dialog-cancel">' . t('Cancel') . '</a>',
+      );
+    }
+    unset($element);
+  }
+}
+
+/**
+ * Returns the page a modal form was opened from, if it is on this site.
+ *
+ * @return string|null
+ *   An absolute URL, or NULL.
+ */
+function _drop_suite_modal_return_url() {
+  if (empty($_SERVER['HTTP_REFERER'])) {
+    return NULL;
+  }
+  $referer = $_SERVER['HTTP_REFERER'];
+  $host = parse_url($referer, PHP_URL_HOST);
+  if (!$host || $host !== parse_url($GLOBALS['base_url'], PHP_URL_HOST)) {
+    return NULL;
+  }
+  return $referer;
+}
+
+/**
+ * AJAX callback for submit buttons of a form in a modal.
+ *
+ * @return array
+ *   AJAX commands: the form again with its errors, or a reload of the page
+ *   the modal was opened from.
+ */
+function drop_suite_modal_form_ajax($form, &$form_state) {
+  $commands = array();
+  if (form_get_errors()) {
+    $commands[] = ajax_command_html('#backdrop-modal', theme('status_messages') . backdrop_render($form));
+    return array('#type' => 'ajax', '#commands' => $commands);
+  }
+
+  $url = !empty($form_state['drop_modal_return']) ? $form_state['drop_modal_return'] : NULL;
+  if (!$url && !empty($form_state['redirect'])) {
+    $redirect = (array) $form_state['redirect'];
+    $url = url($redirect[0], (isset($redirect[1]) ? $redirect[1] : array()) + array('absolute' => TRUE));
+  }
+  $commands[] = ajax_command_close_modal_dialog();
+  $commands[] = ajax_command_redirect($url ? $url : url('drop', array('absolute' => TRUE)));
+  return array('#type' => 'ajax', '#commands' => $commands);
 }

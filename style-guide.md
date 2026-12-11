@@ -149,6 +149,8 @@ breadcrumb block, or use another layout, get a sensible trail.
 - Site Architects reorder, rename, hide and add their own at `drop/settings/quick-add` (config `drop_suite.quick_add`). Never put "Add …" shortcut buttons on a settings page: add an entry instead.
 - Keep the list short (about ten). Admin-only entries (Team member, Board) carry a permission.
 
+**Add forms in a modal** (`hook_drop_modal_paths()`): a module lists its "Add" page paths (for example `drop/tickets/add`) and the Add menu and the section nav "Add …" buttons open that form in a modal (core dialog, `drop_suite_modal_link_options()`). In the modal the form saves by AJAX: errors show in the modal, a successful save reloads the page the modal was opened from, where the form's own message ("Ticket … saved.") shows. A Cancel link in the form's actions becomes a Cancel button that closes the modal. The page still works on its own. Only list forms that have been checked in a modal (rich editor, file uploads, autocomplete).
+
 **Admin path nesting.** When a module presents itself as a sub-section of a
 parent module in section nav, its admin paths should live under the parent's
 URL namespace (e.g. `drop/crm/events/*` for DropEvents since Events appears
