@@ -1,0 +1,7 @@
+name = Drop Suite modal test
+description = A small Add form that opens in a modal, for the Drop Suite tests.
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = drop_suite
