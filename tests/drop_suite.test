@@ -27,12 +27,40 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
   }
 
   /**
-   * The drop_pages layout uses the drop_suite template after install.
+   * The drop_pages layout uses the app template, nav in the rail.
    */
-  public function testLayoutUsesDropSuiteTemplate() {
+  public function testLayoutUsesAppTemplate() {
     $layout = layout_load('drop_pages');
     $this->assertTrue(!empty($layout), 'drop_pages layout exists after install.');
-    $this->assertEqual('drop_suite', $layout->layout_template, 'drop_pages layout uses the drop_suite template.');
+    $this->assertEqual('drop_app', $layout->layout_template, 'drop_pages layout uses the drop_app template.');
+    $rail = array();
+    foreach ($layout->positions['rail'] as $uuid) {
+      $rail[] = $layout->content[$uuid]->plugin;
+    }
+    $this->assertEqual(array('drop_suite:drop_nav'), $rail, 'The Drop Suite nav is the only block in the rail.');
+  }
+
+  /**
+   * The website header shows to visitors only; the team sees the app frame.
+   */
+  public function testHeaderForVisitorsOnly() {
+    $layout = layout_load('drop_pages');
+    foreach ($layout->content as $block) {
+      if ($block->plugin === 'system:header') {
+        $roles = isset($block->conditions[0]->settings['roles']) ? $block->conditions[0]->settings['roles'] : array();
+        $this->assertEqual(array(BACKDROP_ANONYMOUS_ROLE), $roles, 'The header block is limited to anonymous visitors.');
+      }
+    }
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access projects'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('drop/projects');
+    $this->assertNoRaw('class="l-header"', 'No website header for a logged-in person.');
+    $this->assertRaw('drop-app--side', 'Side menu is the default navigation position.');
+    $this->assertRaw('class="l-rail"', 'The rail is drawn.');
+
+    config_set('drop_suite.settings', 'nav_position', 'top');
+    $this->backdropGet('drop/projects');
+    $this->assertRaw('drop-app--top', 'The top bar setting switches the layout class.');
   }
 
   /**
@@ -115,8 +143,8 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
   /**
    * The TOP region follows the style-guide order.
    *
-   * Nav, section nav, tabs, messages, title, action links: messages and
-   * action links never push the nav down.
+   * Section nav, tabs, messages, title, action links (the primary nav is in
+   * the rail): messages and action links never push the nav down.
    */
   public function testTopRegionOrder() {
     $layout = layout_load('drop_pages');
@@ -125,7 +153,6 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
       $order[] = $layout->content[$uuid]->plugin;
     }
     $expected = array(
-      'drop_suite:drop_nav',
       'drop_suite:drop_section_nav',
       'system:page_components:tabs',
       'system:page_components:messages',
@@ -145,11 +172,11 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
     $this->backdropGet('drop/projects');
     $this->assertNoRaw('block-system-main-menu', 'Main menu is not shown on a Drop Suite page.');
     $links = $this->xpath('//nav[contains(@class, "drop-nav")]/a[1]');
-    $this->assertTrue(!empty($links) && trim((string) $links[0]) === 'Website', 'The first nav link is Website.');
+    $this->assertTrue(!empty($links) && trim(strip_tags($links[0]->asXML())) === 'Website', 'The first nav link is Website.');
 
     config_set('system.core', 'site_frontpage', 'drop/projects');
     $this->backdropGet('drop/projects');
-    $this->assertNoPattern('|<nav class="drop-nav">.*>Website</a>|s', 'Website link is hidden when the front page is a Drop Suite page.');
+    $this->assertNoPattern('|<nav class="drop-nav">.*>Website</span></a>|s', 'Website link is hidden when the front page is a Drop Suite page.');
   }
 
   /**
@@ -480,5 +507,153 @@ class DropSuiteQuickAddTest extends BackdropWebTestCase {
     $this->backdropGet('drop/team');
     $this->assertLink('Add team member');
     $this->assertNoLink('Add person');
+  }
+}
+
+/**
+ * Tests Add forms that open in a modal (hook_drop_modal_paths()).
+ */
+class DropSuiteModalTest extends BackdropWebTestCase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Add forms in a modal',
+      'description' => 'Links to registered Add forms open them in a modal; the form saves by AJAX and shows its errors in the modal.',
+      'group'       => 'Drop Suite',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp('drop_suite', 'drop_suite_modal_test');
+    $admin = $this->backdropCreateUser(array('access content', 'administer site configuration'));
+    $this->backdropLogin($admin);
+  }
+
+  /**
+   * The Add menu entry for a registered path opens in a modal.
+   */
+  public function testAddMenuLinkOpensModal() {
+    $this->backdropGet('drop/settings');
+    $links = $this->xpath('//a[contains(@href, "drop-modal-test/add") and contains(@class, "use-ajax") and @data-dialog="true"]');
+    $this->assertEqual(count($links), 1, 'The Add menu entry opens in a modal.');
+    $options = backdrop_json_decode((string) $links[0]['data-dialog-options']);
+    $this->assertEqual($options['dialogClass'], 'drop-modal', 'The modal has the drop-modal class.');
+    $this->assertRaw('dialog.ajax.js', 'The dialog script is on the page.');
+  }
+
+  /**
+   * Opened as a page, the form is left alone and saves normally.
+   */
+  public function testPageStillWorks() {
+    $this->backdropGet('drop-modal-test/add');
+    $this->assertNoRaw('drop-modal-form', 'The page form is not changed.');
+    $this->assertNoRaw('dialog-cancel', 'Cancel is an ordinary link.');
+    $this->backdropPost(NULL, array('name' => 'Plain'), 'Save');
+    $this->assertText('Thing Plain saved.');
+    $this->assertEqual($this->savedName(), 'Plain', 'The page form saved.');
+  }
+
+  /**
+   * In a modal: errors stay in the modal, a save closes it and reloads.
+   */
+  public function testFormInModal() {
+    $return = url('drop/settings', array('absolute' => TRUE));
+    $commands = $this->openDialog('drop-modal-test/add', $return);
+
+    $dialog = $this->findCommand($commands, 'openDialog');
+    $this->assertTrue($dialog, 'The dialog opens.');
+    $this->assertEqual($dialog['selector'], '#backdrop-modal', 'It opens in the modal.');
+    $this->assertTrue(strpos($dialog['data'], 'drop-modal-form') !== FALSE, 'The form is marked as a modal form.');
+    $this->assertTrue(strpos($dialog['data'], 'dialog-cancel') !== FALSE, 'Cancel closes the modal.');
+
+    // Load the form from the dialog, with the page settings it brought.
+    $settings = $this->findCommand($commands, 'settings');
+    // A dialog brings only the page state it adds; the browser keeps the
+    // page's own lists of loaded CSS and JS.
+    $settings['settings'] += array('ajaxPageState' => array());
+    $settings['settings']['ajaxPageState'] += array('css' => array(), 'js' => array());
+    $this->backdropSetContent($dialog['data']);
+    $this->backdropSetSettings($settings['settings']);
+    $this->assertTrue(isset($settings['settings']['ajax']['edit-submit']), 'Save submits by AJAX.');
+
+    // A missing required field shows the error inside the modal.
+    $result = $this->backdropPostAJAX(NULL, array('name' => ''), array('op' => 'Save'));
+    $insert = $this->findCommand($result, 'insert');
+    $this->assertEqual($insert['selector'], '#backdrop-modal', 'The form is shown again in the modal.');
+    $this->assertTrue(strpos($insert['data'], 'Name field is required') !== FALSE, 'The error is in the modal.');
+    $this->assertFalse($this->findCommand($result, 'redirect'), 'Nothing reloads.');
+    $this->assertFalse($this->savedName(), 'Nothing is saved.');
+
+    // A good save closes the modal and reloads the page it came from.
+    $this->backdropSetContent($dialog['data']);
+    $this->backdropSetSettings($settings['settings']);
+    $result = $this->backdropPostAJAX(NULL, array('name' => 'Widget'), array('op' => 'Save'));
+    $close = $this->findCommand($result, 'closeDialog');
+    $this->assertEqual($close['selector'], '#backdrop-modal', 'The modal closes.');
+    $redirect = $this->findCommand($result, 'redirect');
+    $this->assertEqual($redirect['url'], $return, 'The page the modal came from reloads.');
+    $this->assertEqual($this->savedName(), 'Widget', 'The form saved.');
+
+    // The form's own message shows on the reloaded page.
+    $this->backdropGet('drop/settings');
+    $this->assertText('Thing Widget saved.');
+  }
+
+  /**
+   * A dialog request for a path that is not registered is left alone.
+   */
+  public function testUnregisteredPathUnchanged() {
+    $commands = $this->openDialog('user/' . $this->loggedInUser->uid . '/edit', url('drop', array('absolute' => TRUE)));
+    $dialog = $this->findCommand($commands, 'openDialog');
+    $this->assertTrue($dialog, 'The dialog opens.');
+    $this->assertTrue(strpos($dialog['data'], 'drop-modal-form') === FALSE, 'The form is not changed.');
+  }
+
+  /**
+   * Requests a page the way core's dialog.ajax.js does.
+   *
+   * @param string $path
+   *   The path to open.
+   * @param string $referer
+   *   The page the modal is opened from.
+   *
+   * @return array
+   *   The AJAX commands returned.
+   */
+  protected function openDialog($path, $referer) {
+    $this->curlExec(array(
+      CURLOPT_URL => url($path, array('absolute' => TRUE)),
+      CURLOPT_POST => TRUE,
+      CURLOPT_POSTFIELDS => 'dialogOptions%5Bwidth%5D=820',
+      CURLOPT_NOBODY => FALSE,
+      CURLOPT_HTTPHEADER => array(
+        'Accept: application/vnd.backdrop-dialog',
+        'X-Requested-With: XMLHttpRequest',
+        'Referer: ' . $referer,
+      ),
+    ));
+    $this->assertResponse(200);
+    $commands = backdrop_json_decode($this->content);
+    return is_array($commands) ? $commands : array();
+  }
+
+  /**
+   * Returns the first AJAX command of a kind, or FALSE.
+   */
+  protected function findCommand($commands, $name) {
+    foreach ((array) $commands as $command) {
+      if (isset($command['command']) && $command['command'] === $name) {
+        return $command;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Returns the name the test form saved, read from the state table.
+   */
+  protected function savedName() {
+    $value = db_query("SELECT value FROM {state} WHERE name = 'drop_suite_modal_test_saved'")->fetchField();
+    return $value === FALSE ? FALSE : unserialize($value);
   }
 }

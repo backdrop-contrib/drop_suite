@@ -21,3 +21,9 @@ name = Drop Suite Add menu
 description = The Add menu in the Drop nav bar: entries from modules, access, settings and custom entries.
 group = Drop Suite
 file = drop_suite.test
+
+[DropSuiteModalTest]
+name = Add forms in a modal
+description = Links to registered Add forms open them in a modal; the form saves by AJAX and shows its errors in the modal.
+group = Drop Suite
+file = drop_suite.test

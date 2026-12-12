@@ -1,0 +1,70 @@
+<?php
+/**
+ * @file
+ * A small Add form that opens in a modal, for DropSuiteModalTest.
+ */
+
+/**
+ * Implements hook_menu().
+ */
+function drop_suite_modal_test_menu() {
+  $items['drop-modal-test/add'] = array(
+    'title' => 'Add thing',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('drop_suite_modal_test_form'),
+    'access arguments' => array('access content'),
+    'type' => MENU_CALLBACK,
+  );
+  return $items;
+}
+
+/**
+ * Implements hook_drop_modal_paths().
+ */
+function drop_suite_modal_test_drop_modal_paths() {
+  return array('drop-modal-test/add');
+}
+
+/**
+ * Implements hook_drop_quick_add_links().
+ */
+function drop_suite_modal_test_drop_quick_add_links() {
+  return array(
+    array(
+      'title' => t('Modal thing'),
+      'path' => 'drop-modal-test/add',
+      'icon' => 'plus',
+    ),
+  );
+}
+
+/**
+ * Form constructor: one required field, Save and Cancel.
+ */
+function drop_suite_modal_test_form($form, &$form_state) {
+  $form['name'] = array(
+    '#type' => 'textfield',
+    '#title' => t('Name'),
+    '#required' => TRUE,
+  );
+  $form['actions'] = array('#type' => 'actions');
+  $form['actions']['submit'] = array(
+    '#type' => 'submit',
+    '#value' => t('Save'),
+  );
+  $form['actions']['cancel'] = array(
+    '#type' => 'link',
+    '#title' => t('Cancel'),
+    '#href' => 'drop',
+  );
+  return $form;
+}
+
+/**
+ * Form submission handler for drop_suite_modal_test_form().
+ */
+function drop_suite_modal_test_form_submit($form, &$form_state) {
+  state_set('drop_suite_modal_test_saved', $form_state['values']['name']);
+  backdrop_set_message(t('Thing %name saved.', array('%name' => $form_state['values']['name'])));
+  $form_state['redirect'] = 'drop';
+}

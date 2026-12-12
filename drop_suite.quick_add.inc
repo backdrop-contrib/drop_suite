@@ -185,6 +185,7 @@ function _drop_suite_render_quick_add() {
     if (!empty($link['query'])) {
       $options['query'] = $link['query'];
     }
+    drop_suite_modal_link_options($link['path'], $options);
     $items .= '<li>' . l($icon_html . check_plain($link['title']), $link['path'], $options) . '</li>';
   }
 

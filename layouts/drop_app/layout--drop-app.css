@@ -1,0 +1,427 @@
+/**
+ * @file
+ * Drop Suite app layout: structure for both navigation positions.
+ *
+ * drop-app--side: the Drop Suite nav is a sticky left rail, content is
+ * left-aligned and uses the full width.
+ * drop-app--top: the rail region is drawn as the familiar bar across the top
+ * and content is centred, as in the older Drop Suite layout.
+ *
+ * Collapsed sidebars are marked with classes on <html> (drop-rail-collapsed,
+ * drop-sidebar-collapsed), set before the page is drawn by a small inline
+ * script (see drop_suite_preprocess_layout()) and changed by drop_suite.app.js.
+ *
+ * Colours come from Drop Suite tokens (--drop-rail-bg, --drop-rail-text,
+ * --drop-border), so Design Tokens can change them on any theme.
+ */
+
+/* ---------------------------------------------------------------------------
+   Shared structure
+   --------------------------------------------------------------------------- */
+
+/* Themes may fix the header to the top of the window; inside the app frame it
+ * belongs in the flow (see layout--drop-suite.css for the background). */
+.layout--drop-app .l-header {
+  position: relative;
+  height: auto;
+  width: auto;
+  z-index: auto;
+  box-shadow: none;
+}
+
+.layout--drop-app .l-app {
+  flex: 1 0 auto;
+}
+
+.layout--drop-app .l-wrapper {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.layout--drop-app .l-wrapper-inner {
+  max-width: var(--drop-page-width, 1600px);
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.layout--drop-app .l-messages {
+  margin-bottom: 1rem;
+}
+
+.layout--drop-app .l-tabs {
+  clear: both;
+  overflow: hidden;
+  margin-bottom: 1rem;
+}
+
+.layout--drop-app .l-middle {
+  display: flex;
+  align-items: flex-start;
+  gap: 2rem;
+}
+
+.layout--drop-app .l-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.layout--drop-app .l-footer-inner {
+  padding: 1rem;
+}
+
+/* The rail's nav block never needs the full-bleed trick the top bar uses
+ * inside narrow wrappers: the rail itself spans the window. */
+.layout--drop-app .l-rail .block-drop-suite-drop-nav {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* Toggle buttons (shown by drop_suite.app.js, so they never appear without
+ * JavaScript). Reset theme button styles so they look the same everywhere. */
+.layout--drop-app .drop-app-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  text-transform: none;
+  letter-spacing: normal;
+  box-shadow: none;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.layout--drop-app .drop-app-toggle[hidden] {
+  display: none;
+}
+
+.layout--drop-app .drop-app-toggle:hover,
+.layout--drop-app .drop-app-toggle:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* A chevron drawn with borders: points left when open, right when collapsed. */
+.layout--drop-app .drop-app-toggle__icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: 0 0.3rem;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+/* ---------------------------------------------------------------------------
+   Right sidebar (both modes)
+   --------------------------------------------------------------------------- */
+
+.layout--drop-app .l-sidebar {
+  flex: 0 0 var(--drop-sidebar-width, 17rem);
+  min-width: 0;
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding-left: 1.25rem;
+  border-left: 1px solid var(--drop-border, #e0e0e0);
+  box-sizing: border-box;
+}
+
+.admin-bar .layout--drop-app .l-sidebar {
+  top: calc(var(--admin-bar-height, 0px) + 1rem);
+  max-height: calc(100vh - var(--admin-bar-height, 0px) - 2rem);
+}
+
+.layout--drop-app .drop-app-toggle--sidebar {
+  margin-bottom: 0.5rem;
+}
+
+/* Open: the chevron points right (towards the edge it folds to). */
+.layout--drop-app .drop-app-toggle--sidebar .drop-app-toggle__icon {
+  transform: rotate(-135deg);
+}
+
+html.drop-sidebar-collapsed .layout--drop-app .l-sidebar {
+  flex-basis: 2.75rem;
+  padding-left: 0.25rem;
+  overflow: hidden;
+}
+
+html.drop-sidebar-collapsed .layout--drop-app .l-sidebar-inner,
+html.drop-sidebar-collapsed .layout--drop-app .drop-app-toggle--sidebar .drop-app-toggle__label {
+  display: none;
+}
+
+html.drop-sidebar-collapsed .layout--drop-app .drop-app-toggle--sidebar .drop-app-toggle__icon {
+  transform: rotate(45deg);
+}
+
+/* ---------------------------------------------------------------------------
+   Top mode: the rail is the bar across the top
+   --------------------------------------------------------------------------- */
+
+.drop-app--top .drop-app-toggle--rail {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Side mode: a sticky left rail
+   --------------------------------------------------------------------------- */
+
+.drop-app--side .l-app {
+  display: flex;
+  align-items: stretch;
+}
+
+.drop-app--side .l-rail {
+  /* The nav and Add menu styles read --drop-nav-*; in the rail they take the
+   * rail colours, so every nav rule adapts without being repeated. */
+  --drop-nav-bg: var(--drop-rail-bg, #f4f5f7);
+  --drop-nav-text: var(--drop-rail-text, #2b2f36);
+  flex: 0 0 var(--drop-rail-width, 15rem);
+  width: var(--drop-rail-width, 15rem);
+  align-self: flex-start;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--drop-rail-bg, #f4f5f7);
+  color: var(--drop-rail-text, #2b2f36);
+  border-right: 1px solid var(--drop-border, #e0e0e0);
+  box-sizing: border-box;
+  z-index: 2;
+}
+
+.admin-bar .drop-app--side .l-rail {
+  top: var(--admin-bar-height, 0px);
+  height: calc(100vh - var(--admin-bar-height, 0px));
+}
+
+.drop-app--side .l-rail-inner {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.drop-app--side .drop-app-toggle--rail {
+  flex: 0 0 auto;
+  margin: 0.5rem;
+  justify-content: flex-start;
+}
+
+.drop-app--side .l-wrapper {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Content starts next to the rail and uses the full width. Narrow pages keep
+ * their maximum width (set inline by drop_suite_preprocess_layout()) but sit
+ * on the left instead of in the middle. */
+.drop-app--side .l-wrapper-inner {
+  max-width: none;
+  margin: 0;
+  padding: 0 2rem;
+}
+
+.layout--drop-app.drop-app--side.drop-narrow-page .l-wrapper {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+/* Section nav and tabs: left-aligned and as wide as the content. */
+.layout--drop-app.drop-app--side .l-top .block-drop-suite-drop-section-nav,
+.layout--drop-app.drop-app--side .l-top nav.tabs {
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.drop-app--side .drop-snav__list {
+  justify-content: flex-start;
+}
+
+.drop-app--side .drop-snav__extras {
+  margin-left: auto;
+  margin-right: 0;
+  justify-content: flex-end;
+}
+
+/* The nav, drawn as a vertical list. */
+.drop-app--side .l-rail .drop-nav {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 1px;
+  max-width: none;
+  margin: 0;
+  padding: 0.75rem 0.5rem;
+  background: transparent;
+  color: inherit;
+}
+
+.drop-app--side .l-rail .drop-nav a,
+.drop-app--side .l-rail .drop-nav a:link,
+.drop-app--side .l-rail .drop-nav a:visited {
+  display: flex;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.drop-app--side .l-rail .drop-nav a:hover,
+.drop-app--side .l-rail .drop-nav a:focus {
+  background: color-mix(in srgb, var(--drop-rail-text, #2b2f36) 8%, transparent);
+}
+
+/* Active item: a quiet highlight rather than the top bar's pill. */
+.drop-app--side .l-rail .drop-nav a.drop-nav-active,
+.drop-app--side .l-rail .drop-nav a.drop-nav-active:link,
+.drop-app--side .l-rail .drop-nav a.drop-nav-active:visited,
+.drop-app--side .l-rail .drop-nav a.drop-nav-active:hover {
+  background: color-mix(in srgb, var(--drop-rail-text, #2b2f36) 12%, transparent);
+  color: var(--drop-rail-text, #2b2f36);
+  font-weight: 600;
+}
+
+.drop-app--side .l-rail .drop-nav-icon {
+  flex: 0 0 auto;
+  margin-right: 0.6rem;
+  opacity: 0.8;
+}
+
+.drop-app--side .l-rail .drop-nav-badge {
+  margin-left: auto;
+  padding-left: 0.5rem;
+}
+
+/* Separators become gaps between groups. */
+.drop-app--side .l-rail .drop-nav-separator {
+  width: auto;
+  height: 1px;
+  margin: 0.5rem 0.6rem;
+  background: color-mix(in srgb, var(--drop-rail-text, #2b2f36) 12%, transparent);
+}
+
+/* Order in the rail: Website, then the Add menu and bell, then the sections. */
+.drop-app--side .l-rail .drop-nav-website {
+  order: -2;
+}
+
+.drop-app--side .l-rail .drop-nav-extras {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem 0.25rem;
+}
+
+/* The Add menu opens to the right of the rail, not off the left edge. */
+.drop-app--side .l-rail .drop-quickadd__list {
+  left: 0;
+  right: auto;
+}
+
+/* The rail scrolls; let the open Add menu escape it. */
+.drop-app--side .l-rail:has(.drop-quickadd[open]) .l-rail-inner {
+  overflow: visible;
+}
+
+/* Collapsed rail: icons only. Labels stay in the page for screen readers. */
+html.drop-rail-collapsed .drop-app--side .l-rail {
+  flex-basis: 3.5rem;
+  width: 3.5rem;
+}
+
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-nav {
+  padding-left: 0.35rem;
+  padding-right: 0.35rem;
+}
+
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-nav a {
+  justify-content: center;
+  position: relative;
+}
+
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-nav-icon {
+  margin-right: 0;
+}
+
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-nav-label,
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-quickadd > summary span,
+html.drop-rail-collapsed .drop-app--side .drop-app-toggle--rail .drop-app-toggle__label {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(1px, 1px, 1px, 1px);
+  white-space: nowrap;
+}
+
+/* Links without an icon show their first letter when collapsed. */
+.drop-nav-initial {
+  display: none;
+}
+
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-nav-initial {
+  display: inline-flex;
+  justify-content: center;
+  width: 16px;
+  font-weight: 700;
+}
+
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-nav-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0;
+  font-size: 0.7em;
+}
+
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-nav-extras {
+  flex-direction: column;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-quickadd > summary {
+  padding: 0.3rem;
+}
+
+html.drop-rail-collapsed .drop-app--side .drop-app-toggle--rail {
+  justify-content: center;
+}
+
+html.drop-rail-collapsed .drop-app--side .drop-app-toggle--rail .drop-app-toggle__icon {
+  transform: rotate(-135deg);
+}
+
+/* ---------------------------------------------------------------------------
+   Print: the page only
+   --------------------------------------------------------------------------- */
+
+@media print {
+  .layout--drop-app .l-rail,
+  .layout--drop-app .l-sidebar,
+  .layout--drop-app .drop-app-toggle {
+    display: none !important;
+  }
+  .drop-app--side .l-app {
+    display: block;
+  }
+}

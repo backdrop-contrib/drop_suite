@@ -166,6 +166,17 @@ function _drop_docs_install_layout() {
   if (function_exists('layout_reset_caches')) {
     layout_reset_caches();
   }
+
+  // The shipped file describes the classic Moscone layout; Drop Suite moves
+  // it onto its app layout (nav in the left rail, book navigation in the
+  // right sidebar), the same way drop_suite_update_1215() does on existing
+  // sites.
+  module_load_install('drop_suite');
+  $layout = layout_load('drop_docs');
+  if ($layout && function_exists('_drop_suite_convert_layout_to_app') && _drop_suite_convert_layout_to_app($layout)) {
+    $layout->save();
+    layout_reset_caches();
+  }
 }
 
 /**
