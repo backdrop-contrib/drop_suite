@@ -76,8 +76,12 @@ function drop_docs_install() {
   // Register 'doc' as a book-allowed content type.
   _drop_docs_register_book_type();
 
-  // Install the node/% doc layout with book navigation sidebar.
+  // Install the node/% doc layout with book navigation sidebar. Core copies
+  // config/layout.layout.drop_docs.json into active config before this hook
+  // runs, so the helper finds it already there and does nothing; move that
+  // classic Moscone layout onto the app layout here, as a fresh install needs.
   _drop_docs_install_layout();
+  _drop_docs_move_layout_to_app();
 
   drop_suite_grant_admin_permissions('drop_docs');
 
@@ -167,10 +171,18 @@ function _drop_docs_install_layout() {
     layout_reset_caches();
   }
 
-  // The shipped file describes the classic Moscone layout; Drop Suite moves
-  // it onto its app layout (nav in the left rail, book navigation in the
-  // right sidebar), the same way drop_suite_update_1215() does on existing
-  // sites.
+  _drop_docs_move_layout_to_app();
+}
+
+/**
+ * Helper: move the drop_docs layout onto the Drop Suite app layout.
+ *
+ * The shipped config file describes the classic Moscone layout; Drop Suite
+ * moves it onto its app layout (nav in the left rail, book navigation in the
+ * right sidebar), the same way drop_suite_update_1215() does on existing
+ * sites. Idempotent: does nothing if the layout already uses drop_app.
+ */
+function _drop_docs_move_layout_to_app() {
   module_load_install('drop_suite');
   $layout = layout_load('drop_docs');
   if ($layout && function_exists('_drop_suite_convert_layout_to_app') && _drop_suite_convert_layout_to_app($layout)) {
