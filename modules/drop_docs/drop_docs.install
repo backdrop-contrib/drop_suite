@@ -89,6 +89,28 @@ function drop_docs_install() {
 
   // Create the "Documentation" book that new docs go into by default.
   _drop_docs_ensure_default_book();
+
+  // Give docs /drop/ paths like the rest of Drop Suite.
+  _drop_docs_set_path_pattern();
+}
+
+/**
+ * Helper: set the URL alias pattern for docs, unless a site already chose one.
+ *
+ * Docs follow the rest of Drop Suite and live under drop/ (drop/docs/title),
+ * not under the site-wide node pattern (doc/title).
+ *
+ * @return bool
+ *   TRUE if the pattern was set, FALSE if the site already had one.
+ */
+function _drop_docs_set_path_pattern() {
+  $config = config('path.settings');
+  if ($config->get('node_doc_pattern') !== NULL) {
+    return FALSE;
+  }
+  $config->set('node_doc_pattern', 'drop/docs/[node:title]');
+  $config->save();
+  return TRUE;
 }
 
 /**
@@ -356,6 +378,35 @@ function drop_docs_update_1005() {
  */
 function drop_docs_update_1006() {
   return _drop_docs_ensure_default_book();
+}
+
+/**
+ * Give docs /drop/ paths.
+ *
+ * Sets the URL alias pattern for docs to drop/docs/[node:title] (unless the
+ * site chose its own) and moves existing docs from the old default alias
+ * (doc/title) to it. Docs with any other alias are left alone. When the
+ * Redirect module is on, the old URLs redirect to the new ones.
+ */
+function drop_docs_update_1007() {
+  _drop_docs_set_path_pattern();
+  if (!module_exists('path')) {
+    return;
+  }
+  module_load_include('inc', 'path', 'path');
+  $moved = 0;
+  $nids = db_query("SELECT nid FROM {node} WHERE type = 'doc'")->fetchCol();
+  foreach ($nids as $nid) {
+    $path = path_load(array('source' => 'node/' . $nid));
+    if (!$path || strpos($path['alias'], 'doc/') !== 0) {
+      continue;
+    }
+    $node = node_load($nid);
+    if ($node && path_save_automatic_entity_alias($node)) {
+      $moved++;
+    }
+  }
+  return t('Docs now use drop/docs/ paths. Moved @count existing docs.', array('@count' => $moved));
 }
 
 /**
