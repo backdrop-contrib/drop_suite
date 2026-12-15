@@ -246,15 +246,23 @@ GET-based filter forms with instant submit on select change.
 - Status dropdown uses `<optgroup>` to organize: default "Active" option, then
   "By status" group, then "Other" group (All tickets, Imported, Discussions).
 - Default select option uses em-dash format: `— All projects —`.
+- Filter by tag, or by any other list that grows (projects, people, types): a dropdown, never a row of links or pills. A row of choices only suits a short fixed set, and tabs already cover that. Drop CRM's Tag Filter and Review pages use `drop_crm-filter-row`, `drop_crm-filter-form` and `drop_crm-filter-select` with `?tag=<tid>`.
 - Active tag filters show as a dismissible badge with `×` to clear.
 - Filter by person without a dropdown: a **My tickets** tab (`?assignee=me`, so one link works for everyone) and names in the Assignee column that link to that person's tickets. The active filter shows as an "Assigned to …" badge with `×`. Use `me` rather than a uid for the viewer's own link, so the tab lights up.
 - Hidden inputs to preserve persistent filters (e.g. tag filter kept across
   status changes).
 - Shared helper `_droptickets_status_select_html($selected)` builds the status
-  dropdown for pages that share the same filter set (Review, Recent, Stale).
-- Recent shows a compact **Needs triage** count alongside its filters for
+  dropdown for pages that share the same filter set (Review, Stale).
+- All tickets shows a compact **Needs triage** count alongside its filters for
   ticket administrators and project managers when the configured triage
   project has active tickets. The count links to that project's active list.
+
+**Sort order** — a list that can be ordered more than one way offers a **Sort** dropdown, not a separate page per order (the old Recent page became the "Recently active" sort on All tickets).
+
+- It comes **first** in the filter row, before the filters, because it changes the order rather than which items show.
+- It looks different from the filters so it isn't mistaken for one: a sort icon (`icon('sort-descending')`) joined to the select, in the highlight background with a primary-coloured border and bold primary text. No "Sort:" label; the icon and the colour say it, and the `title` and `aria-label` carry "Sort order".
+- Options name the order in plain words ("Recently active", "Priority"), and the default is the order most people want. It's a `?sort=` query value that the other filters, saved views (Project Mode) and edit and delete return links keep.
+- Drop Tickets: `droptickets_list_sort_options()`, `droptickets_list_sort_param()`, classes `droptickets-sort` and `droptickets-sort-select`. A list where the order is fixed (Stale, Review) has no Sort dropdown.
 
 ## Landing Pages for Modules
 

@@ -612,34 +612,33 @@ a.crm-method-edit-link:hover {
 }
 
 /* --------------------------------------------------------------------------
-   Clients report
+   Tag Filter and Review reports: filter row (matches Drop Tickets)
    -------------------------------------------------------------------------- */
 
-.drop_crm-report-tabs {
-  margin-bottom: 1.25rem;
+.drop_crm-filter-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.4rem;
+  margin-bottom: 1rem;
 }
 
-.drop_crm-report-tabs a {
-  display: inline-block;
-  padding: 0.3rem 0.8rem;
-  border-radius: 2rem;
-  background: var(--drop-bg-hover, #f0f0f0);
-  color: var(--drop-text, #222);
-  text-decoration: none;
-  font-size: 0.85em;
-  white-space: nowrap;
+.drop_crm-filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
 }
 
-.drop_crm-report-tabs a:hover {
-  background: var(--drop-border, #ccc);
-}
-
-.drop_crm-report-tabs a.drop_crm-tab-active {
-  background: var(--drop-primary, #1565c0);
-  color: #fff;
+.drop_crm-filter-select {
+  font-size: 0.875em;
+  padding: 0.28rem 0.5rem;
+  border: 1px solid var(--drop-border, #ccc);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--drop-text, #333);
+  cursor: pointer;
 }
 
 .drop_crm-report-count {
