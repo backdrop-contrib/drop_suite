@@ -263,6 +263,7 @@ GET-based filter forms with instant submit on select change.
 - It looks different from the filters so it isn't mistaken for one: a sort icon (`icon('sort-descending')`) joined to the select, in the highlight background with a primary-coloured border and bold primary text. No "Sort:" label; the icon and the colour say it, and the `title` and `aria-label` carry "Sort order".
 - Options name the order in plain words ("Recently active", "Priority"), and the default is the order most people want. It's a `?sort=` query value that the other filters, saved views (Project Mode) and edit and delete return links keep.
 - Drop Tickets: `droptickets_list_sort_options()`, `droptickets_list_sort_param()`, classes `droptickets-sort` and `droptickets-sort-select`. A list where the order is fixed (Stale, Review) has no Sort dropdown.
+- A list that is a Views table already sorts by its column headers (`?order=<field>&sort=asc`). Its Sort dropdown sets those same values instead of a `?sort=` of its own, so the headers and the dropdown always agree. Set the table's "Override normal sorting" option, or the view's own sort still comes first. Drop CRM People: `drop_crm_people_sort_options()` ("Name", "Longest without contact"), classes `drop_crm-sort` and `drop_crm-sort-select` (the old Last Contact page became this sort).
 
 ## Landing Pages for Modules
 
@@ -280,7 +281,7 @@ The section nav block (placed in the layout) provides sub-page links automatical
 | Module      | Landing path    | Content style                          |
 |-------------|-----------------|----------------------------------------|
 | droptickets | drop/tickets    | Filter bar + paginated table (25/page) |
-| drop_crm     | drop/crm        | Summary counts + outreach goal widget  |
+| drop_crm     | drop/crm        | Redirects to People (`drop/crm/people`): Sort + paginated table (50/page) |
 | droptasks   | drop/tasks      | Filter tabs + themed task list         |
 | droptime    | drop/time       | Date nav + timer + daily entry list    |
 | dropgoals   | drop/goals      | Goal cards with completion rates       |

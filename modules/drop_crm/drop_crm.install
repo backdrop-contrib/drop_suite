@@ -2479,3 +2479,75 @@ function drop_crm_update_1041() {
   $config->save();
   return t('Added Organization and Status note columns to the CRM page view.');
 }
+
+/**
+ * Fold the Last Contact report into People and make People the CRM home.
+ *
+ * The People list (the people display of crm_contacts) gets the Organization,
+ * Status note and Last contacted columns, and a Sort dropdown. It is updated
+ * only where it still uses the list's shared columns (Name, Status, Actions);
+ * a People list a site has given its own columns is left alone.
+ *
+ * The old CRM front page view, crm_last_contact, is disabled where it still
+ * lists the shipped columns at drop/crm, so drop/crm opens People. A site
+ * that changed it keeps it as its CRM home. Fresh installs never get it.
+ */
+function drop_crm_update_1042() {
+  $messages = array();
+
+  $config = config('views.view.crm_contacts');
+  $data = $config->getData();
+  $config_path = backdrop_get_path('module', 'drop_crm') . '/config/views.view.crm_contacts.json';
+  if (empty($data['display']['people'])) {
+    $messages[] = t('The People list (crm_contacts view) is not on this site; not changed.');
+  }
+  elseif (!file_exists($config_path)) {
+    $messages[] = t('crm_contacts view config file not found; People list not changed.');
+  }
+  else {
+    $people = $data['display']['people']['display_options'];
+    $own_columns = !empty($people['fields']) || !empty($people['style_options']) || !empty($people['group_by']);
+    $default_fields = isset($data['display']['default']['display_options']['fields'])
+      ? array_keys($data['display']['default']['display_options']['fields'])
+      : array();
+    if ($own_columns || $default_fields !== array('name', 'status', 'cid')) {
+      $messages[] = t('The People list has been changed on this site; left as it is.');
+    }
+    else {
+      $shipped = json_decode(file_get_contents($config_path), TRUE);
+      $data['display']['people'] = $shipped['display']['people'];
+      $config->setData($data);
+      $config->save();
+      $messages[] = t('Added Organization, Status note and Last contacted to the People list.');
+    }
+  }
+
+  $config = config('views.view.crm_last_contact');
+  $data = $config->getData();
+  if (empty($data)) {
+    $messages[] = t('The old CRM front page view is not on this site.');
+  }
+  elseif (!empty($data['disabled'])) {
+    $messages[] = t('The old CRM front page view is already disabled.');
+  }
+  else {
+    $displays = array_keys($data['display']);
+    sort($displays);
+    $path = isset($data['display']['page']['display_options']['path']) ? $data['display']['page']['display_options']['path'] : '';
+    $fields = isset($data['display']['default']['display_options']['fields'])
+      ? array_keys($data['display']['default']['display_options']['fields'])
+      : array();
+    $shipped_fields = array('name', 'organizations', 'field_crm_status', 'activity_date');
+    if ($displays === array('default', 'page') && $path === 'drop/crm' && !array_diff($fields, $shipped_fields)) {
+      $data['disabled'] = TRUE;
+      $config->setData($data);
+      $config->save();
+      $messages[] = t('Disabled the old CRM front page view: drop/crm now opens People.');
+    }
+    else {
+      $messages[] = t('The old CRM front page view has been changed on this site, so it stays at drop/crm.');
+    }
+  }
+
+  return implode(' ', $messages);
+}

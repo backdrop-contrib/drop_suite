@@ -1055,10 +1055,16 @@ function drop_crm_menu() {
     'file'             => 'drop_crm.admin.inc',
   );
 
-  // CRM landing page (drop/crm) is now claimed by the views.view.crm_last_contact
-  // page display — admins arrive at the People by Last Contact report rendered
-  // by Views (editable via the Views UI). The legacy callback at
-  // /drop/crm/reports/last-contact remains for bookmarks.
+  // The CRM home is the People list (the people display of
+  // views.view.crm_contacts), so drop/crm sends people there. On sites that
+  // kept the old crm_last_contact view, its page display claims drop/crm
+  // instead and this item is never reached.
+  $items['drop/crm'] = array(
+    'title'            => 'CRM',
+    'page callback'    => 'drop_crm_home_redirect',
+    'access arguments' => array('access crm'),
+    'type'             => MENU_CALLBACK,
+  );
 
   // "Overview" default tab — keeps the dashboard accessible as a tab when
   // the user navigates to a sibling tab (contacts, activities, settings).
@@ -1246,16 +1252,16 @@ function drop_crm_menu() {
   // Reports section.
   $items['drop/crm/reports'] = array(
     'title'            => 'Reports',
-    'page callback'    => 'drop_crm_reports_page',
+    'page callback'    => 'drop_crm_home_redirect',
     'access arguments' => array('access crm'),
-    'file'             => 'drop_crm.admin.inc',
     'type'             => MENU_CALLBACK,
   );
+  // The Last Contact report became the "Longest without contact" sort on
+  // People; old links and bookmarks land there.
   $items['drop/crm/reports/last-contact'] = array(
-    'title'            => 'People by Last Contact',
-    'page callback'    => 'drop_crm_report_last_contact',
+    'title'            => 'People by last contact',
+    'page callback'    => 'drop_crm_last_contact_redirect',
     'access arguments' => array('access crm'),
-    'file'             => 'drop_crm.admin.inc',
     'type'             => MENU_CALLBACK,
   );
   // Outreach Goal report — gated on Labs-managed flag.
@@ -1648,12 +1654,107 @@ function drop_crm_views_api() {
 }
 
 /**
+ * Page callback for drop/crm: the CRM home is the People list.
+ */
+function drop_crm_home_redirect() {
+  backdrop_goto('drop/crm/people', array('query' => backdrop_get_query_parameters()));
+}
+
+/**
+ * Page callback for the old Last Contact report.
+ *
+ * The report became the "Longest without contact" sort on People.
+ */
+function drop_crm_last_contact_redirect() {
+  backdrop_goto('drop/crm/people', array('query' => array('order' => 'activity_date', 'sort' => 'asc')), 301);
+}
+
+/**
+ * Whether a view lists people by their last completed activity.
+ *
+ * That is the People list (the people display of crm_contacts) and, on sites
+ * that kept it, the old CRM front page view crm_last_contact.
+ *
+ * @param view $view
+ *   The view.
+ *
+ * @return bool
+ *   TRUE for those two views.
+ */
+function _drop_crm_view_has_last_contacted($view) {
+  if ($view->name === 'crm_last_contact') {
+    return TRUE;
+  }
+  return $view->name === 'crm_contacts' && $view->current_display === 'people'
+    && isset($view->field['activity_date']);
+}
+
+/**
+ * Sort options for the People list.
+ *
+ * The Sort dropdown sets the table's own click-sort (?order=), so the column
+ * headers and the dropdown always agree.
+ *
+ * @return array
+ *   Labels keyed by the field the table sorts on.
+ */
+function drop_crm_people_sort_options() {
+  return array(
+    'name' => t('Name'),
+    'activity_date' => t('Longest without contact'),
+  );
+}
+
+/**
+ * Builds the Sort dropdown shown above the People list.
+ *
+ * Follows the style guide's Sort order rule: first in the filter row, a sort
+ * icon in the highlight colour, and the choice submits at once.
+ *
+ * @param view $view
+ *   The People view.
+ *
+ * @return string
+ *   The filter row markup.
+ */
+function drop_crm_people_sort_markup($view) {
+  $options = drop_crm_people_sort_options();
+  $current = isset($_GET['order']) ? $_GET['order'] : $view->style_plugin->options['default'];
+
+  $select = '';
+  foreach ($options as $key => $label) {
+    $select .= '<option value="' . check_plain($key) . '"' . ($current === $key ? ' selected' : '') . '>' . check_plain($label) . '</option>';
+  }
+  // Keep any other query values (future filters), but start again at page
+  // one in the new order.
+  $hidden = '<input type="hidden" name="sort" value="asc">';
+  $keep = backdrop_get_query_parameters(NULL, array('q', 'order', 'sort', 'page'));
+  foreach ($keep as $name => $value) {
+    if (is_scalar($value)) {
+      $hidden .= '<input type="hidden" name="' . check_plain($name) . '" value="' . check_plain($value) . '">';
+    }
+  }
+
+  return '<div class="drop_crm-filter-row">'
+    . '<form method="get" action="' . url($view->get_path()) . '" class="drop_crm-filter-form">'
+    . '<span class="drop_crm-sort" title="' . t('Sort order') . '">'
+    . icon('sort-descending', array('attributes' => array('width' => 15, 'height' => 15, 'aria-hidden' => 'true')))
+    . '<select name="order" id="drop-crm-people-sort" class="drop_crm-filter-select drop_crm-sort-select" onchange="this.form.submit()" aria-label="' . t('Sort order') . '">' . $select . '</select>'
+    . '</span>'
+    . $hidden
+    . '<noscript><input type="submit" value="' . t('Apply') . '"></noscript>'
+    . '</form></div>';
+}
+
+/**
  * Implements hook_views_pre_render().
  *
  * On the Clients report, adds its CSS and sets the Through column heading.
  *
- * On crm_last_contact, replaces NULL activity_date values with 0 in the crm_last_contact view
- * before the field handler runs. The date handler in core
+ * On the People list, adds the Sort dropdown above the table.
+ *
+ * On the People list and crm_last_contact, replaces NULL activity_date values
+ * with 0 before the field handler runs. The date handler in core
  * (views_handler_field_date::render()) calls strtotime() on non-numeric
  * values; passing NULL triggers a PHP 8 deprecation. is_numeric(0) is TRUE,
  * so 0 skips the strtotime branch entirely — and the existing hide_empty +
@@ -1673,8 +1774,12 @@ function drop_crm_views_pre_render(&$view) {
     }
     return;
   }
-  if ($view->name !== 'crm_last_contact') {
+  if (!_drop_crm_view_has_last_contacted($view)) {
     return;
+  }
+  if ($view->name === 'crm_contacts') {
+    backdrop_add_css(backdrop_get_path('module', 'drop_crm') . '/drop_crm.admin.css');
+    $view->attachment_before = drop_crm_people_sort_markup($view) . $view->attachment_before;
   }
   if (empty($view->result)) {
     return;
@@ -1691,18 +1796,33 @@ function drop_crm_views_pre_render(&$view) {
 /**
  * Implements hook_views_query_alter().
  *
- * On the CRM front page (crm_last_contact), "Last Contact" is the date of a
- * person's most recent completed activity, as on the Last Contact report. The
- * view reaches activities through the reverse Contacts relationship, which
- * joins every activity, so planned ones counted as contact (a meeting planned
- * for next month showed as next month's last contact).
+ * On the People list (and the old crm_last_contact view), "Last contacted" is
+ * the date of a person's most recent completed activity. The view reaches
+ * activities through the reverse Contacts relationship, which joins every
+ * activity, so planned ones would count as contact (a meeting planned for
+ * next month showed as next month's last contact).
  * Limit that join to completed activities. The condition goes in the join,
  * not in a filter: a filter would drop people with no completed activity,
  * who belong at the top of the list as "Never".
+ *
+ * A column sort on the People list replaces the view's name sort, so name is
+ * added back as the tiebreaker (people never contacted, in name order).
  */
 function drop_crm_views_query_alter(&$view, &$query) {
-  if ($view->name !== 'crm_last_contact' || empty($query->table_queue)) {
+  if (!_drop_crm_view_has_last_contacted($view) || empty($query->table_queue)) {
     return;
+  }
+  if ($view->name === 'crm_contacts' && isset($view->field['name']->field_alias)) {
+    $alias = $view->field['name']->field_alias;
+    $sorted = FALSE;
+    foreach ($query->orderby as $orderby) {
+      if ($orderby['field'] === $alias) {
+        $sorted = TRUE;
+      }
+    }
+    if (!$sorted) {
+      $query->add_orderby(NULL, NULL, 'ASC', $alias);
+    }
   }
   foreach ($query->table_queue as $info) {
     if (empty($info['join']) || $info['table'] !== 'crm_activity') {
@@ -2171,14 +2291,6 @@ function drop_crm_menu_local_tasks_alter(&$data, $router_item, $root_path) {
  */
 function drop_crm_drop_reports() {
   $reports = array(
-    'drop_crm_last_contact' => array(
-      'title'              => t('Last Contact'),
-      'path'               => 'drop/crm/reports/last-contact',
-      'root_path'          => 'drop/crm',
-      'module'             => 'drop_crm',
-      'default_pin'        => TRUE,
-      'is_default_subtask' => TRUE,
-    ),
     'drop_crm_clients' => array(
       'title'       => t('Clients'),
       'path'        => 'drop/crm/reports/clients',
@@ -2288,12 +2400,6 @@ function drop_crm_drop_section_links($section) {
   );
 
   // Reports — flat links rather than a navigating "Reports" parent.
-  $links['last_contact'] = array(
-    'title'  => t('Last Contact'),
-    'href'   => 'drop/crm/reports/last-contact',
-    'weight' => 20,
-  );
-
   if (_drop_crm_outreach_enabled()) {
     $links['outreach_goal'] = array(
       'title'  => t('Outreach Goal'),
