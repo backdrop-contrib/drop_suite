@@ -52,8 +52,14 @@ description = The To Do list has an Add task button in the section nav, for peop
 group = Drop CRM
 file = drop_crm.test
 
+[DropCrmClientsSettingTest]
+name = Drop CRM Clients setting
+description = The Clients report, with the Warmth and Through fields, is off on new sites and appears when switched on; the update turns it on only where it is used.
+group = Drop CRM
+file = drop_crm.test
+
 [DropCrmLastContactTest]
 name = Drop CRM Last Contact
-description = The CRM front page dates each person by their latest completed activity; planned activities do not count.
+description = People is the CRM home; Last contacted is each person's latest completed activity (planned ones do not count), with a Sort for longest without contact.
 group = Drop CRM
 file = drop_crm.test

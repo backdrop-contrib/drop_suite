@@ -1490,6 +1490,59 @@ function drop_crm_menu_alter(&$items) {
     $items['drop/crm/contacts/%crm_contact']['page arguments'] = array(3);
     $items['drop/crm/contacts/%crm_contact']['file']           = '';
   }
+  // The Clients report (a page display of views.view.crm_clients, added by
+  // views_menu_alter(), which runs before this; see
+  // drop_crm_module_implements_alter()) is there only when it is switched on.
+  if (isset($items['drop/crm/reports/clients'])) {
+    $items['drop/crm/reports/clients']['access callback'] = '_drop_crm_clients_access';
+    $items['drop/crm/reports/clients']['access arguments'] = array();
+  }
+}
+
+/**
+ * Implements hook_module_implements_alter().
+ *
+ * Runs drop_crm_menu_alter() after views_menu_alter(), so it can see the
+ * paths of the module's views.
+ */
+function drop_crm_module_implements_alter(&$implementations, $hook) {
+  if ($hook === 'menu_alter' && isset($implementations['drop_crm'])) {
+    $group = $implementations['drop_crm'];
+    unset($implementations['drop_crm']);
+    $implementations['drop_crm'] = $group;
+  }
+}
+
+/**
+ * Whether the Clients report is switched on (Drop CRM settings).
+ *
+ * It lists contacts whose Contact type is Client, with their warmth. Off on
+ * new sites; the Warmth and Through fields are hidden while it is off.
+ *
+ * @return bool
+ *   TRUE when the Clients report is on.
+ */
+function drop_crm_clients_enabled() {
+  return (bool) config_get('drop_crm.settings', 'clients_report_enabled');
+}
+
+/**
+ * Access callback for the Clients report.
+ */
+function _drop_crm_clients_access() {
+  return drop_crm_clients_enabled() && user_access('access crm');
+}
+
+/**
+ * Implements hook_field_access().
+ *
+ * Warmth and Through only feed the Clients report, so they are hidden on
+ * forms and pages while it is off. Their values are kept.
+ */
+function drop_crm_field_access($op, $field, $entity_type, $entity, $account) {
+  if (in_array($field['field_name'], array('field_crm_warmth', 'field_crm_client_via')) && !drop_crm_clients_enabled()) {
+    return FALSE;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2291,13 +2344,6 @@ function drop_crm_menu_local_tasks_alter(&$data, $router_item, $root_path) {
  */
 function drop_crm_drop_reports() {
   $reports = array(
-    'drop_crm_clients' => array(
-      'title'       => t('Clients'),
-      'path'        => 'drop/crm/reports/clients',
-      'root_path'   => 'drop/crm',
-      'module'      => 'drop_crm',
-      'default_pin' => FALSE,
-    ),
     'drop_crm_tag_filter' => array(
       'title'       => t('Tag Filter'),
       'path'        => 'drop/crm/reports/tag-filter',
@@ -2306,6 +2352,15 @@ function drop_crm_drop_reports() {
       'default_pin' => FALSE,
     ),
   );
+  if (drop_crm_clients_enabled()) {
+    $reports['drop_crm_clients'] = array(
+      'title'       => t('Clients'),
+      'path'        => 'drop/crm/reports/clients',
+      'root_path'   => 'drop/crm',
+      'module'      => 'drop_crm',
+      'default_pin' => FALSE,
+    );
+  }
   if (_drop_crm_outreach_enabled()) {
     $reports['drop_crm_outreach_goal'] = array(
       'title'       => t('Outreach Goal'),
@@ -2408,11 +2463,13 @@ function drop_crm_drop_section_links($section) {
     );
   }
 
-  $links['clients'] = array(
-    'title'  => t('Clients'),
-    'href'   => 'drop/crm/reports/clients',
-    'weight' => 30,
-  );
+  if (drop_crm_clients_enabled()) {
+    $links['clients'] = array(
+      'title'  => t('Clients'),
+      'href'   => 'drop/crm/reports/clients',
+      'weight' => 30,
+    );
+  }
 
   if (config_get('drop_crm.settings', 'review_enabled')) {
     $links['review'] = array(
