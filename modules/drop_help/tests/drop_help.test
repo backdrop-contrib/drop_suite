@@ -61,7 +61,7 @@ class DropHelpTest extends DropHelpTestBase {
   public static function getInfo() {
     return array(
       'name' => 'Drop Help',
-      'description' => 'Help panels open first and stay collapsed after Got it, reopen when the text changes; icons; settings; the guide book.',
+      'description' => 'Help panels open first, stay collapsed, reopen when the text changes, and can be hidden for good and brought back; icons; settings; the guide book.',
       'group' => 'Drop Help',
     );
   }
@@ -77,7 +77,7 @@ class DropHelpTest extends DropHelpTestBase {
   }
 
   /**
-   * A panel is open the first time and stays collapsed after Got it.
+   * A panel is open the first time and stays collapsed once closed.
    */
   public function testPanelOpenThenCollapsed() {
     $this->backdropGet('drop/help-test');
@@ -100,16 +100,57 @@ class DropHelpTest extends DropHelpTestBase {
   }
 
   /**
-   * The no-JavaScript Got it link saves and goes back to the page.
+   * "Don't show again" hides the panel for good, even when its text changes.
    */
-  public function testGotItLinkWithoutJavascript() {
+  public function testDontShowAgain() {
     $this->backdropGet('drop/help-test');
+    $this->assertNoRaw('drop-help-gotit', 'There is no Got it link.');
     $matches = array();
-    preg_match('/class="drop-help-gotit" href="([^"]+)"/', $this->backdropGetContent(), $matches);
-    $this->assertTrue(!empty($matches[1]), 'The panel has a Got it link.');
+    preg_match('/class="drop-help-hide" href="([^"]+)"/', $this->backdropGetContent(), $matches);
+    $this->assertTrue(!empty($matches[1]), 'The panel has a "Don\'t show again" link.');
     $this->getPageUrl(html_entity_decode($matches[1], ENT_QUOTES));
-    $this->assertUrl('drop/help-test', array(), 'Got it returns to the page.');
-    $this->assertEqual($this->openPanelCount(), 0, 'The panel is collapsed after Got it.');
+    $this->assertUrl('drop/help-test', array(), 'The link returns to the page.');
+    $this->assertNoRaw('drop-help-panel', 'The panel is gone.');
+    $this->assertText('Show all help panels again', 'A message says how to bring it back.');
+    $saved = $this->savedHelpData($this->adminUser->uid);
+    $this->assertTrue(!empty($saved['hidden']['drop_help_test.page']), 'The hidden state is saved for the person.');
+
+    // A change of wording does not bring a hidden panel back.
+    $account = user_load($this->adminUser->uid, TRUE);
+    $account->data['drop_help']['collapsed']['drop_help_test.page'] = 'deadbeef';
+    $account->save();
+    $this->backdropGet('drop/help-test');
+    $this->assertNoRaw('drop-help-panel', 'A hidden panel stays hidden when its text changes.');
+
+    // Another person still sees it.
+    $this->backdropLogin($this->backdropCreateUser(array('access content')));
+    $this->backdropGet('drop/help-test');
+    $this->assertRaw('drop-help-panel', 'Hiding a panel only affects the person who hid it.');
+  }
+
+  /**
+   * The "?" after the page title stays after hiding, and brings the panel back.
+   */
+  public function testTitleIcon() {
+    $this->backdropGet('drop/help-test');
+    $this->assertRaw('drop-help-title-icon', 'The page title has a help "?".');
+    $this->assertNoText('Show the panel on this page again', 'No "show again" link while the panel is shown.');
+
+    $matches = array();
+    preg_match('/class="drop-help-hide" href="([^"]+)"/', $this->backdropGetContent(), $matches);
+    $this->getPageUrl(html_entity_decode($matches[1], ENT_QUOTES));
+    $this->assertNoRaw('drop-help-panel', 'The panel is hidden.');
+    $this->assertRaw('drop-help-title-icon', 'The title "?" is still there after hiding the panel.');
+
+    $this->clickLink(t('Show the panel on this page again'));
+    $this->assertUrl('drop/help-test', array(), 'Showing it again returns to the page.');
+    $this->assertEqual($this->openPanelCount(), 1, 'The panel is back, open.');
+    $saved = $this->savedHelpData($this->adminUser->uid);
+    $this->assertTrue(empty($saved['hidden']['drop_help_test.page']), 'The panel is no longer saved as hidden.');
+
+    // Pages without a panel get no "?".
+    $this->backdropGet('user/' . $this->adminUser->uid);
+    $this->assertNoRaw('drop-help-title-icon', 'Pages without a help panel have no title "?".');
   }
 
   /**
@@ -192,11 +233,16 @@ class DropHelpTest extends DropHelpTestBase {
     $account = user_load($this->adminUser->uid, TRUE);
     $account->data = is_array($account->data) ? $account->data : array();
     $account->data['drop_help']['collapsed']['drop_help_test.page'] = 'abcd1234';
+    $account->data['drop_help']['hidden']['drop_help_test.page'] = TRUE;
     $account->save();
     $this->assertTrue(!empty($this->savedHelpData($this->adminUser->uid)), 'State saved before the reset.');
+    $this->backdropGet('drop/help-test');
+    $this->assertNoRaw('drop-help-panel', 'The hidden panel is not shown before the reset.');
 
     $this->backdropPost('user/' . $this->adminUser->uid . '/edit', array('drop_help_reset' => TRUE), t('Save'));
     $this->assertEqual($this->savedHelpData($this->adminUser->uid), array(), 'The reset clears the saved panels.');
+    $this->backdropGet('drop/help-test');
+    $this->assertEqual($this->openPanelCount(), 1, 'The hidden panel is back, open.');
   }
 
   /**

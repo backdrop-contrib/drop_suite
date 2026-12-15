@@ -393,10 +393,33 @@ function drop_help_panel_is_collapsed($id, $hash, $account = NULL) {
 }
 
 /**
+ * Tells whether a person chose "Don't show again" for a panel.
+ *
+ * Unlike a collapsed panel, a hidden one stays hidden when its text changes.
+ * "Show all help panels again" on the account edit page brings it back.
+ *
+ * @param string $id
+ *   The help item id.
+ * @param object|null $account
+ *   The person; defaults to the current one.
+ *
+ * @return bool
+ */
+function drop_help_panel_is_hidden($id, $account = NULL) {
+  if ($account === NULL) {
+    global $user;
+    $account = $user;
+  }
+  return !empty($account->data['drop_help']['hidden'][$id]);
+}
+
+/**
  * Builds the HTML for a page help panel.
  *
- * Uses the shared Drop Suite details pattern. Open until collapsed. The
- * "Got it" link works without JavaScript; drop_help.js saves in place.
+ * Uses the shared Drop Suite details pattern. Open until collapsed; the
+ * heading opens and closes it and drop_help.js saves that. "Don't show
+ * again" removes the panel for this person; the link works without
+ * JavaScript, and drop_help.js saves in place.
  *
  * @param string $id
  *   The help item id.
@@ -410,8 +433,8 @@ function drop_help_panel_markup($id, array $item) {
   $open = !drop_help_panel_is_collapsed($id, $hash);
   $query = array('h' => $hash, 'token' => backdrop_get_token('drop_help'));
   $state_url = url('drop/help/panel/' . rawurlencode($id), array('query' => $query));
-  $gotit_url = url('drop/help/panel/' . rawurlencode($id), array(
-    'query' => $query + array('state' => 'collapsed', 'destination' => current_path()),
+  $hide_url = url('drop/help/panel/' . rawurlencode($id), array(
+    'query' => $query + array('state' => 'hidden', 'destination' => current_path()),
   ));
 
   $html = '<details class="drop-details drop-help-panel" data-drop-help-url="' . check_plain($state_url) . '"' . ($open ? ' open' : '') . '>';
@@ -424,12 +447,117 @@ function drop_help_panel_markup($id, array $item) {
   $html .= '<div class="drop-details-body">';
   $html .= '<p>' . drop_help_filter_text($item['text']) . '</p>';
   $guide = drop_help_guide_path($item['guide']);
+  // The guide link sits left; "Don't show again" sits right and is muted, so
+  // the two don't read as a pair of similar links.
+  $html .= '<div class="drop-help-footer">';
   if ($guide) {
-    $html .= '<p class="drop-help-more">' . l(t('Read more in the guide'), $guide) . '</p>';
+    $html .= '<span class="drop-help-more">' . l(t('Read more in the guide'), $guide) . '</span>';
   }
-  $html .= '<p class="drop-help-actions"><a class="drop-help-gotit" href="' . check_plain($gotit_url) . '">' . t('Got it') . '</a></p>';
+  $html .= '<a class="drop-help-hide" href="' . check_plain($hide_url) . '" title="' . t('Removes this panel for you. Bring help panels back from your account page.') . '">'
+    . icon('eye-slash', array('attributes' => array('width' => 14, 'height' => 14, 'aria-hidden' => 'true')))
+    . ' ' . t("Don't show again") . '</a>';
+  $html .= '</div>';
   $html .= '</div></details>';
   return $html;
+}
+
+/**
+ * Returns the note shown after a person hides a help panel.
+ *
+ * @return string
+ *   HTML.
+ */
+function drop_help_hidden_message() {
+  global $user;
+  return t('Help panel hidden. To see hidden panels again, use "Show all help panels again" on <a href="@url">your account page</a>.', array(
+    '@url' => url('user/' . $user->uid . '/edit', array('fragment' => 'edit-drop-help-prefs')),
+  ));
+}
+
+/**
+ * Preprocess function for the title block, added by
+ * drop_help_theme_registry_alter() to run after core sets the title.
+ *
+ * Adds the help "?" to the title block. See _drop_help_title_icon().
+ */
+function _drop_help_preprocess_page_components_title(&$variables) {
+  if (!empty($variables['title']) && in_array($variables['child_delta'], array('title', 'title_combo'), TRUE)) {
+    $variables['title'] .= _drop_help_title_icon();
+  }
+}
+
+/**
+ * Implements hook_theme_registry_alter().
+ *
+ * Adds the title "?" functions right after the core functions that fill in
+ * the page title: layout_preprocess_layout() (which runs after every other
+ * module's) and system_preprocess_page_components().
+ */
+function drop_help_theme_registry_alter(&$theme_registry) {
+  $after = array(
+    'layout_preprocess_layout' => '_drop_help_preprocess_layout_title',
+    'system_preprocess_page_components' => '_drop_help_preprocess_page_components_title',
+  );
+  foreach ($theme_registry as $hook => &$info) {
+    if (empty($info['preprocess functions'])) {
+      continue;
+    }
+    foreach ($after as $core_function => $ours) {
+      $position = array_search($core_function, $info['preprocess functions'], TRUE);
+      if ($position !== FALSE && !in_array($ours, $info['preprocess functions'], TRUE)) {
+        array_splice($info['preprocess functions'], $position + 1, 0, array($ours));
+      }
+    }
+  }
+}
+
+/**
+ * Preprocess function for layouts, added by drop_help_theme_registry_alter().
+ *
+ * Adds the help "?" to the title when the layout prints it itself (layouts
+ * without a title block). Core leaves it empty when a title block exists, so
+ * the icon never shows twice.
+ */
+function _drop_help_preprocess_layout_title(&$variables) {
+  if (empty($variables['admin']) && !empty($variables['title'])) {
+    $variables['title'] .= _drop_help_title_icon();
+  }
+}
+
+/**
+ * Returns a "?" for after the page title on pages that have a help panel.
+ *
+ * It opens the panel's text as a popover, so the help stays one click away
+ * after the panel is collapsed or hidden. When the person hid the panel, the
+ * popover also offers to show it again.
+ *
+ * @return string
+ *   HTML starting with a space, or '' when the page has no panel.
+ */
+function _drop_help_title_icon() {
+  global $user;
+  if (!$user->uid || !config_get('drop_help.settings', 'panels_enabled') || !backdrop_is_html()) {
+    return '';
+  }
+  $items = drop_help_page_items_for_path();
+  if (!$items) {
+    return '';
+  }
+  $id = key($items);
+  $item = reset($items);
+  $extra = '';
+  if (drop_help_panel_is_hidden($id)) {
+    $show_url = url('drop/help/panel/' . rawurlencode($id), array(
+      'query' => array(
+        'h' => drop_help_item_hash($item),
+        'token' => backdrop_get_token('drop_help'),
+        'state' => 'show',
+        'destination' => current_path(),
+      ),
+    ));
+    $extra = ' <a href="' . check_plain($show_url) . '">' . t('Show the panel on this page again') . '</a>';
+  }
+  return ' <span class="drop-help-title-icon">' . _drop_help_icon_markup($item, $extra) . '</span>';
 }
 
 /**
@@ -448,11 +576,14 @@ function drop_help_block_view_system_main_alter(&$data, $block) {
   }
   $markup = '';
   foreach (drop_help_page_items_for_path() as $id => $item) {
-    $markup .= drop_help_panel_markup($id, $item);
+    if (!drop_help_panel_is_hidden($id)) {
+      $markup .= drop_help_panel_markup($id, $item);
+    }
   }
   if ($markup === '') {
     return;
   }
+  backdrop_add_js(array('dropHelp' => array('hiddenNote' => drop_help_hidden_message())), 'setting');
   // Wrap the page content instead of adding to it: a render array that
   // already has #markup would ignore a child element.
   $page_content = $data['content'];
@@ -487,7 +618,6 @@ function drop_help_block_view_system_main_alter(&$data, $block) {
  *   person may not see it.
  */
 function drop_help_icon($id) {
-  static $counter = 0;
   if (!config_get('drop_help.settings', 'icons_enabled')) {
     return '';
   }
@@ -495,17 +625,34 @@ function drop_help_icon($id) {
   if (empty($items[$id]) || !drop_help_item_access($items[$id])) {
     return '';
   }
-  $item = $items[$id];
+  return _drop_help_icon_markup($items[$id]);
+}
+
+/**
+ * Builds the "?" icon and its popover for one help item.
+ *
+ * @param array $item
+ *   A help item from drop_help_items(). For a page item the popover starts
+ *   with the panel's title.
+ *
+ * @return string
+ *   HTML.
+ */
+function _drop_help_icon_markup(array $item, $extra = '') {
+  static $counter = 0;
   $counter++;
   $tip_id = 'drop-help-tip-' . $counter;
   $text = drop_help_filter_text($item['text']);
+  if ($item['type'] === 'page' && $item['title'] !== '') {
+    $text = '<strong>' . check_plain($item['title']) . '.</strong> ' . $text;
+  }
   $plain = trim(preg_replace('/\s+/', ' ', strip_tags($text)));
   $tip = '<span class="drop-help-tip" id="' . $tip_id . '" role="tooltip" hidden="hidden">' . $text;
   $guide = drop_help_guide_path($item['guide']);
   if ($guide) {
     $tip .= ' ' . l(t('Read more in the guide'), $guide);
   }
-  $tip .= '</span>';
+  $tip .= $extra . '</span>';
   return '<span class="drop-help-icon-wrap">'
     . '<span class="drop-help-icon" role="button" tabindex="0" aria-expanded="false" aria-controls="' . $tip_id . '" title="' . check_plain($plain) . '">'
     . '<span aria-hidden="true">?</span><span class="element-invisible">' . t('Help') . '</span></span>'
@@ -584,7 +731,7 @@ function _drop_help_add_icon(array &$elements, $name, $icon) {
 /**
  * Implements hook_form_FORM_ID_alter() for the person edit form.
  *
- * Lets a person bring all collapsed help panels back.
+ * Lets a person bring back all help panels they collapsed or hid.
  */
 function drop_help_form_user_profile_form_alter(&$form, &$form_state, $form_id) {
   $form['drop_help_prefs'] = array(
@@ -595,7 +742,7 @@ function drop_help_form_user_profile_form_alter(&$form, &$form_state, $form_id) 
   $form['drop_help_prefs']['drop_help_reset'] = array(
     '#type' => 'checkbox',
     '#title' => t('Show all help panels again'),
-    '#description' => t('Opens the "About this page" panels you have collapsed.'),
+    '#description' => t('Opens the "About this page" panels you have collapsed, and shows the ones you chose not to see again.'),
     '#default_value' => 0,
   );
 }

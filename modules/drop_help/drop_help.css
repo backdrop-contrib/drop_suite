@@ -16,11 +16,33 @@
   max-width: 70em;
 }
 
-.drop-help-panel .drop-help-actions {
+/* Guide link left, "Don't show again" right. */
+.drop-help-panel .drop-help-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em 1em;
   margin: 0.25em 0 0;
 }
 
-.drop-help-panel .drop-help-gotit {
+.drop-help-panel .drop-help-hide {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  margin-left: auto;
+  font-size: 0.85em;
+  color: var(--drop-text-secondary, #666);
+  text-decoration: none;
+}
+
+.drop-help-panel .drop-help-hide:hover,
+.drop-help-panel .drop-help-hide:focus {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.drop-help-hidden-note {
+  margin: 0 0 1em;
   font-size: 0.9em;
 }
 
@@ -45,6 +67,21 @@
   position: relative;
   display: inline-block;
   margin-left: 0.25em;
+}
+
+/* The "?" after a page title: body-sized, so it doesn't grow with the h1, and
+   its popover reads as normal text. */
+.drop-help-title-icon {
+  font-size: 1rem;
+  font-weight: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  vertical-align: middle;
+}
+
+.drop-help-title-icon .drop-help-tip {
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 
 .drop-help-icon {
