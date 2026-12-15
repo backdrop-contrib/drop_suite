@@ -1260,7 +1260,7 @@ class DropCrmTodoActionTest extends DropCrmTestBase {
 }
 
 /**
- * Tests the CRM front page (People by Last Contact).
+ * Tests Last contacted on the People list, the CRM home.
  */
 class DropCrmLastContactTest extends DropCrmTestBase {
 
@@ -1270,7 +1270,7 @@ class DropCrmLastContactTest extends DropCrmTestBase {
   public static function getInfo() {
     return array(
       'name'        => 'Drop CRM Last Contact',
-      'description' => 'The CRM front page dates each person by their latest completed activity; planned activities do not count.',
+      'description' => 'People is the CRM home; Last contacted is each person\'s latest completed activity (planned ones do not count), with a Sort for longest without contact.',
       'group'       => 'Drop CRM',
     );
   }
@@ -1303,7 +1303,7 @@ class DropCrmLastContactTest extends DropCrmTestBase {
     $this->activityFor($dee, 'planned', REQUEST_TIME - $day);
 
     $this->backdropLogin($this->crmUser);
-    $this->backdropGet('drop/crm');
+    $this->backdropGet('drop/crm/people', array('query' => array('order' => 'activity_date', 'sort' => 'asc')));
     $this->assertResponse(200);
     $rows = $this->lastContactRows();
 
@@ -1312,12 +1312,83 @@ class DropCrmLastContactTest extends DropCrmTestBase {
     $this->assertEqual($rows['Cal Never'], 'Never', 'A person with no activity was never contacted.');
     $this->assertEqual($rows['Dee Recent'], format_date(REQUEST_TIME - 2 * $day, 'custom', 'M j, Y'), 'A planned call in the past is not contact either.');
 
-    // Longest since contact first: the two "Never" rows, then Ann, then Dee.
-    $order = array_keys($rows);
-    $this->assertEqual(array_slice($order, 2), array('Ann Done', 'Dee Recent'), 'People are listed longest since contact first.');
-    $never = array_slice($order, 0, 2);
-    sort($never);
-    $this->assertEqual($never, array('Ben Planned', 'Cal Never'), 'People never contacted come first.');
+    // Longest without contact: the two "Never" rows (by name), then Ann,
+    // then Dee.
+    $this->assertEqual(array_keys($rows), array('Ben Planned', 'Cal Never', 'Ann Done', 'Dee Recent'), 'Longest without contact lists people never contacted first, by name, then the oldest contact.');
+    $this->assertOptionSelected('drop-crm-people-sort', 'activity_date', 'The Sort dropdown shows the order in use.');
+  }
+
+  /**
+   * People is the CRM home, sorted by name, with a Sort dropdown.
+   */
+  public function testPeopleIsTheCrmHome() {
+    $cal = $this->createTestPerson('Cal', 'Never');
+    $ann = $this->createTestPerson('Ann', 'Done');
+    $this->activityFor($ann, 'completed', REQUEST_TIME - 86400);
+
+    $this->backdropLogin($this->crmUser);
+    $this->backdropGet('drop/crm');
+    $this->assertResponse(200);
+    $this->assertTrue(strpos($this->getUrl(), 'drop/crm/people') !== FALSE, 'The CRM link opens People.');
+    $this->assertEqual(array_keys($this->lastContactRows()), array('Ann Done', 'Cal Never'), 'People are listed by name by default.');
+    $this->assertOptionSelected('drop-crm-people-sort', 'name', 'The Sort dropdown shows Name by default.');
+    $this->assertRaw('Longest without contact', 'The Sort dropdown offers Longest without contact.');
+    $this->assertRaw('Last contacted', 'People has a Last contacted column.');
+    $this->assertNoLink('Last Contact', 'There is no Last Contact tab.');
+
+    // Old Last Contact links land on People, longest without contact first.
+    $this->backdropGet('drop/crm/reports/last-contact');
+    $this->assertResponse(200);
+    $this->assertTrue(strpos($this->getUrl(), 'drop/crm/people') !== FALSE && strpos($this->getUrl(), 'order=activity_date') !== FALSE, 'The old Last Contact report opens People sorted by longest without contact.');
+    $this->assertEqual(array_keys($this->lastContactRows()), array('Cal Never', 'Ann Done'), 'The redirect keeps the order.');
+
+    $this->assertFalse(config_get('views.view.crm_last_contact', 'name'), 'New sites do not get the old CRM front page view.');
+  }
+
+  /**
+   * The update adds Last contacted to a People list still at the default.
+   */
+  public function testUpdate1042() {
+    module_load_install('drop_crm');
+
+    // The People list and CRM front page as existing sites have them.
+    $config = config('views.view.crm_contacts');
+    $data = $config->getData();
+    $data['display']['people']['display_options'] = array(
+      'path' => 'drop/crm/people',
+      'title' => 'People',
+      'defaults' => array('title' => FALSE, 'filters' => FALSE),
+      'filters' => $data['display']['people']['display_options']['filters'],
+      'menu' => array('type' => 'none'),
+    );
+    $config->setData($data);
+    $config->save();
+    $front = array(
+      'name' => 'crm_last_contact',
+      'disabled' => FALSE,
+      'base_table' => 'crm_contact',
+      'display' => array(
+        'default' => array('display_plugin' => 'default', 'display_options' => array(
+          'fields' => array('name' => array(), 'activity_date' => array()),
+        )),
+        'page' => array('display_plugin' => 'page', 'display_options' => array('path' => 'drop/crm')),
+      ),
+    );
+    config('views.view.crm_last_contact')->setData($front)->save();
+
+    drop_crm_update_1042();
+    $people = config_get('views.view.crm_contacts', 'display.people.display_options');
+    $this->assertTrue(isset($people['fields']['activity_date']), 'The update adds Last contacted to the People list.');
+    $this->assertTrue(config_get('views.view.crm_last_contact', 'disabled'), 'The update disables the old CRM front page view.');
+
+    // A changed front page view stays; a changed People list is left alone.
+    $front['display']['default']['display_options']['fields']['my_field'] = array();
+    config('views.view.crm_last_contact')->setData($front)->save();
+    $people['fields'] = array('name' => $people['fields']['name']);
+    config_set('views.view.crm_contacts', 'display.people.display_options', $people);
+    drop_crm_update_1042();
+    $this->assertFalse(config_get('views.view.crm_last_contact', 'disabled'), 'A changed front page view is not disabled.');
+    $this->assertEqual(array_keys(config_get('views.view.crm_contacts', 'display.people.display_options.fields')), array('name'), 'A People list with its own columns is left alone.');
   }
 
   /**
@@ -1342,7 +1413,7 @@ class DropCrmLastContactTest extends DropCrmTestBase {
   }
 
   /**
-   * The front page's rows, in order: name => Last Contact text.
+   * The People list's rows, in order: name => Last contacted text.
    */
   protected function lastContactRows() {
     $rows = array();

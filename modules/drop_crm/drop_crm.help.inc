@@ -11,18 +11,18 @@
  *   Help items keyed by id.
  */
 function _drop_crm_help_items() {
-  $items['drop_crm.home'] = array(
+  $items['drop_crm.people'] = array(
     'type' => 'page',
-    'title' => t('CRM'),
-    'text' => t('The people you are in touch with, with the people you have gone longest without contacting first. "Last Contact" is the date of their most recent completed activity, so log an activity after each call, email or meeting to keep it accurate.'),
-    'paths' => array('drop/crm'),
-    'guide' => 'crm',
+    'title' => t('People'),
+    'text' => t('The people you work with. "Last contacted" is the date of their most recent completed activity: sort by "Longest without contact" to see who you haven\'t been in touch with for a while. Log an activity after each call, email or meeting to keep it accurate. Use the Add button to the right of the tabs to add a person.'),
+    'paths' => array('drop/crm/people'),
+    'guide' => 'crm-contacts',
   );
   $items['drop_crm.contacts'] = array(
     'type' => 'page',
     'title' => t('Contacts'),
-    'text' => t('Contacts are people, organizations and households. Open one to see its details, contact methods and activity history. Use the add links above the list to create a new one.'),
-    'paths' => array('drop/crm/people', 'drop/crm/organizations', 'drop/crm/households'),
+    'text' => t('Contacts are people, organizations and households. Open one to see its details, contact methods and activity history. Use the Add button to the right of the tabs to create a new one.'),
+    'paths' => array('drop/crm/organizations', 'drop/crm/households'),
     'guide' => 'crm-contacts',
   );
   $items['drop_crm.todo'] = array(

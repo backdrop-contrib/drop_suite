@@ -116,7 +116,148 @@
                 "title": "People",
                 "defaults": {
                     "title": false,
-                    "filters": false
+                    "filters": false,
+                    "group_by": false,
+                    "relationships": false,
+                    "fields": false,
+                    "style_plugin": false,
+                    "style_options": false,
+                    "sorts": false
+                },
+                "group_by": true,
+                "relationships": {
+                    "reverse_field_crm_contacts_crm_activity": {
+                        "id": "reverse_field_crm_contacts_crm_activity",
+                        "table": "crm_contact",
+                        "field": "reverse_field_crm_contacts_crm_activity",
+                        "label": "Activity",
+                        "required": false
+                    }
+                },
+                "fields": {
+                    "name": {
+                        "id": "name",
+                        "table": "crm_contact",
+                        "field": "name",
+                        "label": "Name",
+                        "link_to_entity": true,
+                        "group_type": "group"
+                    },
+                    "organizations": {
+                        "id": "organizations",
+                        "table": "crm_contact",
+                        "field": "organizations",
+                        "label": "Organization",
+                        "empty": "\u2014",
+                        "group_type": "group"
+                    },
+                    "field_crm_status": {
+                        "id": "field_crm_status",
+                        "table": "field_data_field_crm_status",
+                        "field": "field_crm_status",
+                        "label": "Status note",
+                        "type": "text_trimmed",
+                        "settings": {
+                            "trim_length": 60
+                        },
+                        "empty": "\u2014"
+                    },
+                    "activity_date": {
+                        "id": "activity_date",
+                        "table": "crm_activity",
+                        "field": "activity_date",
+                        "relationship": "reverse_field_crm_contacts_crm_activity",
+                        "label": "Last contacted",
+                        "group_type": "max",
+                        "date_format": "custom",
+                        "custom_date_format": "M j, Y",
+                        "empty": "Never",
+                        "hide_empty": true,
+                        "empty_zero": true
+                    },
+                    "status": {
+                        "id": "status",
+                        "table": "crm_contact",
+                        "field": "status",
+                        "label": "Status",
+                        "type": "custom",
+                        "type_custom_true": "Active",
+                        "type_custom_false": "Inactive",
+                        "not": false,
+                        "group_type": "group"
+                    },
+                    "cid": {
+                        "id": "cid",
+                        "table": "crm_contact",
+                        "field": "cid",
+                        "label": "Actions",
+                        "separator": "",
+                        "alter": {
+                            "alter_text": true,
+                            "text": "<a href=\"/drop/crm/contacts/[cid]/edit\">Edit</a> \u00b7 <a href=\"/drop/crm/contacts/[cid]/delete\">Delete</a>"
+                        },
+                        "group_type": "group"
+                    }
+                },
+                "style_plugin": "table",
+                "style_options": {
+                    "columns": {
+                        "name": "name",
+                        "organizations": "organizations",
+                        "field_crm_status": "field_crm_status",
+                        "activity_date": "activity_date",
+                        "status": "status",
+                        "cid": "cid"
+                    },
+                    "default": "name",
+                    "override": true,
+                    "info": {
+                        "name": {
+                            "sortable": true,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": ""
+                        },
+                        "organizations": {
+                            "sortable": false,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": ""
+                        },
+                        "field_crm_status": {
+                            "sortable": false,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": ""
+                        },
+                        "activity_date": {
+                            "sortable": true,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": ""
+                        },
+                        "status": {
+                            "sortable": true,
+                            "default_sort_order": "desc",
+                            "align": "",
+                            "separator": ""
+                        },
+                        "cid": {
+                            "sortable": false,
+                            "default_sort_order": "asc",
+                            "align": "",
+                            "separator": ""
+                        }
+                    }
+                },
+                "sorts": {
+                    "name": {
+                        "id": "name",
+                        "table": "crm_contact",
+                        "field": "name",
+                        "order": "ASC",
+                        "group_type": "group"
+                    }
                 },
                 "filters": {
                     "type": {
@@ -125,7 +266,8 @@
                         "field": "type",
                         "value": {
                             "crm_person": "crm_person"
-                        }
+                        },
+                        "group_type": "group"
                     }
                 },
                 "menu": {

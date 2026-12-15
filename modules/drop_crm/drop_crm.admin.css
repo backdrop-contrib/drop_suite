@@ -641,6 +641,33 @@ a.crm-method-edit-link:hover {
   cursor: pointer;
 }
 
+/* Sort: first in the filter row, in the highlight colour with a sort icon,
+   and set apart from the filters that follow (style guide, Sort order). */
+.drop_crm-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0 0 0 0.45em;
+  margin-right: 0.5em;
+  border: 1px solid var(--drop-primary, #1565c0);
+  border-radius: 4px;
+  background: var(--drop-highlight, #e3f2fd);
+  color: var(--drop-primary, #1565c0);
+}
+
+.drop_crm-sort svg {
+  flex: none;
+}
+
+.drop_crm-filter-select.drop_crm-sort-select {
+  border: 0;
+  border-left: 1px solid var(--drop-primary, #1565c0);
+  border-radius: 0 3px 3px 0;
+  background: transparent;
+  color: var(--drop-primary, #1565c0);
+  font-weight: 600;
+}
+
 .drop_crm-report-count {
   margin-top: 0.75rem;
   font-size: 0.85em;
