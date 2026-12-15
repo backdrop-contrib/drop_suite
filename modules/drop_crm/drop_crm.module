@@ -1689,6 +1689,37 @@ function drop_crm_views_pre_render(&$view) {
 }
 
 /**
+ * Implements hook_views_query_alter().
+ *
+ * On the CRM front page (crm_last_contact), "Last Contact" is the date of a
+ * person's most recent completed activity, as on the Last Contact report. The
+ * view reaches activities through the reverse Contacts relationship, which
+ * joins every activity, so planned ones counted as contact (a meeting planned
+ * for next month showed as next month's last contact).
+ * Limit that join to completed activities. The condition goes in the join,
+ * not in a filter: a filter would drop people with no completed activity,
+ * who belong at the top of the list as "Never".
+ */
+function drop_crm_views_query_alter(&$view, &$query) {
+  if ($view->name !== 'crm_last_contact' || empty($query->table_queue)) {
+    return;
+  }
+  foreach ($query->table_queue as $info) {
+    if (empty($info['join']) || $info['table'] !== 'crm_activity') {
+      continue;
+    }
+    $join = $info['join'];
+    if (!isset($join->extra)) {
+      $join->extra = array();
+    }
+    elseif (!is_array($join->extra)) {
+      $join->extra = array($join->extra);
+    }
+    $join->extra[] = array('field' => 'status', 'value' => 'completed');
+  }
+}
+
+/**
  * Implements hook_preprocess_views_view_table().
  *
  * On the Clients report, tints rows by warmth and marks stale rows, matching

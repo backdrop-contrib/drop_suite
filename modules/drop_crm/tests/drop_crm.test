@@ -1228,3 +1228,102 @@ class DropCrmTodoActionTest extends DropCrmTestBase {
     $this->assertNoLink('Add task', 'No Add task link without permission to create activities.');
   }
 }
+
+/**
+ * Tests the CRM front page (People by Last Contact).
+ */
+class DropCrmLastContactTest extends DropCrmTestBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop CRM Last Contact',
+      'description' => 'The CRM front page dates each person by their latest completed activity; planned activities do not count.',
+      'group'       => 'Drop CRM',
+    );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setUp() {
+    parent::setUp('drop_suite', 'drop_crm');
+    $this->crmUser = $this->backdropCreateUser(array('access crm'));
+  }
+
+  /**
+   * Planned activities are not contact.
+   */
+  public function testCompletedActivitiesOnly() {
+    $day = 86400;
+    $ann = $this->createTestPerson('Ann', 'Done');
+    $ben = $this->createTestPerson('Ben', 'Planned');
+    $cal = $this->createTestPerson('Cal', 'Never');
+    $dee = $this->createTestPerson('Dee', 'Recent');
+
+    // Ann: contacted 30 days ago, with a meeting planned for next week.
+    $this->activityFor($ann, 'completed', REQUEST_TIME - 30 * $day);
+    $this->activityFor($ann, 'planned', REQUEST_TIME + 7 * $day);
+    // Ben: only a planned call (overdue). Never actually contacted.
+    $this->activityFor($ben, 'planned', REQUEST_TIME - 5 * $day);
+    // Dee: contacted 2 days ago, with a follow-up call planned yesterday.
+    $this->activityFor($dee, 'completed', REQUEST_TIME - 2 * $day);
+    $this->activityFor($dee, 'planned', REQUEST_TIME - $day);
+
+    $this->backdropLogin($this->crmUser);
+    $this->backdropGet('drop/crm');
+    $this->assertResponse(200);
+    $rows = $this->lastContactRows();
+
+    $this->assertEqual($rows['Ann Done'], format_date(REQUEST_TIME - 30 * $day, 'custom', 'M j, Y'), 'A planned meeting does not replace the last completed contact.');
+    $this->assertEqual($rows['Ben Planned'], 'Never', 'A person with only a planned activity was never contacted.');
+    $this->assertEqual($rows['Cal Never'], 'Never', 'A person with no activity was never contacted.');
+    $this->assertEqual($rows['Dee Recent'], format_date(REQUEST_TIME - 2 * $day, 'custom', 'M j, Y'), 'A planned call in the past is not contact either.');
+
+    // Longest since contact first: the two "Never" rows, then Ann, then Dee.
+    $order = array_keys($rows);
+    $this->assertEqual(array_slice($order, 2), array('Ann Done', 'Dee Recent'), 'People are listed longest since contact first.');
+    $never = array_slice($order, 0, 2);
+    sort($never);
+    $this->assertEqual($never, array('Ben Planned', 'Cal Never'), 'People never contacted come first.');
+  }
+
+  /**
+   * Creates an activity with one contact.
+   *
+   * @param object $contact
+   *   The contact the activity is with.
+   * @param string $status
+   *   completed or planned.
+   * @param int $timestamp
+   *   The activity date.
+   */
+  protected function activityFor($contact, $status, $timestamp) {
+    $activity = entity_create('crm_activity', array(
+      'subject'       => 'Call',
+      'type'          => 'call',
+      'status'        => $status,
+      'activity_date' => $timestamp,
+    ));
+    $activity->field_crm_contacts[LANGUAGE_NONE][0]['target_id'] = $contact->cid;
+    $activity->save();
+  }
+
+  /**
+   * The front page's rows, in order: name => Last Contact text.
+   */
+  protected function lastContactRows() {
+    $rows = array();
+    foreach ($this->xpath('//table//tbody/tr') as $tr) {
+      $name = $tr->xpath('.//td[contains(@class, "views-field-name")]');
+      $date = $tr->xpath('.//td[contains(@class, "views-field-activity-date")]');
+      if ($name && $date) {
+        $rows[trim(strip_tags($name[0]->asXML()))] = trim(strip_tags($date[0]->asXML()));
+      }
+    }
+    return $rows;
+  }
+
+}
