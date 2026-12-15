@@ -53,10 +53,19 @@
           }
         });
 
-        // "Got it" collapses in place instead of reloading the page.
-        $panel.find('.drop-help-gotit').on('click', function (event) {
+        // "Don't show again" saves in place instead of reloading the page,
+        // then replaces the panel with a note on how to bring it back.
+        $panel.find('.drop-help-hide').on('click', function (event) {
           event.preventDefault();
-          $panel.prop('open', false);
+          $panel.off('toggle');
+          saveState($panel, 'hidden');
+          var note = Backdrop.settings.dropHelp && Backdrop.settings.dropHelp.hiddenNote;
+          if (note) {
+            $panel.replaceWith($('<p class="drop-help-hidden-note" role="status"></p>').html(note));
+          }
+          else {
+            $panel.remove();
+          }
         });
       });
     }

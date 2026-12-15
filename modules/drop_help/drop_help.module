@@ -393,10 +393,33 @@ function drop_help_panel_is_collapsed($id, $hash, $account = NULL) {
 }
 
 /**
+ * Tells whether a person chose "Don't show again" for a panel.
+ *
+ * Unlike a collapsed panel, a hidden one stays hidden when its text changes.
+ * "Show all help panels again" on the account edit page brings it back.
+ *
+ * @param string $id
+ *   The help item id.
+ * @param object|null $account
+ *   The person; defaults to the current one.
+ *
+ * @return bool
+ */
+function drop_help_panel_is_hidden($id, $account = NULL) {
+  if ($account === NULL) {
+    global $user;
+    $account = $user;
+  }
+  return !empty($account->data['drop_help']['hidden'][$id]);
+}
+
+/**
  * Builds the HTML for a page help panel.
  *
- * Uses the shared Drop Suite details pattern. Open until collapsed. The
- * "Got it" link works without JavaScript; drop_help.js saves in place.
+ * Uses the shared Drop Suite details pattern. Open until collapsed; the
+ * heading opens and closes it and drop_help.js saves that. "Don't show
+ * again" removes the panel for this person; the link works without
+ * JavaScript, and drop_help.js saves in place.
  *
  * @param string $id
  *   The help item id.
@@ -410,8 +433,8 @@ function drop_help_panel_markup($id, array $item) {
   $open = !drop_help_panel_is_collapsed($id, $hash);
   $query = array('h' => $hash, 'token' => backdrop_get_token('drop_help'));
   $state_url = url('drop/help/panel/' . rawurlencode($id), array('query' => $query));
-  $gotit_url = url('drop/help/panel/' . rawurlencode($id), array(
-    'query' => $query + array('state' => 'collapsed', 'destination' => current_path()),
+  $hide_url = url('drop/help/panel/' . rawurlencode($id), array(
+    'query' => $query + array('state' => 'hidden', 'destination' => current_path()),
   ));
 
   $html = '<details class="drop-details drop-help-panel" data-drop-help-url="' . check_plain($state_url) . '"' . ($open ? ' open' : '') . '>';
@@ -427,9 +450,22 @@ function drop_help_panel_markup($id, array $item) {
   if ($guide) {
     $html .= '<p class="drop-help-more">' . l(t('Read more in the guide'), $guide) . '</p>';
   }
-  $html .= '<p class="drop-help-actions"><a class="drop-help-gotit" href="' . check_plain($gotit_url) . '">' . t('Got it') . '</a></p>';
+  $html .= '<p class="drop-help-actions"><a class="drop-help-hide" href="' . check_plain($hide_url) . '" title="' . t('Removes this panel for you. Bring help panels back from your account page.') . '">' . t("Don't show again") . '</a></p>';
   $html .= '</div></details>';
   return $html;
+}
+
+/**
+ * Returns the note shown after a person hides a help panel.
+ *
+ * @return string
+ *   HTML.
+ */
+function drop_help_hidden_message() {
+  global $user;
+  return t('Help panel hidden. To see hidden panels again, use "Show all help panels again" on <a href="@url">your account page</a>.', array(
+    '@url' => url('user/' . $user->uid . '/edit', array('fragment' => 'edit-drop-help-prefs')),
+  ));
 }
 
 /**
@@ -448,11 +484,14 @@ function drop_help_block_view_system_main_alter(&$data, $block) {
   }
   $markup = '';
   foreach (drop_help_page_items_for_path() as $id => $item) {
-    $markup .= drop_help_panel_markup($id, $item);
+    if (!drop_help_panel_is_hidden($id)) {
+      $markup .= drop_help_panel_markup($id, $item);
+    }
   }
   if ($markup === '') {
     return;
   }
+  backdrop_add_js(array('dropHelp' => array('hiddenNote' => drop_help_hidden_message())), 'setting');
   // Wrap the page content instead of adding to it: a render array that
   // already has #markup would ignore a child element.
   $page_content = $data['content'];
@@ -584,7 +623,7 @@ function _drop_help_add_icon(array &$elements, $name, $icon) {
 /**
  * Implements hook_form_FORM_ID_alter() for the person edit form.
  *
- * Lets a person bring all collapsed help panels back.
+ * Lets a person bring back all help panels they collapsed or hid.
  */
 function drop_help_form_user_profile_form_alter(&$form, &$form_state, $form_id) {
   $form['drop_help_prefs'] = array(
@@ -595,7 +634,7 @@ function drop_help_form_user_profile_form_alter(&$form, &$form_state, $form_id) 
   $form['drop_help_prefs']['drop_help_reset'] = array(
     '#type' => 'checkbox',
     '#title' => t('Show all help panels again'),
-    '#description' => t('Opens the "About this page" panels you have collapsed.'),
+    '#description' => t('Opens the "About this page" panels you have collapsed, and shows the ones you chose not to see again.'),
     '#default_value' => 0,
   );
 }
