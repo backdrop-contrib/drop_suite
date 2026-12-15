@@ -16,12 +16,29 @@
   max-width: 70em;
 }
 
-.drop-help-panel .drop-help-actions {
+/* Guide link left, "Don't show again" right. */
+.drop-help-panel .drop-help-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em 1em;
   margin: 0.25em 0 0;
 }
 
 .drop-help-panel .drop-help-hide {
-  font-size: 0.9em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  margin-left: auto;
+  font-size: 0.85em;
+  color: var(--drop-text-secondary, #666);
+  text-decoration: none;
+}
+
+.drop-help-panel .drop-help-hide:hover,
+.drop-help-panel .drop-help-hide:focus {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .drop-help-hidden-note {

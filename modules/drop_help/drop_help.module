@@ -447,10 +447,16 @@ function drop_help_panel_markup($id, array $item) {
   $html .= '<div class="drop-details-body">';
   $html .= '<p>' . drop_help_filter_text($item['text']) . '</p>';
   $guide = drop_help_guide_path($item['guide']);
+  // The guide link sits left; "Don't show again" sits right and is muted, so
+  // the two don't read as a pair of similar links.
+  $html .= '<div class="drop-help-footer">';
   if ($guide) {
-    $html .= '<p class="drop-help-more">' . l(t('Read more in the guide'), $guide) . '</p>';
+    $html .= '<span class="drop-help-more">' . l(t('Read more in the guide'), $guide) . '</span>';
   }
-  $html .= '<p class="drop-help-actions"><a class="drop-help-hide" href="' . check_plain($hide_url) . '" title="' . t('Removes this panel for you. Bring help panels back from your account page.') . '">' . t("Don't show again") . '</a></p>';
+  $html .= '<a class="drop-help-hide" href="' . check_plain($hide_url) . '" title="' . t('Removes this panel for you. Bring help panels back from your account page.') . '">'
+    . icon('eye-slash', array('attributes' => array('width' => 14, 'height' => 14, 'aria-hidden' => 'true')))
+    . ' ' . t("Don't show again") . '</a>';
+  $html .= '</div>';
   $html .= '</div></details>';
   return $html;
 }
