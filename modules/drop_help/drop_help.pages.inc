@@ -13,7 +13,8 @@
  * fingerprint of its text, so it opens again when the text changes; a hidden
  * one stays hidden until the person brings panels back from their account.
  *
- * Query: h (fingerprint), token, state ('collapsed', 'open' or 'hidden'),
+ * Query: h (fingerprint), token, state ('collapsed', 'open', 'hidden' or
+ * 'show', which brings a hidden panel back),
  * destination (optional, for the no-JavaScript link).
  *
  * @param string $id
@@ -25,7 +26,7 @@ function drop_help_panel_state_page($id) {
   $items = drop_help_items();
   $token = isset($_GET['token']) ? $_GET['token'] : '';
   $hash = isset($_GET['h']) ? preg_replace('/[^a-f0-9]/', '', $_GET['h']) : '';
-  $state = (isset($_GET['state']) && in_array($_GET['state'], array('open', 'hidden'), TRUE)) ? $_GET['state'] : 'collapsed';
+  $state = (isset($_GET['state']) && in_array($_GET['state'], array('open', 'hidden', 'show'), TRUE)) ? $_GET['state'] : 'collapsed';
   $ok = $user->uid
     && isset($items[$id])
     && $hash !== ''
@@ -41,6 +42,10 @@ function drop_help_panel_state_page($id) {
     }
     elseif ($state === 'hidden') {
       $account->data['drop_help']['hidden'][$id] = TRUE;
+    }
+    elseif ($state === 'show') {
+      // From the "?" by the page title: bring a hidden panel back, open.
+      unset($account->data['drop_help']['hidden'][$id], $account->data['drop_help']['collapsed'][$id]);
     }
     else {
       unset($account->data['drop_help']['collapsed'][$id]);

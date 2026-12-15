@@ -52,6 +52,21 @@
   margin-left: 0.25em;
 }
 
+/* The "?" after a page title: body-sized, so it doesn't grow with the h1, and
+   its popover reads as normal text. */
+.drop-help-title-icon {
+  font-size: 1rem;
+  font-weight: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  vertical-align: middle;
+}
+
+.drop-help-title-icon .drop-help-tip {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
 .drop-help-icon {
   cursor: pointer;
   background: transparent;

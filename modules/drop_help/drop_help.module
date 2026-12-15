@@ -469,6 +469,92 @@ function drop_help_hidden_message() {
 }
 
 /**
+ * Preprocess function for the title block, added by
+ * drop_help_theme_registry_alter() to run after core sets the title.
+ *
+ * Adds the help "?" to the title block. See _drop_help_title_icon().
+ */
+function _drop_help_preprocess_page_components_title(&$variables) {
+  if (!empty($variables['title']) && in_array($variables['child_delta'], array('title', 'title_combo'), TRUE)) {
+    $variables['title'] .= _drop_help_title_icon();
+  }
+}
+
+/**
+ * Implements hook_theme_registry_alter().
+ *
+ * Adds the title "?" functions right after the core functions that fill in
+ * the page title: layout_preprocess_layout() (which runs after every other
+ * module's) and system_preprocess_page_components().
+ */
+function drop_help_theme_registry_alter(&$theme_registry) {
+  $after = array(
+    'layout_preprocess_layout' => '_drop_help_preprocess_layout_title',
+    'system_preprocess_page_components' => '_drop_help_preprocess_page_components_title',
+  );
+  foreach ($theme_registry as $hook => &$info) {
+    if (empty($info['preprocess functions'])) {
+      continue;
+    }
+    foreach ($after as $core_function => $ours) {
+      $position = array_search($core_function, $info['preprocess functions'], TRUE);
+      if ($position !== FALSE && !in_array($ours, $info['preprocess functions'], TRUE)) {
+        array_splice($info['preprocess functions'], $position + 1, 0, array($ours));
+      }
+    }
+  }
+}
+
+/**
+ * Preprocess function for layouts, added by drop_help_theme_registry_alter().
+ *
+ * Adds the help "?" to the title when the layout prints it itself (layouts
+ * without a title block). Core leaves it empty when a title block exists, so
+ * the icon never shows twice.
+ */
+function _drop_help_preprocess_layout_title(&$variables) {
+  if (empty($variables['admin']) && !empty($variables['title'])) {
+    $variables['title'] .= _drop_help_title_icon();
+  }
+}
+
+/**
+ * Returns a "?" for after the page title on pages that have a help panel.
+ *
+ * It opens the panel's text as a popover, so the help stays one click away
+ * after the panel is collapsed or hidden. When the person hid the panel, the
+ * popover also offers to show it again.
+ *
+ * @return string
+ *   HTML starting with a space, or '' when the page has no panel.
+ */
+function _drop_help_title_icon() {
+  global $user;
+  if (!$user->uid || !config_get('drop_help.settings', 'panels_enabled') || !backdrop_is_html()) {
+    return '';
+  }
+  $items = drop_help_page_items_for_path();
+  if (!$items) {
+    return '';
+  }
+  $id = key($items);
+  $item = reset($items);
+  $extra = '';
+  if (drop_help_panel_is_hidden($id)) {
+    $show_url = url('drop/help/panel/' . rawurlencode($id), array(
+      'query' => array(
+        'h' => drop_help_item_hash($item),
+        'token' => backdrop_get_token('drop_help'),
+        'state' => 'show',
+        'destination' => current_path(),
+      ),
+    ));
+    $extra = ' <a href="' . check_plain($show_url) . '">' . t('Show the panel on this page again') . '</a>';
+  }
+  return ' <span class="drop-help-title-icon">' . _drop_help_icon_markup($item, $extra) . '</span>';
+}
+
+/**
  * Implements hook_block_view_MODULE_DELTA_alter() for the main content block.
  *
  * Puts the help panel for the current path just under the page title, above
@@ -526,7 +612,6 @@ function drop_help_block_view_system_main_alter(&$data, $block) {
  *   person may not see it.
  */
 function drop_help_icon($id) {
-  static $counter = 0;
   if (!config_get('drop_help.settings', 'icons_enabled')) {
     return '';
   }
@@ -534,17 +619,34 @@ function drop_help_icon($id) {
   if (empty($items[$id]) || !drop_help_item_access($items[$id])) {
     return '';
   }
-  $item = $items[$id];
+  return _drop_help_icon_markup($items[$id]);
+}
+
+/**
+ * Builds the "?" icon and its popover for one help item.
+ *
+ * @param array $item
+ *   A help item from drop_help_items(). For a page item the popover starts
+ *   with the panel's title.
+ *
+ * @return string
+ *   HTML.
+ */
+function _drop_help_icon_markup(array $item, $extra = '') {
+  static $counter = 0;
   $counter++;
   $tip_id = 'drop-help-tip-' . $counter;
   $text = drop_help_filter_text($item['text']);
+  if ($item['type'] === 'page' && $item['title'] !== '') {
+    $text = '<strong>' . check_plain($item['title']) . '.</strong> ' . $text;
+  }
   $plain = trim(preg_replace('/\s+/', ' ', strip_tags($text)));
   $tip = '<span class="drop-help-tip" id="' . $tip_id . '" role="tooltip" hidden="hidden">' . $text;
   $guide = drop_help_guide_path($item['guide']);
   if ($guide) {
     $tip .= ' ' . l(t('Read more in the guide'), $guide);
   }
-  $tip .= '</span>';
+  $tip .= $extra . '</span>';
   return '<span class="drop-help-icon-wrap">'
     . '<span class="drop-help-icon" role="button" tabindex="0" aria-expanded="false" aria-controls="' . $tip_id . '" title="' . check_plain($plain) . '">'
     . '<span aria-hidden="true">?</span><span class="element-invisible">' . t('Help') . '</span></span>'
