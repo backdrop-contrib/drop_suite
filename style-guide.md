@@ -144,6 +144,7 @@ breadcrumb block, or use another layout, get a sensible trail.
 
 **The Add menu** (`hook_drop_quick_add_links()`): the "add something from anywhere" door, a button labelled **Add** in the Drop nav bar, left of the bell. A list's own Local Action button is for adding where you are; the Add menu is for adding from any page, so both show.
 
+- The Add button keeps the nav's outline colours but takes its corners from buttons: `border-radius: var(--button-border-radius, 0.25rem)`, so it follows Opera's button radius and any change made in Design Tokens.
 - A module offers its creating pages as entries (`title`, `path`, optional `query`, `icon`, `permission`, `weight`). Titles are nouns ("Task", "Person"), because the button already says "Add". Access comes from the target page; add `permission` for entries that need an extra one.
 - A login account is a **Team member**; "Person" always means a CRM contact.
 - Site Architects reorder, rename, hide and add their own at `drop/settings/quick-add` (config `drop_suite.quick_add`). Never put "Add …" shortcut buttons on a settings page: add an entry instead.

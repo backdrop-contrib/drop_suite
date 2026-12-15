@@ -352,7 +352,8 @@ a.drop-section-add {
   margin: 0;
   padding: 0.3rem 0.75rem;
   border: 1px solid var(--drop-nav-text, #ffffff);
-  border-radius: 999px;
+  /* Same corners as buttons: Opera's (and Design Tokens') button radius. */
+  border-radius: var(--button-border-radius, 0.25rem);
   background: transparent;
   color: var(--drop-nav-text, #ffffff);
   font-size: inherit;
