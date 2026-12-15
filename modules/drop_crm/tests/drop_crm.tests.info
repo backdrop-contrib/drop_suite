@@ -51,3 +51,9 @@ name = Drop CRM To Do action
 description = The To Do list has an Add task button in the section nav, for people who may create activities.
 group = Drop CRM
 file = drop_crm.test
+
+[DropCrmLastContactTest]
+name = Drop CRM Last Contact
+description = The CRM front page dates each person by their latest completed activity; planned activities do not count.
+group = Drop CRM
+file = drop_crm.test
