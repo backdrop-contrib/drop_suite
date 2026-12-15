@@ -3364,32 +3364,41 @@ function drop_crm_outreach_start_over_form_submit($form, &$form_state) {
  */
 function drop_crm_report_tag_filter() {
   backdrop_set_title(t('Tag Filter'));
+  backdrop_add_css(backdrop_get_path('module', 'drop_crm') . '/drop_crm.admin.css');
 
-  // Load all terms from drop_tags that exist.
-  $vocab = taxonomy_vocabulary_machine_name_load('drop_tags');
-  $all_terms = $vocab ? taxonomy_term_load_multiple(array(), array('vocabulary' => $vocab->machine_name)) : array();
+  // All drop_tags terms, by name.
+  $term_map = db_select('taxonomy_term_data', 'd')
+    ->fields('d', array('tid', 'name'))
+    ->condition('d.vocabulary', 'drop_tags')
+    ->orderBy('d.name')
+    ->execute()
+    ->fetchAllKeyed();
 
-  // Build a tid => name map for display.
-  $term_map = array();
-  foreach ($all_terms as $term) {
-    $term_map[$term->tid] = $term->name;
+  // Active tag filter via ?tag=N, the same parameter as the Review page.
+  // ?tid=N is still read so older links keep working.
+  $filter_tid = 0;
+  foreach (array('tag', 'tid') as $param) {
+    if (!empty($_GET[$param]) && is_numeric($_GET[$param])) {
+      $filter_tid = (int) $_GET[$param];
+      break;
+    }
+  }
+  if (!isset($term_map[$filter_tid])) {
+    $filter_tid = 0;
   }
 
-  // Active tag filter via ?tid=N.
-  $filter_tid = (!empty($_GET['tid']) && is_numeric($_GET['tid'])) ? (int) $_GET['tid'] : 0;
-
-  // Build filter tabs from all available tags.
-  $tabs = '<div class="drop_crm-report-tabs">';
-  $active_class = $filter_tid === 0 ? ' class="drop_crm-tab-active"' : '';
-  $tabs .= '<a href="' . url('drop/crm/reports/tag-filter') . '"' . $active_class . '>' . t('All Tags') . '</a> ';
+  // Standard filter dropdown (see the Filters section of style-guide.md).
+  $options = '<option value="0"' . (!$filter_tid ? ' selected' : '') . '>' . t('— All tags —') . '</option>';
   foreach ($term_map as $tid => $name) {
-    $active_class = ($filter_tid === $tid) ? ' class="drop_crm-tab-active"' : '';
-    $tabs .= '<a href="' . url('drop/crm/reports/tag-filter', array('query' => array('tid' => $tid))) . '"' . $active_class . '>'
-      . check_plain($name) . '</a> ';
+    $options .= '<option value="' . (int) $tid . '"' . ($filter_tid === (int) $tid ? ' selected' : '') . '>' . check_plain($name) . '</option>';
   }
-  $tabs .= '</div>';
+  $tabs = '<div class="drop_crm-filter-row">'
+    . '<form method="get" action="' . url('drop/crm/reports/tag-filter') . '" class="drop_crm-filter-form">'
+    . '<select name="tag" class="drop_crm-filter-select" onchange="this.form.submit()" aria-label="' . t('Tag') . '">' . $options . '</select>'
+    . '<noscript><button type="submit">' . t('Filter') . '</button></noscript>'
+    . '</form></div>';
 
-  if (empty($all_terms)) {
+  if (empty($term_map)) {
     return $tabs . '<p>' . t('No tags found. Add tags to contacts using the Tags field on the contact edit form.') . '</p>';
   }
 
@@ -3412,8 +3421,10 @@ function drop_crm_report_tag_filter() {
   $results = $query->execute()->fetchAll();
 
   if (empty($results)) {
-    $label = $filter_tid && isset($term_map[$filter_tid]) ? $term_map[$filter_tid] : t('any tag');
-    return $tabs . '<p class="drop_crm-empty">' . t('No active contacts tagged %tag.', array('%tag' => $label)) . '</p>';
+    $message = $filter_tid
+      ? t('No active contacts tagged %tag.', array('%tag' => $term_map[$filter_tid]))
+      : t('No active contacts have tags yet.');
+    return $tabs . '<p class="drop_crm-empty">' . $message . '</p>';
   }
 
   // Load all contacts' tags and status notes in bulk.

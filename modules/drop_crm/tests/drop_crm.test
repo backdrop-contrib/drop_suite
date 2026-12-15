@@ -1149,6 +1149,36 @@ class DropCrmClientsReportTest extends DropCrmTestBase {
   }
 
   /**
+   * The Tag Filter page filters with a dropdown, not a row of links.
+   */
+  public function testTagFilterDropdown() {
+    $client = $this->tagTid('Client');
+    $vendor = $this->tagTid('Vendor');
+    $this->backdropLogin($this->crmUser);
+
+    $this->backdropGet('drop/crm/reports/tag-filter');
+    $this->assertResponse(200);
+    $select = $this->xpath('//form[contains(@class, "drop_crm-filter-form")]//select[@name="tag"]');
+    $this->assertEqual(count($select), 1, 'The tag filter is a dropdown.');
+    $this->assertFieldByXPath('//select[@name="tag"]/option[@value="0"]', '— All tags —', 'The dropdown starts with "— All tags —".');
+    $this->assertFieldByXPath('//select[@name="tag"]/option[@value="' . $vendor . '"]', 'Vendor', 'Every tag is an option.');
+    $this->assertNoRaw('drop_crm-report-tabs', 'The old row of tag links is gone.');
+    $this->assertLink('Tagged Prospect');
+
+    $this->backdropGet('drop/crm/reports/tag-filter', array('query' => array('tag' => $client)));
+    $this->assertEqual(count($this->xpath('//select[@name="tag"]/option[@value="' . $client . '" and @selected]')), 1, 'The chosen tag is selected.');
+    $this->assertLink('Tagged Prospect');
+
+    $this->backdropGet('drop/crm/reports/tag-filter', array('query' => array('tag' => $vendor)));
+    $this->assertText('No active contacts tagged Vendor.');
+    $this->assertNoLink('Tagged Prospect');
+
+    // Older ?tid= links still filter.
+    $this->backdropGet('drop/crm/reports/tag-filter', array('query' => array('tid' => $vendor)));
+    $this->assertText('No active contacts tagged Vendor.');
+  }
+
+  /**
    * Client names in table order.
    */
   protected function clientOrder() {

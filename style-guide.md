@@ -245,6 +245,7 @@ GET-based filter forms with instant submit on select change.
 - Status dropdown uses `<optgroup>` to organize: default "Active" option, then
   "By status" group, then "Other" group (All tickets, Imported, Discussions).
 - Default select option uses em-dash format: `— All projects —`.
+- Filter by tag, or by any other list that grows (projects, people, types): a dropdown, never a row of links or pills. A row of choices only suits a short fixed set, and tabs already cover that. Drop CRM's Tag Filter and Review pages use `drop_crm-filter-row`, `drop_crm-filter-form` and `drop_crm-filter-select` with `?tag=<tid>`.
 - Active tag filters show as a dismissible badge with `×` to clear.
 - Filter by person without a dropdown: a **My tickets** tab (`?assignee=me`, so one link works for everyone) and names in the Assignee column that link to that person's tickets. The active filter shows as an "Assigned to …" badge with `×`. Use `me` rather than a uid for the viewer's own link, so the tab lights up.
 - Hidden inputs to preserve persistent filters (e.g. tag filter kept across
