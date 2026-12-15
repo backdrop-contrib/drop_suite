@@ -44,6 +44,11 @@ class DropCrmLinksSmokeTest extends BackdropWebTestCase {
 
     $this->seedFixtures();
 
+    // Pages that are off on new sites are list pages too: switch them on so
+    // their links are checked.
+    config_set('drop_crm.settings', 'clients_report_enabled', TRUE);
+    menu_rebuild();
+
     $this->adminUser = $this->backdropCreateUser($this->allPermissions());
     $this->backdropLogin($this->adminUser);
   }
