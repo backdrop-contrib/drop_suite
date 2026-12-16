@@ -1532,8 +1532,10 @@ function _drop_crm_contact_form_layout(array &$form, $bundle) {
     $move($key, $sidebar, $weight);
   }
 
-  // Rarely used: "Through" (a client of an organization you work for).
-  if (isset($form['field_crm_client_via'])) {
+  // Rarely used: "Through" (a client of an organization you work for). Hidden
+  // with the Clients report (drop_crm_field_access()), and then no empty
+  // Advanced fieldset either.
+  if (isset($form['field_crm_client_via']) && drop_crm_clients_enabled()) {
     $sidebar['advanced'] = array(
       '#type' => 'fieldset',
       '#title' => t('Advanced'),
@@ -2452,7 +2454,16 @@ function drop_crm_settings_form($form, &$form_state) {
     '#collapsed'   => TRUE,
     '#weight'      => $w + 6,
   );
+  $form['clients_report']['clients_report_enabled'] = array(
+    '#type'          => 'checkbox',
+    '#title'         => t('Show the Clients report'),
+    '#description'   => t('Adds a Clients tab listing contacts whose contact type is Client, by warmth and how recently each was updated. Also shows the Warmth and Through fields on organizations.'),
+    '#default_value' => drop_crm_clients_enabled(),
+  );
   $form['clients_report']['client_stale_days'] = array(
+    '#states'        => array(
+      'visible' => array(':input[name="clients_report_enabled"]' => array('checked' => TRUE)),
+    ),
     '#type'          => 'number',
     '#title'         => t('Flag clients not updated within'),
     '#field_suffix'  => t('days'),
@@ -3063,15 +3074,21 @@ function drop_crm_settings_form_submit($form, &$form_state) {
 
   $config->set('activity_types', $activity_types);
   $config->set('enable_households', (bool) $values['enable_households']);
-  $config->set('outreach_goal_amount', (int) $values['outreach_goal_amount']);
-  $config->set('outreach_goal_period', $values['outreach_goal_period']);
-  $config->set('outreach_goal_window_weeks', (int) $values['outreach_goal_window_weeks']);
+  // The Outreach Goal fields are on the form only when it is switched on;
+  // keep the saved goal when they are not.
+  if (isset($values['outreach_goal_amount'])) {
+    $config->set('outreach_goal_amount', (int) $values['outreach_goal_amount']);
+    $config->set('outreach_goal_period', $values['outreach_goal_period']);
+    $config->set('outreach_goal_window_weeks', (int) $values['outreach_goal_window_weeks']);
+  }
   $config->set('review_enabled', !empty($values['review_enabled']));
+  $config->set('clients_report_enabled', !empty($values['clients_report_enabled']));
   $config->set('client_stale_days', max(1, (int) $values['client_stale_days']));
   $config->set('api_key', trim($values['api_key']));
   $config->save();
 
-  // Rebuild the menu so the Households tab appears/disappears immediately.
+  // Rebuild the menu so the Households and Clients tabs appear/disappear
+  // immediately.
   menu_rebuild();
 
   backdrop_set_message(t('Settings saved.'));

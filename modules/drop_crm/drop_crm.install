@@ -2551,3 +2551,39 @@ function drop_crm_update_1042() {
 
   return implode(' ', $messages);
 }
+
+/**
+ * Add the "Show the Clients report" setting.
+ *
+ * New sites have it off. An existing site gets it on when it already uses
+ * the report: a contact whose contact type is Client, or an organization
+ * with Warmth or Through set. Otherwise it is off, and a Site Architect can
+ * switch it on in the CRM settings.
+ */
+function drop_crm_update_1043() {
+  $config = config('drop_crm.settings');
+  if ($config->get('clients_report_enabled') !== NULL) {
+    return t('The Clients report setting already exists; not changed.');
+  }
+
+  $in_use = FALSE;
+  foreach (array('field_crm_warmth', 'field_crm_client_via') as $field_name) {
+    $table = 'field_data_' . $field_name;
+    if (!$in_use && db_table_exists($table)) {
+      $in_use = (bool) db_select($table, 'f')->fields('f', array('entity_id'))->range(0, 1)->execute()->fetchField();
+    }
+  }
+  if (!$in_use && db_table_exists('field_data_field_contact_type')) {
+    $query = db_select('field_data_field_contact_type', 'f');
+    $query->join('taxonomy_term_data', 't', 't.tid = f.field_contact_type_tid');
+    $query->condition('f.entity_type', 'crm_contact');
+    $query->condition('t.name', 'Client');
+    $in_use = (bool) $query->fields('f', array('entity_id'))->range(0, 1)->execute()->fetchField();
+  }
+
+  $config->set('clients_report_enabled', $in_use);
+  $config->save();
+  return $in_use
+    ? t('The Clients report is in use on this site, so it stays on.')
+    : t('The Clients report is not used on this site, so it is now off; switch it on in the CRM settings if you want it.');
+}

@@ -176,7 +176,7 @@ function drop_crm_contact_view(CrmContact $contact) {
       }
       $output['through_contacts'] = array(
         '#weight' => isset($display['through_contacts']['weight']) ? $display['through_contacts']['weight'] : 6,
-        '#access' => !isset($display['through_contacts']) || $display['through_contacts']['visible'],
+        '#access' => drop_crm_clients_enabled() && (!isset($display['through_contacts']) || $display['through_contacts']['visible']),
         '#prefix' => drop_crm_accordion_prefix(t('Sub-clients'), '', TRUE),
         '#suffix' => drop_crm_accordion_suffix(),
         'help'    => array(

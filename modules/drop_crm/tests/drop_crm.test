@@ -1016,6 +1016,8 @@ class DropCrmClientsReportTest extends DropCrmTestBase {
     parent::setUp('drop_suite', 'drop_crm');
     $this->crmUser = $this->backdropCreateUser(array('access crm'));
     config_set('drop_crm.settings', 'client_stale_days', 30);
+    config_set('drop_crm.settings', 'clients_report_enabled', TRUE);
+    menu_rebuild();
 
     $client = $this->typeTid('Client');
     $partner = $this->typeTid('Partner');
@@ -1257,6 +1259,88 @@ class DropCrmTodoActionTest extends DropCrmTestBase {
     $this->backdropGet('drop/crm/todo');
     $this->assertNoLink('Add task', 'No Add task link without permission to create activities.');
   }
+}
+
+/**
+ * Tests the "Show the Clients report" setting.
+ */
+class DropCrmClientsSettingTest extends DropCrmTestBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop CRM Clients setting',
+      'description' => 'The Clients report, with the Warmth and Through fields, is off on new sites and appears when switched on; the update turns it on only where it is used.',
+      'group'       => 'Drop CRM',
+    );
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setUp() {
+    parent::setUp('drop_suite', 'drop_crm');
+  }
+
+  /**
+   * Off by default; switching it on shows the tab, report and fields.
+   */
+  public function testClientsSetting() {
+    $admin = $this->backdropCreateUser(array('access crm', 'administer crm', 'create crm contacts', 'edit crm contacts'));
+    $this->backdropLogin($admin);
+
+    $this->assertFalse(drop_crm_clients_enabled(), 'The Clients report is off on new sites.');
+    $this->backdropGet('drop/crm/people');
+    $this->assertNoLink('Clients', 'No Clients tab while it is off.');
+    $this->backdropGet('drop/crm/reports/clients');
+    $this->assertResponse(403, 'The Clients report is not available while it is off.');
+    $this->backdropGet('drop/crm/organizations/add');
+    $this->assertNoFieldByName('field_crm_warmth[und]', NULL, 'No Warmth field while the report is off.');
+    $this->assertNoText('Advanced', 'No Advanced fieldset (Through) while the report is off.');
+
+    // Outreach Goal is off, so its fields are not on the form: saving must
+    // keep the goal.
+    config_set('drop_crm.settings', 'outreach_goal_amount', 12);
+    $this->backdropPost('drop/crm/settings', array('clients_report_enabled' => TRUE), t('Save settings'));
+    $this->assertTrue(config_get('drop_crm.settings', 'clients_report_enabled'), 'The settings form switches the report on.');
+    $this->assertEqual(config_get('drop_crm.settings', 'outreach_goal_amount'), 12, 'Saving the settings keeps the Outreach Goal while its fields are hidden.');
+    $this->backdropGet('drop/crm/people');
+    $this->assertLink('Clients', 0, 'The Clients tab appears.');
+    $this->backdropGet('drop/crm/reports/clients');
+    $this->assertResponse(200, 'The Clients report loads.');
+    $this->backdropGet('drop/crm/organizations/add');
+    $this->assertFieldByName('field_crm_warmth[und]', NULL, 'The Warmth field appears.');
+    $this->assertText('Advanced', 'The Advanced fieldset (Through) appears.');
+  }
+
+  /**
+   * The update keeps the report on only where it is used.
+   */
+  public function testUpdate1043() {
+    module_load_install('drop_crm');
+    $config = config('drop_crm.settings');
+
+    $config->clear('clients_report_enabled');
+    $config->save();
+    drop_crm_update_1043();
+    $this->assertIdentical(config_get('drop_crm.settings', 'clients_report_enabled'), FALSE, 'A site that does not use the report gets it off.');
+
+    $config = config('drop_crm.settings');
+    $config->clear('clients_report_enabled');
+    $config->save();
+    $org = $this->createTestOrg('Warm Org');
+    $org->field_crm_warmth[LANGUAGE_NONE][0]['value'] = 'warm';
+    $org->save();
+    drop_crm_update_1043();
+    $this->assertIdentical(config_get('drop_crm.settings', 'clients_report_enabled'), TRUE, 'A site with Warmth set keeps the report on.');
+
+    config_set('drop_crm.settings', 'clients_report_enabled', FALSE);
+    drop_crm_update_1043();
+    $this->assertIdentical(config_get('drop_crm.settings', 'clients_report_enabled'), FALSE, 'An existing setting is not changed.');
+  }
+
 }
 
 /**
