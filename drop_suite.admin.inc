@@ -237,6 +237,12 @@ function drop_suite_project_view($project) {
   }
 
   // Merge in Field API fields so they sort alongside base properties.
+  // Prepare view first: formatters such as entity reference load the
+  // referenced entities and check access there, and skip every item
+  // without it.
+  $view_entities = array($project->pid => $project);
+  field_attach_prepare_view('drop_project', $view_entities, 'default');
+  entity_prepare_view('drop_project', $view_entities);
   $field_output = field_attach_view('drop_project', $project, 'default');
   if (!empty($field_output)) {
     foreach (element_children($field_output) as $field_name) {
@@ -503,6 +509,24 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
  * Validation handler for drop_suite_project_form().
  */
 function drop_suite_project_form_validate($form, &$form_state) {
+  // Contact: resolve the autocomplete text to a contact ID, or report an
+  // error. Text that matches no contact used to be dropped silently.
+  if (isset($form_state['values']['cid_autocomplete'])) {
+    $cid = _drop_suite_project_resolve_contact($form_state['values']['cid_autocomplete']);
+    if ($cid === FALSE) {
+      form_set_error('cid_autocomplete', t('No CRM contact matches %text. Choose a contact from the suggestions, or add the contact to the CRM first.', array(
+        '%text' => trim($form_state['values']['cid_autocomplete']),
+      )));
+    }
+    else {
+      $form_state['drop_project_cid'] = $cid;
+    }
+  }
+
+  // Validate Field API fields added through Manage Fields.
+  $entity = isset($form['#project']) ? $form['#project'] : entity_create('drop_project', array());
+  field_attach_form_validate('drop_project', $entity, $form, $form_state);
+
   $name = trim($form_state['values']['name']);
   if ($name === '') {
     return;
@@ -523,6 +547,32 @@ function drop_suite_project_form_validate($form, &$form_state) {
       '!link' => $link,
     )));
   }
+}
+
+/**
+ * Resolves the project form's contact autocomplete text to a contact ID.
+ *
+ * Accepts a picked suggestion ("Name [cid:N]") or a typed name that matches
+ * exactly one contact.
+ *
+ * @param string $text
+ *   The submitted autocomplete text.
+ *
+ * @return int|null|false
+ *   The contact ID, NULL when the field is empty, or FALSE when the text
+ *   matches no contact (or several with the same name).
+ */
+function _drop_suite_project_resolve_contact($text) {
+  $text = trim($text);
+  if ($text === '') {
+    return NULL;
+  }
+  if (preg_match('/\[cid:(\d+)\]\s*$/', $text, $m)) {
+    $exists = db_query('SELECT cid FROM {crm_contact} WHERE cid = :cid', array(':cid' => (int) $m[1]))->fetchField();
+    return $exists ? (int) $exists : FALSE;
+  }
+  $cids = db_query_range('SELECT cid FROM {crm_contact} WHERE name = :name', 0, 2, array(':name' => $text))->fetchCol();
+  return count($cids) === 1 ? (int) $cids[0] : FALSE;
 }
 
 /**
@@ -562,15 +612,9 @@ function drop_suite_project_form_submit($form, &$form_state) {
     $project->agent_site_key = !empty($values['monitoring']['agent_site_key']) ? $values['monitoring']['agent_site_key'] : '';
   }
 
-  // Parse cid from autocomplete value (only present when CRM is enabled).
+  // Contact ID resolved in validation (only present when CRM is enabled).
   if (isset($values['cid_autocomplete'])) {
-    $raw = trim($values['cid_autocomplete']);
-    if ($raw && preg_match('/\[cid:(\d+)\]/', $raw, $m)) {
-      $project->cid = (int) $m[1];
-    }
-    else {
-      $project->cid = NULL;
-    }
+    $project->cid = isset($form_state['drop_project_cid']) ? $form_state['drop_project_cid'] : NULL;
   }
 
   // Save Field API values.
