@@ -125,6 +125,9 @@ function drop_suite_install() {
   // Grant drop_suite's own permissions to the site administrator role.
   drop_suite_grant_admin_permissions('drop_suite');
 
+  // Default fields on projects.
+  _drop_suite_ensure_project_description();
+
   // Point new Site Architects at the guided setup. Skipped when Drop Start is
   // already enabled (it shows its own prompt) or not part of this install.
   // Message only, nothing to mirror in an update hook; sites that miss it get
@@ -1153,4 +1156,51 @@ function drop_suite_update_1215() {
     return t('Moved these layouts to the Drop Suite app layout: @list.', array('@list' => implode(', ', $changed)));
   }
   return t('The Drop Suite layouts already use the app layout.');
+}
+
+/**
+ * Add a Description field to projects.
+ */
+function drop_suite_update_1216() {
+  _drop_suite_ensure_project_description();
+}
+
+/**
+ * Ensures projects have the default Description field.
+ *
+ * Creates field_project_description (formatted long text) and its instance
+ * on drop_project, right under the project name on the form and first on the
+ * project page. A Field API field, not a column, so Site Architects can
+ * relabel, move or hide it in Manage Fields and Manage Display. Idempotent;
+ * called from drop_suite_install() and drop_suite_update_1216().
+ */
+function _drop_suite_ensure_project_description() {
+  if (!field_info_field('field_project_description')) {
+    field_create_field(array(
+      'field_name' => 'field_project_description',
+      'type' => 'text_long',
+    ));
+  }
+  if (!field_info_instance('drop_project', 'field_project_description', 'drop_project')) {
+    field_create_instance(array(
+      'field_name' => 'field_project_description',
+      'entity_type' => 'drop_project',
+      'bundle' => 'drop_project',
+      'label' => 'Description',
+      'required' => FALSE,
+      'settings' => array('text_processing' => 1),
+      'widget' => array(
+        'type' => 'text_textarea',
+        'weight' => -19,
+        'settings' => array('rows' => 4),
+      ),
+      'display' => array(
+        'default' => array(
+          'label' => 'hidden',
+          'type' => 'text_default',
+          'weight' => -10,
+        ),
+      ),
+    ));
+  }
 }
