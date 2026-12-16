@@ -257,18 +257,26 @@ function drop_suite_project_view($project) {
     $status_options = droptickets_status_options();
     $type_options   = droptickets_type_options();
 
-    // Status filter.
-    $valid_statuses = array_merge(array('all'), array_keys($status_options));
-    $status_filter  = (isset($_GET['status']) && in_array($_GET['status'], $valid_statuses))
-      ? $_GET['status'] : 'all';
-
-    // Filter tabs.
-    $tab_options = array('all' => t('All')) + $status_options;
-    $tabs = '';
-    foreach ($tab_options as $key => $label) {
-      $active = ($key === $status_filter) ? ' class="droptickets-tab-active"' : '';
-      $tabs .= '<a href="' . url('drop/projects/' . $project->pid, array('query' => array('status' => $key))) . '"' . $active . '>' . check_plain($label) . '</a> ';
+    // Status filter: the shared status dropdown used on the other ticket
+    // lists (see style-guide.md, Filters). Empty means active tickets only.
+    // The old "all" value from status-link URLs maps to "All tickets".
+    $status_filter = isset($_GET['status']) ? $_GET['status'] : '';
+    if ($status_filter === 'all') {
+      $status_filter = 'all_tickets';
     }
+    $valid_statuses = array_merge(array('', 'all_tickets', 'imported'), array_keys($status_options));
+    if (!in_array($status_filter, $valid_statuses, TRUE)) {
+      $status_filter = '';
+    }
+
+    $filter_form = '<div class="droptickets-filter-row">'
+      . '<form method="get" action="' . url('drop/projects/' . $project->pid) . '" class="droptickets-filter-form">'
+      . '<select name="status" class="droptickets-filter-select" aria-label="' . t('Status') . '" onchange="this.form.submit()">'
+      . _droptickets_status_select_html($status_filter)
+      . '</select>'
+      . '<noscript><button type="submit">' . t('Filter') . '</button></noscript>'
+      . '</form>'
+      . '</div>';
 
     $query = db_select('drop_ticket', 't')
       ->fields('t')
@@ -276,8 +284,17 @@ function drop_suite_project_view($project) {
       ->orderBy('t.priority', 'DESC')
       ->orderBy('t.created', 'ASC');
 
-    if ($status_filter !== 'all') {
-      $query->condition('t.status', $status_filter);
+    if ($status_filter === 'imported') {
+      $query->isNotNull('t.import_id');
+    }
+    else {
+      $query->isNull('t.import_id');
+      if ($status_filter === '') {
+        $query->condition('t.status', droptickets_active_statuses(), 'IN');
+      }
+      elseif ($status_filter !== 'all_tickets') {
+        $query->condition('t.status', $status_filter);
+      }
     }
 
     $tickets = $query->extend('PagerDefault')->limit(25)->execute()->fetchAll();
@@ -320,13 +337,14 @@ function drop_suite_project_view($project) {
         . '<h2>' . t('Tickets (@total)', array('@total' => $ticket_count)) . '</h2>'
         . '<div class="drop-section-add-group">' . $add_link . '</div>'
         . '</div>'
-        . '<div class="drop_crm-project-status-tabs">' . $tabs . '</div>',
+        . $filter_form,
       '#weight' => $tickets_weight,
     );
 
     if (empty($rows)) {
+      $empty = $ticket_count ? t('No tickets match this filter.') : t('No tickets yet.');
       $rows[] = array(
-        array('data' => t('No tickets yet.'), 'colspan' => 6, 'class' => array('droptickets-empty')),
+        array('data' => $empty, 'colspan' => 6, 'class' => array('droptickets-empty')),
       );
     }
 
@@ -340,9 +358,10 @@ function drop_suite_project_view($project) {
     $output['pager'] = array('#theme' => 'pager', '#weight' => $tickets_weight + 2);
   }
 
+  // Last on the page, after the ticket list and its pager.
   $output['back'] = array(
     '#markup' => '<p>' . l(t('← All projects'), 'drop/projects') . '</p>',
-    '#weight' => 20,
+    '#weight' => 100,
   );
 
   return $output;
