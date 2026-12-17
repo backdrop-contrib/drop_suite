@@ -22,6 +22,46 @@ html {
   font-size: 1rem;
 }
 
+/* Index icons: a document for a single doc, a folder for a doc with child
+   docs. Drawn with masks so they take the text color on any theme. */
+.drop-docs-index-tree .drop-docs-tree a {
+  display: inline-block;
+}
+
+.drop-docs-index-tree .drop-docs-tree a::before {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.5em;
+  vertical-align: -0.125em;
+  background: currentColor;
+  opacity: 0.65;
+  -webkit-mask: var(--drop-docs-icon) center / contain no-repeat;
+  mask: var(--drop-docs-icon) center / contain no-repeat;
+  --drop-docs-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 1h5l4 4v10H4zM9 1v4h4' fill='none' stroke='black' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.drop-docs-index-tree .drop-docs-has-children > a::before {
+  --drop-docs-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 3h5l2 2h7v9H1z' fill='none' stroke='black' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.drop-docs-count {
+  margin-left: 0.4em;
+  font-size: 0.8rem;
+  color: var(--color-gray-600, #757575);
+}
+
+/* The sidebar tree has its own expand toggles, so hide the count there. */
+.drop-docs-sidebar .drop-docs-count {
+  display: none;
+}
+
+.drop-docs-back {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+}
+
 /* ---------------------------------------------------------------------------
    Doc view: two-column layout
    --------------------------------------------------------------------------- */
