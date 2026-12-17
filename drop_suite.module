@@ -1526,6 +1526,10 @@ function drop_suite_project_view_access() {
 
 /**
  * Access callback for drop_project entities.
+ *
+ * Other modules can allow or deny with hook_drop_project_access() (Drop
+ * Teams lets a project's managers edit it). A denial wins over an allow;
+ * with neither, the rules below apply.
  */
 function drop_suite_project_access($op, $project = NULL, $account = NULL) {
   global $user;
@@ -1534,6 +1538,20 @@ function drop_suite_project_access($op, $project = NULL, $account = NULL) {
   }
 
   if (user_access('administer projects', $account)) {
+    return TRUE;
+  }
+
+  $allowed = FALSE;
+  foreach (module_implements('drop_project_access') as $module) {
+    $result = module_invoke($module, 'drop_project_access', $op, $project, $account);
+    if ($result === FALSE) {
+      return FALSE;
+    }
+    if ($result === TRUE) {
+      $allowed = TRUE;
+    }
+  }
+  if ($allowed) {
     return TRUE;
   }
 

@@ -1,0 +1,22 @@
+<?php
+/**
+ * @file
+ * Test module: answers hook_drop_project_access() from state.
+ */
+
+/**
+ * Implements hook_drop_project_access().
+ *
+ * The state value 'drop_suite_project_access_test' maps an operation to
+ * 'allow' or 'deny'; anything else means no opinion.
+ */
+function drop_suite_project_access_test_drop_project_access($op, $project, $account) {
+  $answers = state_get('drop_suite_project_access_test', array());
+  if (isset($answers[$op]) && $answers[$op] === 'allow') {
+    return TRUE;
+  }
+  if (isset($answers[$op]) && $answers[$op] === 'deny') {
+    return FALSE;
+  }
+  return NULL;
+}
