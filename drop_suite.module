@@ -1528,17 +1528,15 @@ function drop_suite_project_view_access() {
  * Access callback for drop_project entities.
  *
  * Other modules can allow or deny with hook_drop_project_access() (Drop
- * Teams lets a project's managers edit it). A denial wins over an allow;
+ * Teams lets a project's managers edit it, and on privacy closes other
+ * teams' projects). A denial wins over everything, "administer projects"
+ * included; an allow is enough for people who would otherwise be refused;
  * with neither, the rules below apply.
  */
 function drop_suite_project_access($op, $project = NULL, $account = NULL) {
   global $user;
   if (!$account) {
     $account = $user;
-  }
-
-  if (user_access('administer projects', $account)) {
-    return TRUE;
   }
 
   $allowed = FALSE;
@@ -1551,7 +1549,8 @@ function drop_suite_project_access($op, $project = NULL, $account = NULL) {
       $allowed = TRUE;
     }
   }
-  if ($allowed) {
+
+  if ($allowed || user_access('administer projects', $account)) {
     return TRUE;
   }
 
@@ -1582,7 +1581,10 @@ function drop_suite_project_access($op, $project = NULL, $account = NULL) {
  * @return array
  */
 function drop_suite_project_options($uid = 0) {
+  // Tagged so a module can limit the list to the projects a person may see
+  // (Drop Teams does, on privacy). Views on projects carry the same tag.
   $query = db_select('drop_project', 'p')
+    ->addTag('drop_project_access')
     ->fields('p', array('pid', 'name'))
     ->condition('p.active', 1)
     ->orderBy('p.name', 'ASC');

@@ -41,6 +41,7 @@ function drop_suite_project_list() {
   backdrop_set_title(t('Projects'));
 
   $projects = db_select('drop_project', 'p')
+    ->addTag('drop_project_access')
     ->fields('p')
     ->orderBy('p.active', 'DESC')
     ->orderBy('p.name', 'ASC')
@@ -284,6 +285,7 @@ function drop_suite_project_view($project) {
       . '</div>';
 
     $query = db_select('drop_ticket', 't')
+      ->addTag('drop_ticket_access')
       ->fields('t')
       ->condition('t.pid', $project->pid)
       ->orderBy('t.priority', 'DESC')
@@ -330,6 +332,7 @@ function drop_suite_project_view($project) {
     }
 
     $ticket_count_q = db_select('drop_ticket', 't')
+      ->addTag('drop_ticket_access')
       ->condition('t.pid', $project->pid);
     $ticket_count = $ticket_count_q->countQuery()->execute()->fetchField();
 

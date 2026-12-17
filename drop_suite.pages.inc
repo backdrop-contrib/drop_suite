@@ -217,6 +217,7 @@ function drop_suite_meeting_page() {
       ? droptickets_active_statuses()
       : array();
     $query = db_select('drop_ticket', 'tk')
+      ->addTag('drop_ticket_access')
       ->fields('tk', array('tid', 'title', 'status', 'priority', 'pid', 'ticket_number'));
     $query->join('field_data_field_drop_tags', 'ft', "ft.entity_id = tk.tid AND ft.entity_type = 'drop_ticket' AND ft.deleted = 0");
     $query->condition('ft.field_drop_tags_tid', $meeting_tid);

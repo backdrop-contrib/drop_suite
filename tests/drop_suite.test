@@ -693,7 +693,12 @@ class DropSuiteProjectAccessHookTest extends BackdropWebTestCase {
     state_set('drop_suite_project_access_test', array('view' => 'deny', 'update' => 'deny'));
     $this->assertFalse(drop_suite_project_access('view', $project, $creator), 'A module can deny viewing.');
     $this->assertFalse(drop_suite_project_access('update', $project, $creator), 'A denial overrides the creator rule.');
-    $this->assertTrue(drop_suite_project_access('update', $project, $admin), 'Administrators are not asked.');
+    $this->assertFalse(drop_suite_project_access('update', $project, $admin), 'A denial applies to administrators too.');
+
+    // Without a denial, administrators may do everything.
+    state_set('drop_suite_project_access_test', array());
+    $this->assertTrue(drop_suite_project_access('update', $project, $admin), 'Administrators may edit when nobody denies.');
+    $this->assertTrue(drop_suite_project_access('delete', $project, $admin), 'Administrators may delete when nobody denies.');
   }
 
   /**

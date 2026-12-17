@@ -178,6 +178,7 @@ function drop_dashboard_daily_list() {
     $active_statuses = droptickets_active_statuses();
 
     $tkt_q = db_select('drop_ticket', 't')
+      ->addTag('drop_ticket_access')
       ->fields('t')
       ->condition('t.assignee_uid', $user->uid)
       ->condition('t.status', $active_statuses, 'IN')
