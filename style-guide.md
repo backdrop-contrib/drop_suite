@@ -599,7 +599,7 @@ A form embedded in another (an Inline Entity Form) must not repeat the whole chi
 
 ### Current status
 
-_Last checked April 2026. The Person, Organization and Household rows (one shared form, `crm_contact_form()`) were rechecked on 2026-11-28; the other rows have not been and may be out of date. Check the code before relying on them._
+_Last checked April 2026. The Person, Organization and Household rows (one shared form, `crm_contact_form()`) were rechecked on 2026-11-28, and the Project row on 2026-12-18; the other rows have not been and may be out of date. Check the code before relying on them._
 
 | Form            | Module       | Breadcrumbs | Layout     | Actions #weight | Cancel | CSS attached |
 |-----------------|--------------|-------------|------------|-----------------|--------|--------------|
@@ -611,7 +611,7 @@ _Last checked April 2026. The Person, Organization and Household rows (one share
 | Organization    | drop_crm      | Yes         | Two-column | Yes (99)        | Yes    | Yes          |
 | Household       | drop_crm      | Yes         | Two-column | Yes (99)        | Yes    | Yes          |
 | Activity        | drop_crm      | No          | Single     | Needs fix       | No     | No           |
-| Project         | drop_suite    | No          | Single     | Needs fix       | Yes    | No           |
+| Project         | drop_suite    | Yes         | Single     | Yes (99)        | Yes    | Yes          |
 
 ## Settings Pages
 

@@ -255,6 +255,7 @@ function _drop_suite_is_narrow_page($path) {
     '#^drop/projects/\d+$#',
     '#^drop/projects/add$#',
     '#^drop/projects/\d+/edit$#',
+    '#^drop/projects/\d+/members$#',
     // CRM contact add/edit (entity_ui paths + alias path).
     '#^drop/crm/contacts/manage/crm_\w+/add$#',
     '#^drop/crm/contacts/manage/\d+/edit$#',
