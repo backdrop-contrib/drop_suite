@@ -413,6 +413,7 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
     '#title'         => t('Project name'),
     '#default_value' => $is_edit ? $project->name : '',
     '#required'      => TRUE,
+    '#size'          => 50,
     '#maxlength'     => 255,
     '#weight'        => -20,
   );
@@ -432,7 +433,7 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
       '#title'             => t('Contact'),
       '#default_value'     => $default_contact,
       '#autocomplete_path' => 'drop/crm/autocomplete/contacts',
-      '#description'       => t('Optionally link this project to a CRM contact.'),
+      '#size'              => 40,
       '#maxlength'         => 300,
       '#weight'            => -18,
     );
@@ -442,6 +443,7 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
     '#type'          => 'textfield',
     '#title'         => t('Website URL'),
     '#default_value' => $is_edit && !empty($project->site_url) ? $project->site_url : '',
+    '#size'          => 50,
     '#maxlength'     => 255,
     '#description'   => t('The primary URL for this project (e.g. https://example.com). Used for uptime monitoring.'),
     '#placeholder'   => 'https://',
