@@ -657,3 +657,75 @@ class DropSuiteModalTest extends BackdropWebTestCase {
     return $value === FALSE ? FALSE : unserialize($value);
   }
 }
+
+/**
+ * hook_drop_project_access() and the project page's action links.
+ */
+class DropSuiteProjectAccessHookTest extends BackdropWebTestCase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setUp() {
+    parent::setUp('drop_suite', 'drop_suite_project_access_test');
+  }
+
+  /**
+   * Allow, deny and no opinion.
+   */
+  public function testHook() {
+    $creator = $this->backdropCreateUser(array('access projects'));
+    $other = $this->backdropCreateUser(array('access projects'));
+    $admin = $this->backdropCreateUser(array('access projects', 'administer projects'));
+    $project = entity_create('drop_project', array('name' => 'Website', 'active' => 1, 'uid' => $creator->uid));
+    $project->save();
+
+    // No opinion: Drop Suite's own rules.
+    $this->assertTrue(drop_suite_project_access('update', $project, $creator), 'The creator can edit by default.');
+    $this->assertFalse(drop_suite_project_access('update', $project, $other), 'Someone else cannot edit by default.');
+
+    // Allow.
+    state_set('drop_suite_project_access_test', array('update' => 'allow'));
+    $this->assertTrue(drop_suite_project_access('update', $project, $other), 'A module can allow editing.');
+    $this->assertFalse(drop_suite_project_access('delete', $project, $other), 'Allowing one operation does not allow another.');
+
+    // Deny wins, except for administrators.
+    state_set('drop_suite_project_access_test', array('view' => 'deny', 'update' => 'deny'));
+    $this->assertFalse(drop_suite_project_access('view', $project, $creator), 'A module can deny viewing.');
+    $this->assertFalse(drop_suite_project_access('update', $project, $creator), 'A denial overrides the creator rule.');
+    $this->assertFalse(drop_suite_project_access('update', $project, $admin), 'A denial applies to administrators too.');
+
+    // Without a denial, administrators may do everything.
+    state_set('drop_suite_project_access_test', array());
+    $this->assertTrue(drop_suite_project_access('update', $project, $admin), 'Administrators may edit when nobody denies.');
+    $this->assertTrue(drop_suite_project_access('delete', $project, $admin), 'Administrators may delete when nobody denies.');
+  }
+
+  /**
+   * The project page shows Edit and Delete only to people allowed to use them.
+   */
+  public function testActionLinks() {
+    $creator = $this->backdropCreateUser(array('access projects'));
+    $other = $this->backdropCreateUser(array('access projects'));
+    $project = entity_create('drop_project', array('name' => 'Website', 'active' => 1, 'uid' => $creator->uid));
+    $project->save();
+
+    $this->backdropLogin($other);
+    $this->backdropGet('drop/projects/' . $project->pid);
+    $this->assertNoLink(t('Edit project'), 'Someone who cannot edit sees no Edit link.');
+
+    state_set('drop_suite_project_access_test', array('update' => 'allow'));
+    $this->backdropGet('drop/projects/' . $project->pid);
+    $this->assertLink(t('Edit project'), 0, 'Someone a module allows to edit sees the Edit link.');
+    $this->assertNoLink(t('Delete'), 'They still see no Delete link.');
+    $this->backdropGet('drop/projects/' . $project->pid . '/edit');
+    $this->assertResponse(200, 'And can open the edit form.');
+
+    $this->backdropLogin($creator);
+    state_set('drop_suite_project_access_test', array());
+    $this->backdropGet('drop/projects/' . $project->pid);
+    $this->assertLink(t('Edit project'), 0, 'The creator sees Edit.');
+    $this->assertLink(t('Delete'), 0, 'The creator sees Delete.');
+  }
+
+}

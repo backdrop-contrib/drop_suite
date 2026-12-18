@@ -27,3 +27,9 @@ name = Add forms in a modal
 description = Links to registered Add forms open them in a modal; the form saves by AJAX and shows its errors in the modal.
 group = Drop Suite
 file = drop_suite.test
+
+[DropSuiteProjectAccessHookTest]
+name = Project access hook
+description = Other modules can allow or deny project operations through hook_drop_project_access(), and the project page's Edit and Delete links follow.
+group = Drop Suite
+file = drop_suite.test

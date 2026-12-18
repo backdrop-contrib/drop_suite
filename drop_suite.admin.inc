@@ -41,6 +41,7 @@ function drop_suite_project_list() {
   backdrop_set_title(t('Projects'));
 
   $projects = db_select('drop_project', 'p')
+    ->addTag('drop_project_access')
     ->fields('p')
     ->orderBy('p.active', 'DESC')
     ->orderBy('p.name', 'ASC')
@@ -127,13 +128,18 @@ function drop_suite_project_view($project) {
   // Get extra field display settings.
   $display = field_extra_fields_get_display('drop_project', 'drop_project', 'default');
 
-  // Actions bar.
-  if (user_access('administer projects')) {
+  // Actions bar: each link follows the same access as its page, so people a
+  // module allows to edit (see hook_drop_project_access()) see Edit too.
+  $actions = '';
+  if (drop_suite_project_access('update', $project)) {
+    $actions .= l(t('Edit project'), 'drop/projects/' . $project->pid . '/edit');
+  }
+  if (drop_suite_project_access('delete', $project)) {
+    $actions .= l(t('Delete'), 'drop/projects/' . $project->pid . '/delete');
+  }
+  if ($actions) {
     $output['actions'] = array(
-      '#markup' => '<div class="drop-page-actions">'
-        . l(t('Edit project'), 'drop/projects/' . $project->pid . '/edit')
-        . l(t('Delete'), 'drop/projects/' . $project->pid . '/delete')
-        . '</div>',
+      '#markup' => '<div class="drop-page-actions">' . $actions . '</div>',
       '#weight' => -20,
     );
   }
@@ -279,6 +285,7 @@ function drop_suite_project_view($project) {
       . '</div>';
 
     $query = db_select('drop_ticket', 't')
+      ->addTag('drop_ticket_access')
       ->fields('t')
       ->condition('t.pid', $project->pid)
       ->orderBy('t.priority', 'DESC')
@@ -325,6 +332,7 @@ function drop_suite_project_view($project) {
     }
 
     $ticket_count_q = db_select('drop_ticket', 't')
+      ->addTag('drop_ticket_access')
       ->condition('t.pid', $project->pid);
     $ticket_count = $ticket_count_q->countQuery()->execute()->fetchField();
 

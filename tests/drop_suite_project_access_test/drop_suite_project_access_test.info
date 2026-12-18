@@ -1,0 +1,7 @@
+name = Drop Suite project access test
+description = Answers hook_drop_project_access() from state, for the Drop Suite tests.
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = drop_suite
