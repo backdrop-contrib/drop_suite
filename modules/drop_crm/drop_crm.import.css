@@ -140,3 +140,10 @@
 .drop-page-actions a.crm-import-undo {
   color: var(--drop-danger, #c62828);
 }
+
+.crm-import-shifted {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid #d99a00;
+  background: #fffbeb;
+}

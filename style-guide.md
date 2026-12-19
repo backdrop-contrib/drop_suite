@@ -851,6 +851,8 @@ The pattern first built for Drop CRM contacts (`drop/crm/import`, `drop_crm.impo
 - **Results page:** counts, the rows to look at, a CSV download of the rows not imported (original columns plus a reason, so the file can be fixed and imported again), and **Undo this import** (confirm form, batched, never touches records that were there before).
 - Entities made on the side (an organization for a Company column, a new tag) are recorded and counted separately; Undo removes the organizations it made when nothing else uses them, and keeps tags and groups.
 - Select-list fields (name prefix, suffix, gender) are matched to the field's current choices by key or label, ignoring case and punctuation. Values not on the list are reported in the preview with a checkbox (on by default) to add them; left off, the row imports without that value and says so.
+- Yes/no columns (do not call, email opt-in) only ever switch a flag on; "email opt-in: no" means do not email. Dates are read with a "month first or day first" choice, guessed from the file (a part above 12 settles it). A cell that is not understood is left out with a note, never guessed. Notes become a completed `note` activity on the contact, and Undo removes them with the contacts.
+- Warn in the preview when rows have data in unnamed columns or more cells than column names: it usually means an unquoted comma shifted the columns after it.
 - Create taxonomy terms with `entity_create('taxonomy_term', ...)`, not `new TaxonomyTerm(...)`: only `entity_create()` gives the term a parent, and a term without one is missing from `taxonomy_get_tree()`.
 
 ## Entity View & Display Pattern

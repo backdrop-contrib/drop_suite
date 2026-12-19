@@ -52,6 +52,8 @@ function drop_crm_import_targets() {
       'mobile'  => t('Mobile phone'),
       'phone_2' => t('Phone (second)'),
       'website' => t('Website'),
+      'linkedin' => t('LinkedIn address'),
+      'twitter' => t('Twitter / X handle'),
     ),
     (string) t('Address') => array(
       'street'   => t('Street address'),
@@ -66,8 +68,16 @@ function drop_crm_import_targets() {
       'groups'       => t('Groups'),
       'contact_type' => t('Contact type'),
     ),
+    (string) t('Privacy') => array(
+      'do_not_call'  => t('Do not call (yes/no)'),
+      'do_not_email' => t('Do not email (yes/no)'),
+      'do_not_mail'  => t('Do not mail (yes/no)'),
+      'email_opt_in' => t('Email opt-in (yes/no)'),
+    ),
     (string) t('Other') => array(
-      'source' => t('Source'),
+      'birthday' => t('Birthday'),
+      'notes'    => t('Notes (saved as a note on the contact)'),
+      'source'   => t('Source'),
     ),
   );
 }
@@ -134,6 +144,14 @@ function drop_crm_import_guess_mapping(array $headers) {
     'tags'      => array('tags', 'tag', 'labels', 'label', 'keywords'),
     'groups'    => array('group', 'groups', 'list', 'lists'),
     'contact_type' => array('contacttype', 'category', 'categories', 'contactcategory'),
+    'linkedin'  => array('linkedin', 'linkedinurl', 'linkedinprofile', 'linkedinaddress'),
+    'twitter'   => array('twitter', 'twitterhandle', 'twitterusername', 'x', 'xhandle'),
+    'birthday'  => array('birthday', 'birthdate', 'dob', 'dateofbirth', 'born'),
+    'notes'     => array('notes', 'note', 'comments', 'comment', 'memo', 'remarks'),
+    'do_not_call'  => array('donotcall', 'dnc', 'nocalls', 'donotphone'),
+    'do_not_email' => array('donotemail', 'noemail', 'emailoptout', 'optout', 'unsubscribed'),
+    'do_not_mail'  => array('donotmail', 'nomail', 'donotpostal'),
+    'email_opt_in' => array('emailoptin', 'optin', 'optedin', 'subscribed', 'emailsubscribed', 'newslettersubscriber'),
     'source'    => array('source', 'leadsource', 'referral', 'referredby', 'howfound'),
   );
   $contains = array(
@@ -262,6 +280,33 @@ function drop_crm_import_read_header($path, $delimiter) {
 }
 
 /**
+ * Finds the columns whose name is blank in the file's first row.
+ *
+ * @param string $path
+ *   Path from drop_crm_import_prepare_file().
+ * @param string $delimiter
+ *   The delimiter.
+ *
+ * @return array
+ *   Column indexes.
+ */
+function drop_crm_import_blank_header_columns($path, $delimiter) {
+  $handle = fopen($path, 'r');
+  if (!$handle) {
+    return array();
+  }
+  $row = fgetcsv($handle, 0, $delimiter, '"', '\\');
+  fclose($handle);
+  $blank = array();
+  foreach ((array) $row as $i => $name) {
+    if (trim((string) $name) === '') {
+      $blank[] = $i;
+    }
+  }
+  return $blank;
+}
+
+/**
  * Reads data rows from a prepared file.
  *
  * Blank rows are skipped and not counted. Keys are the row numbers in the
@@ -327,6 +372,150 @@ function drop_crm_import_count_rows($path, $delimiter) {
 }
 
 // ---------------------------------------------------------------------------
+// Yes/no, dates and web addresses in cells
+// ---------------------------------------------------------------------------
+
+/**
+ * Reads a yes/no cell.
+ *
+ * @param string $cell
+ *   The cell: yes, y, true, 1, x, on, no, n, false, 0, off.
+ *
+ * @return bool|null
+ *   TRUE, FALSE, or NULL when the cell is neither.
+ */
+function drop_crm_import_parse_yes_no($cell) {
+  $value = backdrop_strtolower(trim($cell));
+  if (in_array($value, array('yes', 'y', 'true', '1', 'x', 'on', 'checked'), TRUE)) {
+    return TRUE;
+  }
+  if (in_array($value, array('no', 'n', 'false', '0', 'off', 'unchecked'), TRUE)) {
+    return FALSE;
+  }
+  return NULL;
+}
+
+/**
+ * Reads a date cell into Y-m-d.
+ *
+ * Accepts 2026-12-31 (any time after it is ignored), 12/31/2026 or
+ * 31/12/2026 (also with - or .; the order is a choice), and dates written
+ * with a month name and a four-digit year ("Dec 31, 2026"). Words such as
+ * "yesterday" are refused. Two-digit years are refused: they are
+ * too easy to read wrong.
+ *
+ * @param string $cell
+ *   The cell.
+ * @param string $order
+ *   mdy (month first) or dmy (day first), for numeric dates with the year last.
+ *
+ * @return string
+ *   The date as Y-m-d, or '' when it is not a date.
+ */
+function drop_crm_import_parse_date($cell, $order = 'mdy') {
+  $cell = trim($cell);
+  $y = $m = $d = 0;
+  if (preg_match('/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:[ T].*)?$/', $cell, $p)) {
+    list(, $y, $m, $d) = $p;
+  }
+  elseif (preg_match('/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/', $cell, $p)) {
+    $y = $p[3];
+    if ($order === 'dmy') {
+      $d = $p[1];
+      $m = $p[2];
+    }
+    else {
+      $m = $p[1];
+      $d = $p[2];
+    }
+  }
+  elseif (preg_match('/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i', $cell) && preg_match('/\b\d{4}\b/', $cell) && ($time = strtotime($cell . ' UTC')) !== FALSE) {
+    list($y, $m, $d) = array_map('intval', explode('-', gmdate('Y-n-j', $time)));
+  }
+  else {
+    return '';
+  }
+  $y = (int) $y;
+  $m = (int) $m;
+  $d = (int) $d;
+  if ($y < 1900 || $y > (int) date('Y') || !checkdate($m, $d, $y)) {
+    return '';
+  }
+  return sprintf('%04d-%02d-%02d', $y, $m, $d);
+}
+
+/**
+ * Guesses whether the numeric dates in a file put the day or the month first.
+ *
+ * Looks at the columns matched to Birthday: a first part above 12 means day
+ * first, a second part above 12 means month first; when nothing settles it,
+ * month first.
+ *
+ * @param string $path
+ *   The prepared file.
+ * @param string $delimiter
+ *   The delimiter.
+ * @param array $mapping
+ *   Column index => target key.
+ *
+ * @return string
+ *   mdy or dmy.
+ */
+function drop_crm_import_guess_date_order($path, $delimiter, array $mapping) {
+  $columns = array_keys($mapping, 'birthday', TRUE);
+  if (!$columns) {
+    return 'mdy';
+  }
+  foreach (drop_crm_import_read_rows($path, $delimiter, 0, 300) as $row) {
+    foreach ($columns as $i) {
+      if (isset($row[$i]) && preg_match('/^(\d{1,2})[-\/.](\d{1,2})[-\/.]\d{4}$/', trim($row[$i]), $p)) {
+        if ($p[1] > 12) {
+          return 'dmy';
+        }
+        if ($p[2] > 12) {
+          return 'mdy';
+        }
+      }
+    }
+  }
+  return 'mdy';
+}
+
+/**
+ * Turns a cell into a web address, adding https:// when it has none.
+ *
+ * @param string $cell
+ *   The cell.
+ *
+ * @return string
+ */
+function _drop_crm_import_normalize_url($cell) {
+  $cell = trim($cell);
+  if ($cell !== '' && !preg_match('#^[a-z][a-z0-9+.-]*://#i', $cell)) {
+    $cell = 'https://' . ltrim($cell, '/');
+  }
+  return $cell;
+}
+
+/**
+ * Turns a Twitter / X cell (a handle or an address) into a web address.
+ *
+ * @param string $cell
+ *   "@name", "name", or a link.
+ *
+ * @return string
+ *   The address, or '' when the cell does not look like a handle or a link.
+ */
+function _drop_crm_import_twitter_url($cell) {
+  $cell = trim($cell);
+  if (strpos($cell, '/') !== FALSE || strpos($cell, '.') !== FALSE) {
+    return _drop_crm_import_normalize_url($cell);
+  }
+  $handle = ltrim($cell, '@');
+  return preg_match('/^[A-Za-z0-9_]{1,15}$/', $handle) ? 'https://x.com/' . $handle : '';
+}
+
+// ---------------------------------------------------------------------------
 // Select-list fields: name prefix, name suffix, gender
 // ---------------------------------------------------------------------------
 
@@ -388,6 +577,14 @@ function drop_crm_import_list_lookups() {
       }
     }
   }
+  // Contact types are terms; a cell matches a term name.
+  $lookups['contact_type'] = array();
+  if (taxonomy_vocabulary_machine_name_load('contact_types')) {
+    $names = db_query("SELECT name FROM {taxonomy_term_data} WHERE vocabulary = 'contact_types'")->fetchCol();
+    foreach ($names as $name) {
+      $lookups['contact_type'][_drop_crm_import_list_key($name)] = $name;
+    }
+  }
   return $lookups;
 }
 
@@ -423,6 +620,19 @@ function drop_crm_import_options_with_lists(array $options) {
  *   How many were added.
  */
 function drop_crm_import_add_list_values($target, array $values) {
+  if ($target === 'contact_type') {
+    $lookup = drop_crm_import_list_lookups();
+    $added = 0;
+    foreach ($values as $value) {
+      $value = trim($value);
+      if ($value !== '' && !isset($lookup['contact_type'][_drop_crm_import_list_key($value)])) {
+        entity_create('taxonomy_term', array('name' => $value, 'vocabulary' => 'contact_types'))->save();
+        $lookup['contact_type'][_drop_crm_import_list_key($value)] = $value;
+        $added++;
+      }
+    }
+    return $added;
+  }
   $targets = drop_crm_import_list_targets();
   if (!isset($targets[$target])) {
     return 0;
@@ -547,7 +757,7 @@ function _drop_crm_import_split_cell($cell, $pattern = '/[,;|]/') {
  *   - warnings: things dropped or changed, the row is still imported.
  */
 function drop_crm_import_build_record(array $row, array $mapping, array $options) {
-  $options += array('kind' => 'crm_person', 'tags' => array(), 'group' => '', 'lists' => array());
+  $options += array('kind' => 'crm_person', 'tags' => array(), 'group' => '', 'lists' => array(), 'date_order' => 'mdy');
 
   // Every non-empty cell, by target.
   $values = array();
@@ -567,6 +777,7 @@ function drop_crm_import_build_record(array $row, array $mapping, array $options
   $record = array(
     'kind' => $options['kind'],
     'prefix' => '', 'suffix' => '', 'gender' => '', 'unknown' => array(),
+    'birthday' => '', 'flags' => array(), 'urls' => array(), 'notes' => '',
     'first' => '', 'middle' => '', 'last' => '', 'name' => '',
     'job_title' => '', 'org' => '', 'website' => '', 'source' => '',
     'emails' => array(), 'phones' => array(), 'address' => array(),
@@ -617,6 +828,14 @@ function drop_crm_import_build_record(array $row, array $mapping, array $options
         $record['warnings'][] = t('@field "@value" is not in the list of choices; left out.', array('@field' => $list_labels[$target], '@value' => $cell));
       }
     }
+
+    // Birthday: people only.
+    if ($one('birthday') !== '') {
+      $record['birthday'] = drop_crm_import_parse_date($one('birthday'), $options['date_order']);
+      if ($record['birthday'] === '') {
+        $record['warnings'][] = t('Birthday "@value" is not a date I can read; left out.', array('@value' => $one('birthday')));
+      }
+    }
   }
   else {
     $record['name'] = $one('name');
@@ -665,6 +884,48 @@ function drop_crm_import_build_record(array $row, array $mapping, array $options
   $record['website'] = $one('website');
   $record['source'] = $one('source');
 
+  // Web addresses saved as contact methods. An organization's own website is
+  // its field; everyone else's is a method, first so it is the primary one.
+  if ($record['website'] !== '' && $record['kind'] !== 'crm_organization') {
+    $record['urls'][] = array('value' => $record['website'], 'label' => '');
+  }
+  if ($one('linkedin') !== '') {
+    $record['urls'][] = array('value' => _drop_crm_import_normalize_url($one('linkedin')), 'label' => 'LinkedIn');
+  }
+  if ($one('twitter') !== '') {
+    $twitter = _drop_crm_import_twitter_url($one('twitter'));
+    if ($twitter !== '') {
+      $record['urls'][] = array('value' => $twitter, 'label' => 'Twitter / X');
+    }
+    else {
+      $record['warnings'][] = t('Twitter / X "@value" is not a handle or an address; left out.', array('@value' => $one('twitter')));
+    }
+  }
+
+  // Privacy flags. A flag is only ever switched on: a "no" or an empty cell
+  // leaves the contact as it would be without the column. "Email opt-in" is
+  // the other way round: an explicit "no" means do not email.
+  $flag_labels = array(
+    'do_not_call' => array('do_not_phone', t('Do not call')),
+    'do_not_email' => array('do_not_email', t('Do not email')),
+    'do_not_mail' => array('do_not_mail', t('Do not mail')),
+    'email_opt_in' => array('do_not_email', t('Email opt-in')),
+  );
+  foreach ($flag_labels as $target => $info) {
+    if ($one($target) === '') {
+      continue;
+    }
+    $answer = drop_crm_import_parse_yes_no($one($target));
+    if ($answer === NULL) {
+      $record['warnings'][] = t('@field "@value" is not yes or no; ignored.', array('@field' => $info[1], '@value' => $one($target)));
+    }
+    elseif ($target === 'email_opt_in' ? !$answer : $answer) {
+      $record['flags'][$info[0]] = 1;
+    }
+  }
+
+  $record['notes'] = isset($values['notes']) ? trim(implode("\n\n", $values['notes'])) : '';
+
   // Categories: the column's values plus what is added to every row.
   $tags = $options['tags'];
   foreach (isset($values['tags']) ? $values['tags'] : array() as $cell) {
@@ -680,7 +941,17 @@ function drop_crm_import_build_record(array $row, array $mapping, array $options
   foreach (isset($values['contact_type']) ? $values['contact_type'] : array() as $cell) {
     $types = array_merge($types, _drop_crm_import_split_cell($cell));
   }
-  $record['contact_types'] = _drop_crm_import_unique_names($types);
+  $type_lookup = isset($options['lists']['contact_type']) ? $options['lists']['contact_type'] : array();
+  foreach (_drop_crm_import_unique_names($types) as $type) {
+    $simple = _drop_crm_import_list_key($type);
+    if ($simple !== '' && isset($type_lookup[$simple])) {
+      $record['contact_types'][] = $type_lookup[$simple];
+    }
+    else {
+      $record['unknown']['contact_type'][] = $type;
+      $record['warnings'][] = t('Contact type "@value" is not in the list of choices; left out.', array('@value' => $type));
+    }
+  }
 
   return $record;
 }
@@ -854,6 +1125,9 @@ function drop_crm_import_save_record(array $record, array &$state) {
     _drop_crm_import_set_text($contact, 'field_crm_name_prefix', $record['prefix']);
     _drop_crm_import_set_text($contact, 'field_crm_name_suffix', $record['suffix']);
     _drop_crm_import_set_text($contact, 'field_crm_gender', $record['gender']);
+    if ($record['birthday'] !== '') {
+      $contact->field_crm_birth_date[LANGUAGE_NONE][0]['value'] = $record['birthday'] . 'T00:00:00';
+    }
     if ($record['org'] !== '') {
       $contact->field_crm_employer[LANGUAGE_NONE][0]['target_id'] = drop_crm_import_find_or_create_org($record['org'], $state);
     }
@@ -865,6 +1139,9 @@ function drop_crm_import_save_record(array $record, array &$state) {
     }
   }
   _drop_crm_import_set_text($contact, 'field_crm_source', $record['source']);
+  foreach ($record['flags'] as $field_name => $on) {
+    $contact->{'field_crm_' . $field_name}[LANGUAGE_NONE][0]['value'] = 1;
+  }
 
   // Tags and groups are created when missing; contact types must already
   // exist (they drive reports), so an unknown one is left out.
@@ -909,12 +1186,26 @@ function drop_crm_import_save_record(array $record, array &$state) {
     }
     $method->save();
   }
-  // A person's website is a contact method of its own (the website field
-  // belongs to organizations).
-  if ($record['website'] !== '' && $record['kind'] !== 'crm_organization') {
+  // Web addresses: the first is the primary one.
+  foreach ($record['urls'] as $i => $url) {
     entity_create('crm_contact_method', array(
-      'type' => 'url', 'cid' => $cid, 'value' => $record['website'], 'label' => '', 'is_primary' => 1,
+      'type' => 'url', 'cid' => $cid, 'value' => $url['value'], 'label' => $url['label'], 'is_primary' => $i === 0 ? 1 : 0,
     ))->save();
+  }
+
+  // Notes become a note activity on the contact.
+  if ($record['notes'] !== '') {
+    $first_line = trim(strtok($record['notes'], "\n"));
+    $activity = entity_create('crm_activity', array(
+      'type' => 'note',
+      'subject' => truncate_utf8($first_line, 100, TRUE, TRUE),
+      'status' => 'completed',
+      'activity_date' => REQUEST_TIME,
+    ));
+    $activity->field_crm_activity_body[LANGUAGE_NONE][0]['value'] = $record['notes'];
+    $activity->field_crm_contacts[LANGUAGE_NONE][0]['target_id'] = $cid;
+    $activity->save();
+    $state['activity_log'][] = array('aid' => (int) $activity->aid, 'cid' => $cid);
   }
 
   return $cid;
@@ -1051,7 +1342,11 @@ function drop_crm_import_analyze($path, $delimiter, array $mapping, array $optio
     'sample' => array(), 'issues' => array(),
     // Values not on a select list: target => (simplified text => array(text, rows)).
     'unknown' => array(),
+    // Rows that look shifted: data in unnamed columns, or more cells than names.
+    'shifted_rows' => 0, 'unnamed' => array(),
   );
+  $blank_columns = drop_crm_import_blank_header_columns($path, $delimiter);
+  $header_count = count(drop_crm_import_read_header($path, $delimiter));
   $options = drop_crm_import_options_with_lists($options);
   $in_file = array();
   $offset = 0;
@@ -1067,14 +1362,27 @@ function drop_crm_import_analyze($path, $delimiter, array $mapping, array $optio
 
     foreach ($records as $line => $record) {
       $summary['total']++;
+      $raw = $rows[$line];
+      $shifted = count($raw) > $header_count;
+      foreach ($blank_columns as $i) {
+        if (isset($raw[$i]) && trim($raw[$i]) !== '') {
+          $shifted = TRUE;
+          $summary['unnamed'][$i] = t('Column @n', array('@n' => $i + 1));
+        }
+      }
+      if ($shifted) {
+        $summary['shifted_rows']++;
+      }
       $notes = $record['warnings'];
       if (!$record['problems']) {
-        foreach ($record['unknown'] as $target => $cell) {
-          $simple = _drop_crm_import_list_key($cell);
-          if (!isset($summary['unknown'][$target][$simple])) {
-            $summary['unknown'][$target][$simple] = array('text' => $cell, 'rows' => 0);
+        foreach ($record['unknown'] as $target => $cells) {
+          foreach ((array) $cells as $cell) {
+            $simple = _drop_crm_import_list_key($cell);
+            if (!isset($summary['unknown'][$target][$simple])) {
+              $summary['unknown'][$target][$simple] = array('text' => $cell, 'rows' => 0);
+            }
+            $summary['unknown'][$target][$simple]['rows']++;
           }
-          $summary['unknown'][$target][$simple]['rows']++;
         }
       }
       if ($record['problems']) {
@@ -1164,7 +1472,7 @@ function drop_crm_import_batch_op($import_id, $path, $delimiter, $offset, $limit
     $context['results'] = array(
       'import_id' => $import_id,
       'path' => $path,
-      'state' => array('orgs' => array(), 'terms' => array(), 'org_log' => array(), 'term_log' => array()),
+      'state' => array('orgs' => array(), 'terms' => array(), 'org_log' => array(), 'term_log' => array(), 'activity_log' => array()),
     );
   }
   $state = &$context['results']['state'];
@@ -1225,6 +1533,9 @@ function drop_crm_import_process_row($import_id, $line, array $row, array $recor
   }
   foreach (array_slice($state['term_log'], count($before['term_log'])) as $term) {
     drop_crm_import_log_row($import_id, $line, 'term', $term['tid'], $term['name']);
+  }
+  foreach (array_slice($state['activity_log'], count($before['activity_log'])) as $activity) {
+    drop_crm_import_log_row($import_id, $line, 'activity', $activity['aid'], '');
   }
   drop_crm_import_log_row($import_id, $line, 'created', $cid, implode(' ', $record['warnings']));
 }
@@ -1404,6 +1715,17 @@ function _drop_crm_import_form_map($form, &$form_state) {
     '#default_value' => isset($saved['duplicates']) ? $saved['duplicates'] : 'skip',
   );
 
+  $form['row_kind']['date_order'] = array(
+    '#type' => 'select',
+    '#title' => t('Dates in the file are'),
+    '#options' => array(
+      'mdy' => t('Month/day/year (09/17/1979)'),
+      'dmy' => t('Day/month/year (17/09/1979)'),
+    ),
+    '#default_value' => isset($saved['date_order']) ? $saved['date_order'] : drop_crm_import_guess_date_order($storage['path'], $storage['delimiter'], $mapping),
+    '#description' => t('Used for a Birthday column.'),
+  );
+
   $groups = array('' => t('— None —'));
   if (taxonomy_vocabulary_machine_name_load('crm_groups')) {
     foreach (taxonomy_get_tree('crm_groups') as $term) {
@@ -1482,6 +1804,20 @@ function _drop_crm_import_form_preview($form, &$form_state) {
     '#weight' => -10,
   );
 
+  // Rows that look shifted: a value with a comma that was not put in quotes
+  // pushes everything after it to the right.
+  if (!empty($summary['shifted_rows'])) {
+    $form['shifted'] = array(
+      '#markup' => '<div class="crm-import-shifted"><strong>'
+        . format_plural($summary['shifted_rows'], '1 row has data in a column with no name, or more values than there are column names.', '@count rows have data in a column with no name, or more values than there are column names.')
+        . '</strong> '
+        . t('This usually means a value containing a comma was not put in quotes, which pushes every column after it to the right. Look at the first rows below, and if they look wrong, fix the file where it came from (export it again, or put quotes around values that contain commas) before importing.')
+        . (!empty($summary['unnamed']) ? ' ' . t('Columns without a name that hold data: @columns.', array('@columns' => implode(', ', $summary['unnamed']))) : '')
+        . '</div>',
+      '#weight' => -9,
+    );
+  }
+
   // The first rows as they will be saved.
   $rows = array();
   foreach ($summary['sample'] as $item) {
@@ -1542,6 +1878,7 @@ function _drop_crm_import_form_preview($form, &$form_state) {
       'prefix' => t('Name prefix'),
       'suffix' => t('Name suffix'),
       'gender' => t('Gender'),
+      'contact_type' => t('Contact type'),
     );
     $form['add_values'] = array(
       '#type' => 'container',
@@ -1697,6 +2034,7 @@ function drop_crm_import_form_submit($form, &$form_state) {
     $storage['options'] = array(
       'kind' => $values['kind'],
       'duplicates' => $values['duplicates'],
+      'date_order' => $values['date_order'],
       'tags_text' => $tags_text,
       'tags' => _drop_crm_import_unique_names(_drop_crm_import_split_cell($tags_text, '/,/')),
       'group' => (string) $values['group'],
@@ -1779,7 +2117,7 @@ function drop_crm_import_load($import_id) {
  *   Result (created, org, term, skipped, error) => count; all five present.
  */
 function drop_crm_import_counts($import_id) {
-  $counts = array('created' => 0, 'org' => 0, 'term' => 0, 'skipped' => 0, 'error' => 0);
+  $counts = array('created' => 0, 'org' => 0, 'term' => 0, 'activity' => 0, 'skipped' => 0, 'error' => 0);
   $result = db_query('SELECT result, COUNT(*) AS c FROM {crm_import_row} WHERE import_id = :id GROUP BY result', array(':id' => $import_id));
   foreach ($result as $r) {
     $counts[$r->result] = (int) $r->c;
@@ -1854,6 +2192,9 @@ function drop_crm_import_results_page($import_id) {
   $parts[] = '<li class="crm-import-ok"><strong>' . number_format($counts['created']) . '</strong> ' . format_plural($counts['created'], 'contact created', 'contacts created') . '</li>';
   if ($counts['org']) {
     $parts[] = '<li>' . format_plural($counts['org'], '1 organization created for a Company column', '@count organizations created for a Company column') . '</li>';
+  }
+  if ($counts['activity']) {
+    $parts[] = '<li>' . format_plural($counts['activity'], '1 note added to a contact', '@count notes added to contacts') . '</li>';
   }
   if ($counts['term']) {
     $parts[] = '<li>' . format_plural($counts['term'], '1 new tag or group created', '@count new tags or groups created') . '</li>';
@@ -2004,6 +2345,8 @@ function drop_crm_import_undo_form_submit($form, &$form_state) {
     'finished' => 'drop_crm_import_undo_finished',
     'file' => backdrop_get_path('module', 'drop_crm') . '/drop_crm.import.inc',
   );
+  // The notes first: they point at the contacts.
+  $batch['operations'][] = array('drop_crm_import_undo_activities_op', array($import_id));
   foreach (array_chunk($contacts, 50) as $chunk) {
     $batch['operations'][] = array('drop_crm_import_undo_batch_op', array($import_id, $chunk, count($contacts)));
   }
@@ -2023,6 +2366,19 @@ function drop_crm_import_undo_batch_op($import_id, array $cids, $total, &$contex
   _drop_crm_import_delete_contacts($cids);
   $context['results']['removed'] += count($cids);
   $context['message'] = t('Removed @done of @total...', array('@done' => $context['results']['removed'], '@total' => $total));
+}
+
+/**
+ * Batch operation: deletes the notes this import added to contacts.
+ */
+function drop_crm_import_undo_activities_op($import_id, &$context) {
+  if (!isset($context['results']['import_id'])) {
+    $context['results'] = array('import_id' => $import_id, 'removed' => 0);
+  }
+  $aids = db_query("SELECT cid FROM {crm_import_row} WHERE import_id = :id AND result = 'activity'", array(':id' => $import_id))->fetchCol();
+  if ($aids) {
+    entity_delete_multiple('crm_activity', array_map('intval', $aids));
+  }
 }
 
 /**

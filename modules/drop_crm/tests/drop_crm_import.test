@@ -39,7 +39,7 @@ class DropCrmImportParsingTest extends BackdropWebTestCase {
     $this->assertEqual($map[5], 'postal', '"ZIP" is the postal code.');
     $this->assertEqual($map[6], 'street', '"Street Address" is the street.');
     $this->assertEqual($map[7], '', 'A second postal code column is not matched twice.');
-    $this->assertEqual($map[8], '', '"Notes" is not matched.');
+    $this->assertEqual($map[8], 'notes', '"Notes" are notes.');
     $this->assertEqual($map[9], 'email_2', '"Email 2" is the second email.');
     $this->assertEqual($map[10], 'tags', '"Tags" are tags.');
 
@@ -84,6 +84,73 @@ class DropCrmImportParsingTest extends BackdropWebTestCase {
     $lookups = drop_crm_import_list_lookups();
     $this->assertEqual($lookups['prefix']['rev'], 'Rev.', 'The new prefix is recognized.');
     $this->assertEqual($lookups['prefix']['mr'], 'Mr.', 'The existing prefix is unchanged.');
+  }
+
+  /**
+   * Yes/no cells, dates in several layouts, and web addresses.
+   */
+  public function testYesNoDatesAndUrls() {
+    $this->assertTrue(drop_crm_import_parse_yes_no(' Yes '), '"Yes" is yes.');
+    $this->assertTrue(drop_crm_import_parse_yes_no('TRUE'), '"TRUE" is yes.');
+    $this->assertFalse(drop_crm_import_parse_yes_no('No'), '"No" is no.');
+    $this->assertFalse(drop_crm_import_parse_yes_no('0'), '"0" is no.');
+    $this->assertNull(drop_crm_import_parse_yes_no('decision-maker'), 'Other text is neither.');
+
+    $this->assertEqual(drop_crm_import_parse_date('09/17/1979', 'mdy'), '1979-09-17', 'Month first.');
+    $this->assertEqual(drop_crm_import_parse_date('17/09/1979', 'dmy'), '1979-09-17', 'Day first.');
+    $this->assertEqual(drop_crm_import_parse_date('01/04/1965', 'mdy'), '1965-01-04', 'An ambiguous date follows the chosen order (month first).');
+    $this->assertEqual(drop_crm_import_parse_date('01/04/1965', 'dmy'), '1965-04-01', 'An ambiguous date follows the chosen order (day first).');
+    $this->assertEqual(drop_crm_import_parse_date('1979-09-17 10:00:00', 'mdy'), '1979-09-17', 'A year-first date ignores the time and the order.');
+    $this->assertEqual(drop_crm_import_parse_date('Sep 17, 1979', 'mdy'), '1979-09-17', 'A month name works.');
+    $this->assertEqual(drop_crm_import_parse_date('02/30/1979', 'mdy'), '', 'An impossible date is refused.');
+    $this->assertEqual(drop_crm_import_parse_date('9/17/79', 'mdy'), '', 'A two-digit year is refused.');
+    $this->assertEqual(drop_crm_import_parse_date('decision-maker', 'mdy'), '', 'Text is refused.');
+    $this->assertEqual(drop_crm_import_parse_date('yesterday', 'mdy'), '', 'A relative word is refused.');
+
+    $source = file_unmanaged_save_data("Name,Born\nA,17/09/1979\nB,01/02/1980\n", 'temporary://crm-import-test-dates.csv', FILE_EXISTS_REPLACE);
+    $prepared = drop_crm_import_prepare_file(backdrop_realpath($source));
+    $this->assertEqual(drop_crm_import_guess_date_order($prepared['path'], $prepared['delimiter'], array(0 => 'name', 1 => 'birthday')), 'dmy', 'A first part above 12 means day first.');
+    $this->assertEqual(drop_crm_import_guess_date_order($prepared['path'], $prepared['delimiter'], array(0 => 'name')), 'mdy', 'With no Birthday column it is month first.');
+    file_unmanaged_delete($prepared['path']);
+
+    $this->assertEqual(_drop_crm_import_normalize_url('linkedin.com/in/ann'), 'https://linkedin.com/in/ann', 'https:// is added.');
+    $this->assertEqual(_drop_crm_import_twitter_url('@ann_lee'), 'https://x.com/ann_lee', 'A handle becomes an address.');
+    $this->assertEqual(_drop_crm_import_twitter_url('twitter.com/ann'), 'https://twitter.com/ann', 'An address is kept.');
+    $this->assertEqual(_drop_crm_import_twitter_url('not a handle'), '', 'Other text is refused.');
+
+    $map = drop_crm_import_guess_mapping(array('Name', 'Birthday', 'Notes', 'Do Not Call', 'Email Opt-In', 'LinkedIn URL', 'Twitter Handle'));
+    $this->assertEqual($map, array('name', 'birthday', 'notes', 'do_not_call', 'email_opt_in', 'linkedin', 'twitter'), 'The new columns are guessed.');
+  }
+
+  /**
+   * Flags, birthday, web addresses, notes and contact types in a record.
+   */
+  public function testRecordExtras() {
+    $mapping = array(0 => 'first', 1 => 'last', 2 => 'birthday', 3 => 'do_not_call', 4 => 'email_opt_in', 5 => 'website', 6 => 'linkedin', 7 => 'twitter', 8 => 'notes', 9 => 'contact_type');
+    $options = drop_crm_import_options_with_lists(array('date_order' => 'mdy'));
+
+    $record = drop_crm_import_build_record(array('Ann', 'Lee', '09/17/1979', 'Yes', 'No', 'ann.example.org', 'linkedin.com/in/ann', '@ann', "Call Monday.\nSecond line.", 'Client; Press'), $mapping, $options);
+    $this->assertEqual($record['birthday'], '1979-09-17', 'The birthday was read.');
+    $this->assertEqual($record['flags'], array('do_not_phone' => 1, 'do_not_email' => 1), '"Do not call: yes" and "opt-in: no" switch the flags on.');
+    $this->assertEqual(count($record['urls']), 3, 'Website, LinkedIn and Twitter are three addresses.');
+    $this->assertEqual($record['urls'][0]['label'] . '|' . $record['urls'][1]['label'] . '|' . $record['urls'][2]['label'], '|LinkedIn|Twitter / X', 'The labels are set, the website first.');
+    $this->assertEqual($record['notes'], "Call Monday.\nSecond line.", 'The note keeps its lines.');
+    $this->assertEqual($record['contact_types'], array('Client'), 'A known contact type is kept.');
+    $this->assertEqual($record['unknown']['contact_type'], array('Press'), 'An unknown one is reported.');
+
+    $record = drop_crm_import_build_record(array('Ann', 'Lee', 'yesterday', 'No', 'Yes', '', '', 'bad handle!', '', ''), $mapping, $options);
+    $this->assertEqual($record['flags'], array(), 'A "no" and an opt-in leave the flags off.');
+    $this->assertEqual($record['birthday'], '', 'A bad birthday is left out.');
+    $this->assertEqual(count($record['warnings']), 2, 'The bad birthday and the bad handle are warnings.');
+
+    $record = drop_crm_import_build_record(array('Ann', 'Lee', '', 'decision-maker', 'donor'), $mapping, $options);
+    $this->assertEqual(count($record['warnings']), 2, 'Cells that are not yes or no are warnings.');
+    $this->assertEqual($record['flags'], array(), 'They set nothing.');
+
+    // An organization's website is its field, not an address.
+    $record = drop_crm_import_build_record(array('Acme', '', '', '', '', 'acme.example.org', '', '', '', ''), array(0 => 'name', 5 => 'website'), array('kind' => 'crm_organization'));
+    $this->assertEqual($record['urls'], array(), 'An organization has no website address method.');
+    $this->assertEqual($record['website'], 'acme.example.org', 'Its website is kept for the field.');
   }
 
   /**
@@ -420,6 +487,69 @@ class DropCrmImportFlowTest extends BackdropWebTestCase {
     field_info_cache_clear();
     $field = field_info_field('field_crm_name_prefix');
     $this->assertFalse(isset($field['settings']['allowed_values']['Hon.']), 'Nothing was added to the list.');
+  }
+
+  /**
+   * Notes, privacy flags, birthday, web addresses and contact types, and the
+   * warning for rows whose columns look shifted.
+   */
+  public function testExtrasAndShiftedRows() {
+    $csv = "First,Last,Email,Birthday,Do Not Call,Email Opt-In,LinkedIn,Twitter,Contact Type,Notes,,\n"
+      . "Ann,Lee,ann@example.org,17/09/1979,Yes,No,linkedin.com/in/ann,@annlee,Press,\"Call Monday.\nSecond line.\",,\n"
+      . "Bob,Ray,bob@example.org,31/12/1980,No,Yes,,,Client,,,\n"
+      . "Cy,Moe,cy@example.org,,,,,,Press,\"Oops, this note has a comma\",spilled,over\n";
+
+    $this->backdropLogin($this->importer);
+    $this->uploadCsv($csv);
+    $this->assertOptionSelected('edit-map-3', 'birthday', 'Birthday was matched.');
+    $this->assertOptionSelected('edit-map-9', 'notes', 'Notes was matched.');
+    $this->assertOptionSelected('edit-map-4', 'do_not_call', 'Do Not Call was matched.');
+    $this->assertOptionSelected('edit-map-5', 'email_opt_in', 'Email Opt-In was matched.');
+    $this->assertOptionSelected('edit-date-order', 'dmy', 'The date order was guessed from 31/12/1980.');
+    $this->backdropPost(NULL, array(), t('Preview'));
+    $this->assertText('1 row has data in a column with no name', 'The preview warns about the shifted row.');
+    $this->assertText('Add these to the Contact type choices', 'The preview offers to add the new contact type.');
+    $this->assertText('Press (2 rows)', 'It counts the rows.');
+    $this->backdropPost(NULL, array(), t('Import 3 contacts'));
+    $this->assertText('3 contacts created', 'All three were imported.');
+    $this->assertText('2 notes added', 'Two notes were added.');
+
+    $load = function ($first) {
+      return entity_load('crm_contact', (int) db_query('SELECT cid FROM {crm_contact} WHERE name LIKE :n', array(':n' => $first . ' %'))->fetchField());
+    };
+    $ann = $load('Ann');
+    $this->assertEqual(substr($ann->field_crm_birth_date[LANGUAGE_NONE][0]['value'], 0, 10), '1979-09-17', 'Ann\'s birthday: 17 September 1979, read day first.');
+    $this->assertEqual($ann->field_crm_do_not_phone[LANGUAGE_NONE][0]['value'], 1, '"Do not call: Yes" set the flag.');
+    $this->assertEqual($ann->field_crm_do_not_email[LANGUAGE_NONE][0]['value'], 1, '"Email opt-in: No" set do not email.');
+    $this->assertTrue(empty($ann->field_crm_do_not_mail), 'Nothing set do not mail.');
+    $bob = $load('Bob');
+    $this->assertEqual(substr($bob->field_crm_birth_date[LANGUAGE_NONE][0]['value'], 0, 10), '1980-12-31', 'Bob\'s birthday: 31 December 1980.');
+    $this->assertTrue(empty($bob->field_crm_do_not_phone) && empty($bob->field_crm_do_not_email), 'A "No" and an opt-in leave the flags off.');
+
+    $urls = db_query("SELECT value, label, is_primary FROM {crm_contact_method} WHERE cid = :c AND type = 'url' ORDER BY cmid", array(':c' => $ann->cid))->fetchAll();
+    $this->assertEqual(count($urls), 2, 'Ann has two web addresses.');
+    $this->assertEqual($urls[0]->label . '|' . $urls[0]->value . '|' . $urls[0]->is_primary, 'LinkedIn|https://linkedin.com/in/ann|1', 'LinkedIn: label, https:// added, first one is primary.');
+    $this->assertEqual($urls[1]->label . '|' . $urls[1]->value . '|' . $urls[1]->is_primary, 'Twitter / X|https://x.com/annlee|0', 'The handle became an address.');
+
+    $note_ids = db_query("SELECT cid FROM {crm_import_row} WHERE result = 'activity'")->fetchCol();
+    $this->assertEqual(count($note_ids), 2, 'Two notes are recorded for Undo.');
+    $note = db_query("SELECT a.aid, a.type, a.subject, a.status FROM {crm_activity} a INNER JOIN {field_data_field_crm_contacts} c ON c.entity_id = a.aid WHERE c.field_crm_contacts_target_id = :c", array(':c' => $ann->cid))->fetchObject();
+    $this->assertEqual($note->type . '|' . $note->status . '|' . $note->subject, 'note|completed|Call Monday.', 'Ann\'s note is a completed note, the subject is its first line.');
+    $activity = entity_load('crm_activity', $note->aid);
+    $this->assertEqual($activity->field_crm_activity_body[LANGUAGE_NONE][0]['value'], "Call Monday.\nSecond line.", 'The note kept all its lines.');
+
+    $press = (int) db_query("SELECT COUNT(*) FROM {taxonomy_term_data} WHERE vocabulary = 'contact_types' AND name = 'Press'")->fetchField();
+    $this->assertEqual($press, 1, 'Press was added to the contact types.');
+    $cy = $load('Cy');
+    $this->assertEqual($cy->field_contact_type[LANGUAGE_NONE][0]['tid'], (int) db_query("SELECT tid FROM {taxonomy_term_data} WHERE vocabulary = 'contact_types' AND name = 'Press'")->fetchField(), 'Cy has the new contact type.');
+
+    // Undo removes the notes too.
+    $import_id = (int) db_query('SELECT MAX(import_id) FROM {crm_import}')->fetchField();
+    $this->backdropGet('drop/crm/import/' . $import_id . '/undo');
+    $this->backdropPost(NULL, array(), t('Remove them'));
+    $this->assertEqual((int) db_query("SELECT COUNT(*) FROM {crm_activity} WHERE aid IN (:ids)", array(':ids' => $note_ids))->fetchField(), 0, 'Undo removed the notes.');
+    $this->assertEqual((int) db_query("SELECT COUNT(*) FROM {crm_contact} WHERE name IN ('Ann Lee', 'Bob Ray', 'Cy Moe')")->fetchField(), 0, 'Undo removed the contacts.');
+    $this->assertEqual((int) db_query("SELECT COUNT(*) FROM {taxonomy_term_data} WHERE vocabulary = 'contact_types' AND name = 'Press'")->fetchField(), 1, 'The contact type that was added stays.');
   }
 
   /**
