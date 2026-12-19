@@ -839,6 +839,19 @@ $output['members'] = array(
 | Person, Organization, Household | Contact details, affiliations, relationships, activities, memberships | Yes (through the deprecated Drop CRM wrappers) |
 | Contact (Drop Tickets, Drop Time, Drop Bridge, Drop Newsletter) | Open tickets, projects, bridge links, subscriptions | Yes (through the deprecated Drop CRM wrappers) |
 
+## Importing from a file (CSV)
+
+The pattern first built for Drop CRM contacts (`drop/crm/import`, `drop_crm.import.inc`). Use it for any "bring in a spreadsheet" feature.
+
+- **One page, three steps:** upload, match columns, preview. Use a multi-step form (`$form_state['storage']['step']` and `rebuild`); a "Start over" or "Back" button uses `#limit_validation_errors => array()`. Leave the page at default width, not narrow.
+- **Upload:** `managed_file` (CSV, 5 MB), copy to a clean UTF-8 file in `temporary://` (strip the byte-order mark, convert Windows-1252, detect comma/semicolon/tab/pipe) and delete the upload. Refuse over the row limit with a message that says what to do.
+- **Matching columns:** one dense table row per column (column name, a few examples, a select of targets grouped with optgroups, "Don't import" first). Guess from the column names so most files need no changes. A target that takes one value may be matched once; show a plain message when it is matched twice.
+- **Preview before saving:** counts first (will import, skipped, can't import), then the first rows as they will be saved, then the rows that will not be imported with the reason. Nothing is saved until the Import button.
+- **Import in batches** (Batch API, a small slice per operation) and record every import and every row's result in tables, so the results page can list problems and Undo knows what to remove.
+- **Results page:** counts, the rows to look at, a CSV download of the rows not imported (original columns plus a reason, so the file can be fixed and imported again), and **Undo this import** (confirm form, batched, never touches records that were there before).
+- Entities made on the side (an organization for a Company column, a new tag) are recorded and counted separately; Undo removes the organizations it made when nothing else uses them, and keeps tags and groups.
+- Create taxonomy terms with `entity_create('taxonomy_term', ...)`, not `new TaxonomyTerm(...)`: only `entity_create()` gives the term a parent, and a term without one is missing from `taxonomy_get_tree()`.
+
 ## Entity View & Display Pattern
 
 Custom entities in Drop Suite should behave like standard Backdrop entities:

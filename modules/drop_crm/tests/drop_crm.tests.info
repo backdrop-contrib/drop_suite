@@ -63,3 +63,15 @@ name = Drop CRM Last Contact
 description = People is the CRM home; Last contacted is each person's latest completed activity (planned ones do not count), with a Sort for longest without contact.
 group = Drop CRM
 file = drop_crm.test
+
+[DropCrmImportParsingTest]
+name = Drop CRM Import parsing
+description = Column guessing, name splitting, turning a row into a record, and reading odd CSV files.
+group = Drop CRM
+file = drop_crm_import.test
+
+[DropCrmImportFlowTest]
+name = Drop CRM Import flow
+description = Upload a CSV, match its columns, preview, import in batches, see the results, download the skipped rows and undo.
+group = Drop CRM
+file = drop_crm_import.test

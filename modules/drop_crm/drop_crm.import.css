@@ -1,0 +1,142 @@
+/**
+ * @file
+ * Drop CRM: CSV contact import (upload, column matching, preview, results).
+ * Theme-agnostic: only layout, spacing and the shared Drop Suite colours.
+ */
+
+.crm-import-intro {
+  margin: 0 0 0.75rem;
+}
+
+.crm-import-heading {
+  margin: 1.25rem 0 0.4rem;
+  font-size: 1em;
+}
+
+/* Column matching: one tight row per column in the file. */
+.crm-import-map {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9em;
+  margin: 0 0 1rem;
+}
+
+.crm-import-map th,
+.crm-import-map td {
+  padding: 0.25rem 0.6rem;
+  vertical-align: middle;
+  text-align: left;
+}
+
+.crm-import-map th:first-child,
+.crm-import-map td.crm-import-column {
+  width: 16rem;
+  font-weight: 600;
+}
+
+.crm-import-map th:nth-child(2),
+.crm-import-map td.crm-import-examples {
+  width: 18rem;
+}
+
+.crm-import-map tbody tr:nth-child(even) {
+  background: #f7f8fa;
+}
+
+.crm-import-map .form-item {
+  margin: 0;
+  padding: 0;
+}
+
+.crm-import-map select {
+  min-width: 16rem;
+  max-width: 100%;
+}
+
+.crm-import-examples {
+  color: #666;
+  font-size: 0.9em;
+  line-height: 1.35;
+}
+
+/* What will happen: counts, then tables. */
+.crm-import-summary {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.crm-import-summary li {
+  margin: 0.15rem 0;
+}
+
+.crm-import-ok strong {
+  color: #2e7d32;
+}
+
+.crm-import-skip strong {
+  color: #8a6d00;
+}
+
+.crm-import-error strong,
+.crm-import-error {
+  color: var(--drop-danger, #c62828);
+}
+
+.crm-import-warn {
+  color: #8a6d00;
+}
+
+.crm-import-more {
+  margin: 0.4rem 0 0;
+  color: #666;
+  font-size: 0.9em;
+}
+
+.crm-import-preview,
+.crm-import-history {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+
+.crm-import-preview th,
+.crm-import-preview td,
+.crm-import-history th,
+.crm-import-history td {
+  padding: 0.25rem 0.6rem;
+}
+
+.crm-import-preview tr.crm-import-row-skipped td {
+  color: #8a6d00;
+  background: #fffbeb;
+}
+
+.crm-import-preview tr.crm-import-row-error td {
+  color: var(--drop-danger, #c62828);
+  background: #fef2f2;
+}
+
+.crm-import-created {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.crm-import-form .form-item {
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.crm-import-form .form-type-radios .form-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+.crm-import-form .form-type-radios .form-item {
+  margin: 0;
+}
+
+.drop-page-actions a.crm-import-undo {
+  color: var(--drop-danger, #c62828);
+}
