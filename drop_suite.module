@@ -673,6 +673,21 @@ function _drop_suite_render_nav() {
     }
   }
 
+  // Site Architects get a way into the page that reorders this nav, right
+  // where the question comes up. Always last, never part of the saved order.
+  if (user_access('administer site configuration')) {
+    $classes = array('drop-nav-customize');
+    if (_drop_suite_nav_is_active('drop/settings/navigation', $path)) {
+      $classes[] = 'drop-nav-active';
+    }
+    $customize_icon = function_exists('icon') ? icon('gear', array(
+      'attributes' => array('width' => 16, 'height' => 16, 'class' => array('drop-nav-icon-svg')),
+    )) : '';
+    $items_html .= '<a href="' . url('drop/settings/navigation') . '" class="' . implode(' ', $classes) . '" title="' . check_plain(t('Reorder, rename, hide or add links in this menu')) . '">'
+      . ($customize_icon ? '<span class="drop-nav-icon">' . $customize_icon . '</span>' : '')
+      . '<span class="drop-nav-label">' . check_plain(t('Customize menu')) . '</span></a>';
+  }
+
   // Allow other modules to add content to the right side of the nav.
   $extras = module_invoke_all('drop_nav_extras');
   // The Add menu comes first, so it sits left of the bell.
@@ -2008,6 +2023,40 @@ function drop_suite_permission() {
       'restrict access' => TRUE,
     ),
   );
+}
+
+/**
+ * Implements hook_drop_help_info().
+ *
+ * Help for the optional Drop Help module (never called when it is off).
+ */
+function drop_suite_drop_help_info() {
+  $items['drop_suite.navigation'] = array(
+    'type' => 'page',
+    'title' => t('Primary navigation'),
+    'text' => t('This is the menu everyone on the site sees (the side menu or the top bar). Drag a row to change the order, rename a link, hide one, or add your own shortcut. Changes apply to everyone as soon as you save. Modules still decide which links exist, so a hidden link can always be brought back here.'),
+    'paths' => array('drop/settings/navigation'),
+    'guide' => 'suite-customize-menu',
+  );
+  return $items;
+}
+
+/**
+ * Implements hook_drop_help_guide_info().
+ */
+function drop_suite_drop_help_guide_info() {
+  $pages['suite'] = array(
+    'title' => t('Drop Suite basics'),
+    'body' => 'help/suite.html',
+    'weight' => 0,
+  );
+  $pages['suite-customize-menu'] = array(
+    'title' => t('Customizing the menu'),
+    'body' => 'help/suite-customize-menu.html',
+    'parent' => 'suite',
+    'weight' => 1,
+  );
+  return $pages;
 }
 
 /**

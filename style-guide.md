@@ -142,6 +142,8 @@ breadcrumb block, or use another layout, get a sensible trail.
 - `hook_drop_section_nav_extras($section)` is for tools on the right of the section nav, not for "Add" buttons.
 - Don't build an "Add …" link or button into the page output ("+ Add task" above a table, an action bar "Add" on a list page). The Action Bar is for verbs on one item (Edit, Renew, Delete); an "Add" on a list is a Local Action. Links inside an item's own page, such as "+ Add activity" in a contact's Activities section, are part of that content and stay.
 
+**Customize menu** (Site Architects only): the last item of the Drop nav, a gear with the label "Customize menu" in the side rail (a quiet gear with a tooltip in the top bar), linking to `drop/settings/navigation`. It is shown only to people with `administer site configuration` and is never part of the saved order. Admin shortcuts of this kind go at the bottom of the rail, are muted, and are visible only to people who can use them. The settings page has a Drop Help panel and a guide page ("Customizing the menu") saying that the order is the same for everyone.
+
 **The Add menu** (`hook_drop_quick_add_links()`): the "add something from anywhere" door, a button labelled **Add** in the Drop nav bar, left of the bell. A list's own Local Action button is for adding where you are; the Add menu is for adding from any page, so both show.
 
 - The Add button keeps the nav's outline colours but takes its corners from buttons: `border-radius: var(--button-border-radius, 0.25rem)`, so it follows Opera's button radius and any change made in Design Tokens.

@@ -253,7 +253,12 @@ class DropHelpTest extends DropHelpTestBase {
     $book = (int) $config->get('guide_book');
     $pages = $config->get('guide_pages');
     $this->assertTrue($book > 0, 'Enabling Drop Help created the guide book.');
-    $this->assertEqual(count($pages), 3, 'All three guide pages were created.');
+    // Drop Suite's own guide pages are there too; count what every enabled
+    // module declares rather than a fixed number.
+    $this->assertEqual(count($pages), count(drop_help_guide_pages()), 'All the declared guide pages were created.');
+    foreach (array('test-guide-child', 'test-guide-two') as $id) {
+      $this->assertTrue(isset($pages[$id]), 'The test guide page ' . $id . ' was created.');
+    }
     $this->assertEqual(node_load($book)->title, 'Drop Suite Guide', 'The book is called Drop Suite Guide.');
 
     $result = drop_help_guide_ensure();
