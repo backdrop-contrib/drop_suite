@@ -850,6 +850,7 @@ The pattern first built for Drop CRM contacts (`drop/crm/import`, `drop_crm.impo
 - **Import in batches** (Batch API, a small slice per operation) and record every import and every row's result in tables, so the results page can list problems and Undo knows what to remove.
 - **Results page:** counts, the rows to look at, a CSV download of the rows not imported (original columns plus a reason, so the file can be fixed and imported again), and **Undo this import** (confirm form, batched, never touches records that were there before).
 - Entities made on the side (an organization for a Company column, a new tag) are recorded and counted separately; Undo removes the organizations it made when nothing else uses them, and keeps tags and groups.
+- Select-list fields (name prefix, suffix, gender) are matched to the field's current choices by key or label, ignoring case and punctuation. Values not on the list are reported in the preview with a checkbox (on by default) to add them; left off, the row imports without that value and says so.
 - Create taxonomy terms with `entity_create('taxonomy_term', ...)`, not `new TaxonomyTerm(...)`: only `entity_create()` gives the term a parent, and a term without one is missing from `taxonomy_get_tree()`.
 
 ## Entity View & Display Pattern

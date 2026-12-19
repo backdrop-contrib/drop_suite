@@ -35,9 +35,12 @@ function drop_crm_import_targets() {
   return array(
     (string) t('Name') => array(
       'name'      => t('Full name (or organization name)'),
+      'prefix'    => t('Name prefix (Mr., Dr....)'),
       'first'     => t('First name'),
       'middle'    => t('Middle name'),
       'last'      => t('Last name'),
+      'suffix'    => t('Name suffix (Jr., III...)'),
+      'gender'    => t('Gender'),
       'job_title' => t('Job title'),
       'org'       => t('Organization (employer)'),
       'kind'      => t('Record type (person, organization, household)'),
@@ -107,6 +110,9 @@ function drop_crm_import_multi_targets() {
 function drop_crm_import_guess_mapping(array $headers) {
   $aliases = array(
     'name'      => array('name', 'fullname', 'contact', 'contactname', 'displayname', 'person', 'organizationname', 'organisationname', 'companyname', 'businessname'),
+    'prefix'    => array('salutation', 'prefix', 'nameprefix', 'honorific', 'namesalutation', 'courtesytitle'),
+    'suffix'    => array('suffix', 'namesuffix', 'generation'),
+    'gender'    => array('gender', 'sex'),
     'first'     => array('firstname', 'first', 'fname', 'givenname', 'forename'),
     'middle'    => array('middlename', 'middle', 'mi', 'middleinitial'),
     'last'      => array('lastname', 'last', 'lname', 'surname', 'familyname'),
@@ -321,6 +327,126 @@ function drop_crm_import_count_rows($path, $delimiter) {
 }
 
 // ---------------------------------------------------------------------------
+// Select-list fields: name prefix, name suffix, gender
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns the select-list targets and the person fields they fill.
+ *
+ * @return array
+ *   Target key => field name.
+ */
+function drop_crm_import_list_targets() {
+  return array(
+    'prefix' => 'field_crm_name_prefix',
+    'suffix' => 'field_crm_name_suffix',
+    'gender' => 'field_crm_gender',
+  );
+}
+
+/**
+ * Simplifies a value for comparing: lower case, letters and digits only.
+ *
+ * "Mr.", "MR" and "mr" are all "mr".
+ *
+ * @param string $value
+ *   The text.
+ *
+ * @return string
+ */
+function _drop_crm_import_list_key($value) {
+  return preg_replace('/[^a-z0-9]/', '', backdrop_strtolower($value));
+}
+
+/**
+ * Builds the lookups that turn a cell into an allowed value of each select
+ * list field, from the field's current settings.
+ *
+ * A cell matches an allowed value's key or its label, ignoring case and
+ * punctuation. Gender also understands F and M.
+ *
+ * @return array
+ *   Target key => (simplified text => allowed value key).
+ */
+function drop_crm_import_list_lookups() {
+  $lookups = array();
+  foreach (drop_crm_import_list_targets() as $target => $field_name) {
+    $lookups[$target] = array();
+    $field = field_info_field($field_name);
+    if (!$field || empty($field['settings']['allowed_values'])) {
+      continue;
+    }
+    foreach ($field['settings']['allowed_values'] as $key => $label) {
+      $lookups[$target][_drop_crm_import_list_key($label)] = (string) $key;
+      $lookups[$target][_drop_crm_import_list_key($key)] = (string) $key;
+    }
+    if ($target === 'gender') {
+      foreach (array('f' => 'female', 'm' => 'male') as $short => $key) {
+        if (isset($lookups[$target][$key]) && !isset($lookups[$target][$short])) {
+          $lookups[$target][$short] = $lookups[$target][$key];
+        }
+      }
+    }
+  }
+  return $lookups;
+}
+
+/**
+ * Adds the import's lookups for the select list fields to its options.
+ *
+ * Called wherever rows are read, so a value added to a list a moment ago is
+ * recognized.
+ *
+ * @param array $options
+ *   The import options.
+ *
+ * @return array
+ *   The options with 'lists' set.
+ */
+function drop_crm_import_options_with_lists(array $options) {
+  $options['lists'] = drop_crm_import_list_lookups();
+  return $options;
+}
+
+/**
+ * Adds values to the allowed values of a select list field.
+ *
+ * Used when the person importing chose to add values that are not on the
+ * list yet. Existing values are never changed or removed.
+ *
+ * @param string $target
+ *   prefix, suffix or gender.
+ * @param array $values
+ *   The values to add (the key and the label are the same text).
+ *
+ * @return int
+ *   How many were added.
+ */
+function drop_crm_import_add_list_values($target, array $values) {
+  $targets = drop_crm_import_list_targets();
+  if (!isset($targets[$target])) {
+    return 0;
+  }
+  $field = field_read_field($targets[$target]);
+  if (!$field) {
+    return 0;
+  }
+  $lookup = drop_crm_import_list_lookups();
+  $added = 0;
+  foreach ($values as $value) {
+    $value = trim($value);
+    if ($value !== '' && !isset($lookup[$target][_drop_crm_import_list_key($value)]) && !isset($field['settings']['allowed_values'][$value])) {
+      $field['settings']['allowed_values'][$value] = $value;
+      $added++;
+    }
+  }
+  if ($added) {
+    field_update_field($field);
+  }
+  return $added;
+}
+
+// ---------------------------------------------------------------------------
 // Turning a row into a contact record (no database access)
 // ---------------------------------------------------------------------------
 
@@ -421,7 +547,7 @@ function _drop_crm_import_split_cell($cell, $pattern = '/[,;|]/') {
  *   - warnings: things dropped or changed, the row is still imported.
  */
 function drop_crm_import_build_record(array $row, array $mapping, array $options) {
-  $options += array('kind' => 'crm_person', 'tags' => array(), 'group' => '');
+  $options += array('kind' => 'crm_person', 'tags' => array(), 'group' => '', 'lists' => array());
 
   // Every non-empty cell, by target.
   $values = array();
@@ -440,6 +566,7 @@ function drop_crm_import_build_record(array $row, array $mapping, array $options
 
   $record = array(
     'kind' => $options['kind'],
+    'prefix' => '', 'suffix' => '', 'gender' => '', 'unknown' => array(),
     'first' => '', 'middle' => '', 'last' => '', 'name' => '',
     'job_title' => '', 'org' => '', 'website' => '', 'source' => '',
     'emails' => array(), 'phones' => array(), 'address' => array(),
@@ -471,6 +598,25 @@ function drop_crm_import_build_record(array $row, array $mapping, array $options
     $record['name'] = trim($record['first'] . ' ' . $record['last']);
     $record['job_title'] = $one('job_title');
     $record['org'] = $one('org');
+
+    // Select-list fields take only the values on the list. A cell that is not
+    // on it is left out and reported, so the preview can offer to add it.
+    $list_labels = array('prefix' => t('Name prefix'), 'suffix' => t('Name suffix'), 'gender' => t('Gender'));
+    foreach (array_keys(drop_crm_import_list_targets()) as $target) {
+      $cell = $one($target);
+      if ($cell === '') {
+        continue;
+      }
+      $lookup = isset($options['lists'][$target]) ? $options['lists'][$target] : array();
+      $simple = _drop_crm_import_list_key($cell);
+      if ($simple !== '' && isset($lookup[$simple])) {
+        $record[$target] = $lookup[$simple];
+      }
+      else {
+        $record['unknown'][$target] = $cell;
+        $record['warnings'][] = t('@field "@value" is not in the list of choices; left out.', array('@field' => $list_labels[$target], '@value' => $cell));
+      }
+    }
   }
   else {
     $record['name'] = $one('name');
@@ -705,6 +851,9 @@ function drop_crm_import_save_record(array $record, array &$state) {
     _drop_crm_import_set_text($contact, 'field_crm_middle_name', $record['middle']);
     _drop_crm_import_set_text($contact, 'field_crm_last_name', $record['last']);
     _drop_crm_import_set_text($contact, 'field_crm_job_title', $record['job_title']);
+    _drop_crm_import_set_text($contact, 'field_crm_name_prefix', $record['prefix']);
+    _drop_crm_import_set_text($contact, 'field_crm_name_suffix', $record['suffix']);
+    _drop_crm_import_set_text($contact, 'field_crm_gender', $record['gender']);
     if ($record['org'] !== '') {
       $contact->field_crm_employer[LANGUAGE_NONE][0]['target_id'] = drop_crm_import_find_or_create_org($record['org'], $state);
     }
@@ -900,7 +1049,10 @@ function drop_crm_import_analyze($path, $delimiter, array $mapping, array $optio
   $summary = array(
     'total' => 0, 'ok' => 0, 'skipped' => 0, 'error' => 0, 'warnings' => 0,
     'sample' => array(), 'issues' => array(),
+    // Values not on a select list: target => (simplified text => array(text, rows)).
+    'unknown' => array(),
   );
+  $options = drop_crm_import_options_with_lists($options);
   $in_file = array();
   $offset = 0;
   while ($rows = drop_crm_import_read_rows($path, $delimiter, $offset, 200)) {
@@ -916,6 +1068,15 @@ function drop_crm_import_analyze($path, $delimiter, array $mapping, array $optio
     foreach ($records as $line => $record) {
       $summary['total']++;
       $notes = $record['warnings'];
+      if (!$record['problems']) {
+        foreach ($record['unknown'] as $target => $cell) {
+          $simple = _drop_crm_import_list_key($cell);
+          if (!isset($summary['unknown'][$target][$simple])) {
+            $summary['unknown'][$target][$simple] = array('text' => $cell, 'rows' => 0);
+          }
+          $summary['unknown'][$target][$simple]['rows']++;
+        }
+      }
       if ($record['problems']) {
         $status = 'error';
         $reason = implode(' ', $record['problems']);
@@ -1008,6 +1169,7 @@ function drop_crm_import_batch_op($import_id, $path, $delimiter, $offset, $limit
   }
   $state = &$context['results']['state'];
 
+  $options = drop_crm_import_options_with_lists($options);
   $rows = drop_crm_import_read_rows($path, $delimiter, $offset, $limit);
   foreach ($rows as $line => $row) {
     $record = drop_crm_import_build_record($row, $mapping, $options);
@@ -1373,6 +1535,34 @@ function _drop_crm_import_form_preview($form, &$form_state) {
     );
   }
 
+  // Values in a Prefix, Suffix or Gender column that are not on the field's
+  // list of choices. Offer to add them; otherwise they are left out.
+  if (!empty($summary['unknown'])) {
+    $list_labels = array(
+      'prefix' => t('Name prefix'),
+      'suffix' => t('Name suffix'),
+      'gender' => t('Gender'),
+    );
+    $form['add_values'] = array(
+      '#type' => 'container',
+      '#tree' => TRUE,
+      '#weight' => 1,
+      '#attributes' => array('class' => array('crm-import-add-values')),
+    );
+    foreach ($summary['unknown'] as $target => $found) {
+      $parts = array();
+      foreach ($found as $item) {
+        $parts[] = check_plain($item['text']) . ' (' . format_plural($item['rows'], '1 row', '@count rows') . ')';
+      }
+      $form['add_values'][$target] = array(
+        '#type' => 'checkbox',
+        '#title' => t('Add these to the @field choices: !values', array('@field' => $list_labels[$target], '!values' => implode(', ', $parts))),
+        '#default_value' => 1,
+        '#description' => t('They are not on the list yet. If you leave this off, those rows are imported without a @field.', array('@field' => backdrop_strtolower($list_labels[$target]))),
+      );
+    }
+  }
+
   $extras = array();
   if ($options['tags']) {
     $extras[] = t('Tags added to every contact: @tags', array('@tags' => implode(', ', $options['tags'])));
@@ -1518,8 +1708,23 @@ function drop_crm_import_form_submit($form, &$form_state) {
     return;
   }
 
-  // Preview: start the import.
+  // Preview: start the import. Values the person chose to add go on the
+  // lists first, so the rows that use them are recognized.
   $storage = $form_state['storage'];
+  if (!empty($form_state['values']['add_values'])) {
+    foreach ($form_state['values']['add_values'] as $target => $add) {
+      if ($add && !empty($storage['summary']['unknown'][$target])) {
+        $texts = array();
+        foreach ($storage['summary']['unknown'][$target] as $item) {
+          $texts[] = $item['text'];
+        }
+        $count = drop_crm_import_add_list_values($target, $texts);
+        if ($count) {
+          backdrop_set_message(format_plural($count, 'Added 1 value to the choices.', 'Added @count values to the choices.'));
+        }
+      }
+    }
+  }
   $import_id = drop_crm_import_start($storage['filename'], $storage['path'], $storage['delimiter'], $storage['headers'], $storage['total'], $storage['mapping'], $storage['options']);
   $form_state['storage'] = array();
   $form_state['redirect'] = 'drop/crm/import/' . $import_id;
@@ -1781,7 +1986,7 @@ function drop_crm_import_undo_form($form, &$form_state, $import_id) {
     $form,
     t('Remove the @count contacts created from @file?', array('@count' => number_format($counts['created']), '@file' => $import->filename)),
     'drop/crm/import/' . $import->import_id,
-    t('They are deleted with their email addresses, phone numbers and addresses, and so are the organizations this import created if nothing else uses them. Contacts that were already in the CRM are not touched. Tags and groups the import created stay. This cannot be undone.'),
+    t('They are deleted with their email addresses, phone numbers and addresses, and so are the organizations this import created if nothing else uses them. Contacts that were already in the CRM are not touched. Tags and groups the import created, and choices it added to the Name prefix, Name suffix or Gender lists, stay. This cannot be undone.'),
     t('Remove them'),
     t('Cancel')
   );

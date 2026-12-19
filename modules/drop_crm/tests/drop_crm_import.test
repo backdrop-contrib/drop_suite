@@ -48,6 +48,45 @@ class DropCrmImportParsingTest extends BackdropWebTestCase {
   }
 
   /**
+   * Salutation, suffix and gender columns are recognized and matched leniently
+   * against the select lists' choices.
+   */
+  public function testListFields() {
+    $map = drop_crm_import_guess_mapping(array('Salutation', 'First', 'Last', 'Suffix', 'Sex', 'Title'));
+    $this->assertEqual($map[0], 'prefix', '"Salutation" is the name prefix.');
+    $this->assertEqual($map[3], 'suffix', '"Suffix" is the name suffix.');
+    $this->assertEqual($map[4], 'gender', '"Sex" is the gender.');
+    $this->assertEqual($map[5], 'job_title', '"Title" stays the job title.');
+
+    $lookups = drop_crm_import_list_lookups();
+    $this->assertEqual($lookups['prefix']['mr'], 'Mr.', 'The prefix choices are read from the field.');
+    $this->assertEqual($lookups['gender']['female'], 'female', 'A gender is matched by its label or its key.');
+    $this->assertEqual($lookups['gender']['f'], 'female', '"F" means female.');
+
+    $mapping = array(0 => 'prefix', 1 => 'first', 2 => 'last', 3 => 'suffix', 4 => 'gender');
+    $options = array('lists' => $lookups);
+    $record = drop_crm_import_build_record(array('MRS', 'Ann', 'Lee', 'jr', 'F'), $mapping, $options);
+    $this->assertEqual($record['prefix'] . '|' . $record['suffix'] . '|' . $record['gender'], 'Mrs.|Jr.|female', 'Values are matched ignoring case and punctuation.');
+    $this->assertEqual(count($record['warnings']), 0, 'There are no warnings for values on the lists.');
+
+    $record = drop_crm_import_build_record(array('Rev.', 'Ann', 'Lee', '', 'Female'), $mapping, $options);
+    $this->assertEqual($record['prefix'], '', 'A prefix that is not on the list is left out.');
+    $this->assertEqual($record['unknown'], array('prefix' => 'Rev.'), 'It is reported as not on the list.');
+    $this->assertEqual($record['gender'], 'female', 'A gender is matched by its label.');
+    $this->assertEqual(count($record['warnings']), 1, 'There is a warning for the unknown prefix.');
+
+    // Organizations have no prefix, suffix or gender.
+    $record = drop_crm_import_build_record(array('Dr.', 'Acme', '', '', 'male'), $mapping + array(1 => 'name'), array('kind' => 'crm_organization', 'lists' => $lookups));
+    $this->assertEqual($record['prefix'] . $record['gender'], '', 'An organization ignores them.');
+
+    // Adding values changes the list, and never an existing choice.
+    $this->assertEqual(drop_crm_import_add_list_values('prefix', array('Rev.', 'mr', 'Prof.')), 2, 'Two new prefixes added; "mr" was already there.');
+    $lookups = drop_crm_import_list_lookups();
+    $this->assertEqual($lookups['prefix']['rev'], 'Rev.', 'The new prefix is recognized.');
+    $this->assertEqual($lookups['prefix']['mr'], 'Mr.', 'The existing prefix is unchanged.');
+  }
+
+  /**
    * Full names are split into first, middle and last.
    */
   public function testSplitName() {
@@ -322,6 +361,65 @@ class DropCrmImportFlowTest extends BackdropWebTestCase {
 
     $this->backdropGet('drop/crm/import/' . $import_id . '/undo');
     $this->assertText('already undone', 'Undo cannot be run twice.');
+  }
+
+  /**
+   * Prefix, suffix and gender columns: matched to the choices, and values that
+   * are not on a list can be added from the preview.
+   */
+  public function testPrefixSuffixGender() {
+    $csv = "Salutation,First,Last,Suffix,Gender\n"
+      . "mr,Al,Ames,Jr,M\n"
+      . "Rev.,Bea,Bell,,Female\n"
+      . "Rev.,Cy,Cole,,Other\n"
+      . "Prof,Di,Dunn,III,Nonbinary\n";
+
+    // Add the new values.
+    $this->backdropLogin($this->importer);
+    $this->uploadCsv($csv);
+    $this->assertOptionSelected('edit-map-0', 'prefix', '"Salutation" was matched to the name prefix.');
+    $this->assertOptionSelected('edit-map-3', 'suffix', '"Suffix" was matched to the name suffix.');
+    $this->assertOptionSelected('edit-map-4', 'gender', '"Gender" was matched to the gender.');
+    $this->backdropPost(NULL, array(), t('Preview'));
+    $this->assertText('Add these to the Name prefix choices', 'The preview offers to add the new prefixes.');
+    $this->assertText('Rev. (2 rows)', 'It says how many rows use each new value.');
+    $this->assertText('Add these to the Gender choices', 'The preview offers to add the new gender.');
+    $this->assertFieldChecked('edit-add-values-prefix', 'Adding is on by default.');
+    $this->backdropPost(NULL, array(), t('Import 4 contacts'));
+    $this->assertText('4 contacts created', 'All four were imported.');
+
+    $load = function ($first) {
+      $cid = (int) db_query('SELECT cid FROM {crm_contact} WHERE name LIKE :n', array(':n' => $first . ' %'))->fetchField();
+      return entity_load('crm_contact', $cid);
+    };
+    $al = $load('Al');
+    $this->assertEqual($al->field_crm_name_prefix[LANGUAGE_NONE][0]['value'], 'Mr.', '"mr" became Mr.');
+    $this->assertEqual($al->field_crm_name_suffix[LANGUAGE_NONE][0]['value'], 'Jr.', '"Jr" became Jr.');
+    $this->assertEqual($al->field_crm_gender[LANGUAGE_NONE][0]['value'], 'male', '"M" became male.');
+    $bea = $load('Bea');
+    $this->assertEqual($bea->field_crm_name_prefix[LANGUAGE_NONE][0]['value'], 'Rev.', 'The new prefix was added and saved.');
+    $this->assertEqual($bea->field_crm_gender[LANGUAGE_NONE][0]['value'], 'female', '"Female" became female.');
+    $di = $load('Di');
+    $this->assertEqual($di->field_crm_name_prefix[LANGUAGE_NONE][0]['value'], 'Prof', 'A second new prefix was added.');
+    $this->assertEqual($di->field_crm_gender[LANGUAGE_NONE][0]['value'], 'Nonbinary', 'A new gender was added.');
+    field_info_cache_clear();
+    $field = field_info_field('field_crm_name_prefix');
+    $this->assertTrue(isset($field['settings']['allowed_values']['Rev.']) && isset($field['settings']['allowed_values']['Mr.']), 'The list has the new choice and keeps the old ones.');
+
+    // Leave them off: the rows import without the unknown values.
+    $csv = "Salutation,First,Last\nHon.,Ed,Eaves\nDr.,Flo,Fox\n";
+    $this->uploadCsv($csv);
+    $this->backdropPost(NULL, array(), t('Preview'));
+    $this->assertText('Add these to the Name prefix choices', 'The preview offers to add Hon.');
+    $this->backdropPost(NULL, array('add_values[prefix]' => FALSE), t('Import 2 contacts'));
+    $ed = $load('Ed');
+    $this->assertTrue(empty($ed->field_crm_name_prefix), 'With adding off, the unknown prefix is left out.');
+    $flo = $load('Flo');
+    $this->assertEqual($flo->field_crm_name_prefix[LANGUAGE_NONE][0]['value'], 'Dr.', 'A known prefix is still saved.');
+    $this->assertText('not in the list of choices', 'The results page tells which row lost its prefix.');
+    field_info_cache_clear();
+    $field = field_info_field('field_crm_name_prefix');
+    $this->assertFalse(isset($field['settings']['allowed_values']['Hon.']), 'Nothing was added to the list.');
   }
 
   /**
