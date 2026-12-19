@@ -325,7 +325,7 @@ a.drop-section-add {
   border-color: var(--drop-nav-text, #ffffff);
 }
 
-/* "Customize menu" (Site Architects only): in the top bar a quiet gear, with
+/* "Customize menu" (Site Architects only): in the top bar a quiet icon, with
  * its name kept for screen readers and the tooltip; the side rail shows the
  * name (see layout--drop-app.css). */
 .drop-nav a.drop-nav-customize {

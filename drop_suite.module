@@ -680,7 +680,7 @@ function _drop_suite_render_nav() {
     if (_drop_suite_nav_is_active('drop/settings/navigation', $path)) {
       $classes[] = 'drop-nav-active';
     }
-    $customize_icon = function_exists('icon') ? icon('gear', array(
+    $customize_icon = function_exists('icon') ? icon('sliders', array(
       'attributes' => array('width' => 16, 'height' => 16, 'class' => array('drop-nav-icon-svg')),
     )) : '';
     $items_html .= '<a href="' . url('drop/settings/navigation') . '" class="' . implode(' ', $classes) . '" title="' . check_plain(t('Reorder, rename, hide or add links in this menu')) . '">'

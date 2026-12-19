@@ -348,6 +348,16 @@ html.drop-sidebar-collapsed .layout--drop-app .drop-app-toggle--sidebar .drop-ap
   clip: auto;
 }
 
+/* Collapsed rail: icon only, like the other items (the rule above would
+ * otherwise win and show the label). */
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-nav a.drop-nav-customize .drop-nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(1px, 1px, 1px, 1px);
+}
+
 /* The Add menu opens to the right of the rail, not off the left edge. */
 .drop-app--side .l-rail .drop-quickadd__list {
   left: 0;
