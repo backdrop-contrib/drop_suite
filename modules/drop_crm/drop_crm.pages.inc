@@ -228,7 +228,7 @@ function drop_crm_contact_view(CrmContact $contact) {
       array('attributes' => array('class' => array('drop-section-add')),
             'query'      => array('contact' => $contact->cid)));
   }
-  $add_links_html = '<span class="crm-section-add-group">' . implode(' ', $add_links) . '</span>';
+  $add_links_html = '<span class="drop-section-add-group">' . implode(' ', $add_links) . '</span>';
 
   $output['contact_methods'] = array(
     '#weight' => isset($display['contact_methods']['weight']) ? $display['contact_methods']['weight'] : 10,

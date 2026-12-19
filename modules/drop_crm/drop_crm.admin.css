@@ -162,87 +162,6 @@ a.crm-hero-tag:hover {
   text-decoration: none;
 }
 
-/* ---------------------------------------------------------------------------
-   Contact view — section accordions
-   --------------------------------------------------------------------------- */
-
-.crm-section-accordion {
-  border: none;
-  border-radius: 0;
-  margin-bottom: 0.25rem;
-  background: transparent;
-}
-
-.crm-section-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.5em 0;
-  background: transparent;
-  border-bottom: 2px solid #e2e8f0;
-  border-radius: 0;
-  cursor: pointer;
-  user-select: none;
-  list-style: none;
-  gap: 0.75rem;
-}
-
-.crm-section-accordion[open] > .crm-section-summary {
-  border-bottom: 2px solid #cbd5e1;
-  border-radius: 0;
-}
-
-.crm-section-summary::-webkit-details-marker {
-  display: none;
-}
-
-.crm-section-title {
-  font-weight: 700;
-  font-size: 0.95em;
-  color: #222;
-  flex: 1;
-}
-
-/* Disclosure arrow via CSS. The resets (position through transform) undo the
-   triangle some themes draw on details > summary::before (Opera does), so the
-   two never merge into one broken arrow. */
-.crm-section-summary::before {
-  content: '\25B6';
-  position: static;
-  inset: auto;
-  width: auto;
-  height: auto;
-  border: 0;
-  transform: none;
-  font-size: 0.65em;
-  color: #888;
-  flex-shrink: 0;
-  transition: transform 0.15s;
-}
-
-.crm-section-accordion[open] > .crm-section-summary::before {
-  transform: rotate(90deg);
-}
-
-.crm-section-add-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  font-size: 0.82em;
-}
-
-.crm-section-add-group a,
-.crm-section-summary a.drop-section-add {
-  color: var(--drop-primary, #1565c0);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.crm-section-add-group a:hover,
-.crm-section-summary a.drop-section-add:hover {
-  text-decoration: underline;
-}
-
 /* Contact methods compact table */
 .crm-methods-table {
   width: 100%;
@@ -302,10 +221,6 @@ a.crm-method-edit-link:hover {
   text-decoration: underline;
 }
 
-.crm-section-body {
-  padding: 0.5rem 0;
-}
-
 /* Inline tags at bottom of contact view */
 .crm-tags-inline {
   margin-top: 1rem;
@@ -336,11 +251,6 @@ a.crm-method-edit-link:hover {
   font-style: italic;
   color: #64748b;
   margin: 0.25em 0;
-}
-
-.crm-section-body > .views-element-container,
-.crm-section-body > table {
-  margin-top: 0;
 }
 
 /* Search/filter form on list pages */
