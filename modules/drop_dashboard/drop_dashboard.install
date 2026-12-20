@@ -33,7 +33,7 @@ function drop_dashboard_install() {
  *
  * The layout has the standard Drop Suite app chrome (from drop_suite) and
  * the page itself in the content region. Blocks from modules that are on
- * (the Tickets work summary and milestone progress) go above it. Site
+ * (Tickets: notifications, my tickets, work summary and milestone progress) go above it. Site
  * Architects add, remove and reorder blocks in the Layout UI. An existing
  * layout is never touched, so it keeps what a Site Architect did to it.
  * Idempotent; called from drop_dashboard_install() and
@@ -51,6 +51,8 @@ function _drop_dashboard_ensure_layout() {
 
   $blocks = array();
   if (module_exists('droptickets')) {
+    $blocks[] = 'droptickets:notifications';
+    $blocks[] = 'droptickets:my_tickets';
     $blocks[] = 'droptickets:overview_summary';
     $blocks[] = 'droptickets:milestone_progress';
   }

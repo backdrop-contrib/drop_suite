@@ -172,40 +172,8 @@ function drop_dashboard_daily_list() {
     }
   }
 
-  // ---- DropTickets: tickets assigned to current user, not done -----------
-  if (module_exists('droptickets')) {
-    module_load_include('inc', 'droptickets', 'droptickets.pages');
-    $active_statuses = droptickets_active_statuses();
-
-    $tkt_q = db_select('drop_ticket', 't')
-      ->addTag('drop_ticket_access')
-      ->fields('t')
-      ->condition('t.assignee_uid', $user->uid)
-      ->condition('t.status', $active_statuses, 'IN')
-      ->orderBy('t.priority', 'DESC')
-      ->orderBy('t.created', 'ASC');
-
-    $tkt_results = $tkt_q->execute()->fetchAllAssoc('tid');
-
-    if ($tkt_results) {
-      $tickets = entity_load('drop_ticket', array_keys($tkt_results));
-      foreach ($tickets as $tid => $ticket) {
-        $overdue = !$is_preview && $ticket->due_date && ($ticket->due_date < $today_start);
-        $due_today = $ticket->due_date && ($ticket->due_date >= $today_start) && ($ticket->due_date <= $today_end);
-        $items[] = array(
-          'type'      => 'ticket',
-          'label'     => droptickets_ticket_label($ticket) . ': ' . $ticket->title,
-          'due'       => $ticket->due_date,
-          'overdue'   => $overdue,
-          'status'    => $ticket->status,
-          'done_url'  => ($is_preview || !user_access('close droptickets')) ? NULL : 'drop/tickets/' . $tid . '/done',
-          'view_url'  => 'drop/tickets/' . $tid,
-          'sort_key'  => $overdue ? 0 : ($due_today ? 1 : 2),
-          'sort_date' => $ticket->due_date ?: PHP_INT_MAX,
-        );
-      }
-    }
-  }
+  // Tickets and notifications are blocks now (droptickets: "My tickets" and
+  // "My notifications"), placed on the drop_dashboard layout.
 
   // ---- Calendar events from DropBridge state (if installed) --------------
   // DropBridge owns the cron that fetches ICS feeds and stores them in
@@ -227,63 +195,6 @@ function drop_dashboard_daily_list() {
       'css' => array(backdrop_get_path('module', 'drop_dashboard') . '/drop_dashboard.css'),
     ),
   );
-
-  // Notifications panel — shown only when the user has unread notifications.
-  if (module_exists('droptickets') && $user->uid) {
-    $unread = db_select('drop_notification', 'n')
-      ->fields('n')
-      ->condition('n.uid', $user->uid)
-      ->condition('n.is_read', 0)
-      ->orderBy('n.created', 'DESC')
-      ->range(0, 10)
-      ->execute()
-      ->fetchAll();
-
-    if ($unread) {
-      $tids = array_unique(array_column((array) $unread, 'tid'));
-      $notif_tickets = entity_load('drop_ticket', $tids);
-
-      $pids = array_filter(array_unique(array_map(function($t) { return $t->pid; }, $notif_tickets)));
-      $notif_projects = $pids ? entity_load('drop_project', $pids) : array();
-
-      $actor_uids = array_unique(array_column((array) $unread, 'actor_uid'));
-      $actors = $actor_uids ? user_load_multiple($actor_uids) : array();
-
-      $type_labels = array(
-        'assigned'  => t('assigned to you'),
-        'commented' => t('new comment'),
-        'updated'   => t('updated'),
-      );
-
-      $items_html = '';
-      foreach ($unread as $n) {
-        if (!isset($notif_tickets[$n->tid])) { continue; }
-        $nt      = $notif_tickets[$n->tid];
-        $np      = isset($notif_projects[$nt->pid]) ? $notif_projects[$nt->pid] : NULL;
-        $nlabel  = droptickets_ticket_label($nt, $np);
-        $actor   = isset($actors[$n->actor_uid]) ? check_plain($actors[$n->actor_uid]->name) : '';
-        $type    = isset($type_labels[$n->type]) ? $type_labels[$n->type] : check_plain($n->type);
-        $date    = format_date($n->created, 'custom', 'M j');
-
-        $items_html .= '<li class="dropbridge-notif-item">';
-        $items_html .= l('<span class="dropbridge-notif-label">' . check_plain($nlabel) . '</span> ' . check_plain($nt->title), 'drop/tickets/' . $n->tid, array('html' => TRUE));
-        $items_html .= ' <span class="dropbridge-notif-meta">' . $type . ($actor ? ' · ' . $actor : '') . ' · ' . $date . '</span>';
-        $items_html .= '</li>';
-      }
-
-      $count = count($unread);
-      $heading = format_plural($count, '1 unread notification', '@count unread notifications');
-      $all_link = l(t('View all'), 'drop/notifications');
-
-      $output['notifications'] = array(
-        '#markup' => '<details class="dropbridge-notifications">'
-          . '<summary class="dropbridge-notifications-header"><strong>' . $heading . '</strong>' . $all_link . '</summary>'
-          . '<ul class="dropbridge-notifications-list">' . $items_html . '</ul>'
-          . '</details>',
-        '#weight' => -10,
-      );
-    }
-  }
 
   $output['daily_list'] = array(
     '#theme'        => 'drop_dashboard_daily_list',
@@ -399,8 +310,8 @@ function _drop_dashboard_sort_items($a, $b) {
 /**
  * Theme function: render the unified daily list as a grouped grid.
  *
- * Calendar events appear full-width at the top. Goals, Tasks, CRM Activities,
- * and Tickets appear in a responsive grid below, each in their own card.
+ * Calendar events appear full-width at the top. Goals, Tasks and CRM Activities
+ * appear in a responsive grid below, each in their own card.
  * Empty sections are omitted.
  *
  * @param array $variables
@@ -465,7 +376,6 @@ function theme_drop_dashboard_daily_list($variables) {
       'goal'     => array('label' => t('Goals'),      'add_url' => 'drop/goals/manage/add'),
       'task'     => array('label' => t('Tasks'),      'add_url' => 'drop/tasks/add'),
       'activity' => array('label' => t('Activities'), 'add_url' => 'drop/crm/activities/add'),
-      'ticket'   => array('label' => t('Tickets'),    'add_url' => 'drop/tickets/add'),
     );
     foreach ($groups as $type => $info) {
       $groups[$type]['items'] = array();
@@ -481,7 +391,7 @@ function theme_drop_dashboard_daily_list($variables) {
       $html .= _drop_dashboard_render_section('event', $groups['event']['label'], $groups['event']['items'], NULL);
     }
 
-    $action_types = array('goal', 'task', 'activity', 'ticket');
+    $action_types = array('goal', 'task', 'activity');
     $action_html  = '';
     foreach ($action_types as $type) {
       if (!empty($groups[$type]['items'])) {
@@ -535,7 +445,7 @@ function theme_drop_dashboard_daily_list($variables) {
  * Renders a single grouped section card for the daily list grid.
  *
  * @param string $type
- *   Item type: 'event', 'goal', 'task', 'activity', or 'ticket'.
+ *   Item type: 'event', 'goal', 'task' or 'activity'.
  * @param string $label
  *   Human-readable section heading.
  * @param array $items
@@ -597,13 +507,6 @@ function _drop_dashboard_render_section($type, $label, array $items, $add_url) {
       else {
         $html .= '<span class="dropbridge-item-meta">' . check_plain($due_label) . '</span>';
       }
-    }
-
-    if ($type === 'ticket' && !empty($item['status'])) {
-      $status_options = function_exists('droptickets_status_options') ? droptickets_status_options() : array();
-      $status_label = isset($status_options[$item['status']]) ? $status_options[$item['status']] : $item['status'];
-      $html .= '<span class="dropbridge-item-meta dropbridge-item-status drop-ticket-status--' . check_plain($item['status']) . '">'
-        . check_plain($status_label) . '</span>';
     }
 
     if ($type === 'event' && !empty($item['calendar_label'])) {
