@@ -789,3 +789,37 @@ class DropSuiteNavCustomizeLinkTest extends BackdropWebTestCase {
   }
 
 }
+
+/**
+ * Tests that every configuration file Drop Suite modules ship is owned by a
+ * module, so configuration sync can import and delete it.
+ */
+class DropSuiteConfigInfoTest extends BackdropWebTestCase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop Suite config ownership',
+      'description' => 'Every config file shipped by Drop Suite modules is claimed through hook_config_info(), so config sync accepts it.',
+      'group'       => 'Drop Suite',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp(array('drop_suite', 'drop_crm', 'drop_crm_user', 'drop_docs', 'drop_files', 'drop_help'));
+  }
+
+  /**
+   * Each config file in an enabled module's config folder has an owner.
+   */
+  public function testConfigFilesAreOwned() {
+    foreach (array('drop_suite', 'drop_crm', 'drop_crm_user', 'drop_docs', 'drop_files', 'drop_help') as $module) {
+      $dir = backdrop_get_path('module', $module) . '/config';
+      foreach (file_scan_directory($dir, '/\.json$/') as $file) {
+        $this->assertTrue(config_get_info($file->name) !== FALSE, format_string('@module: config "@name" is owned by a module.', array('@module' => $module, '@name' => $file->name)));
+      }
+    }
+    // Settings saved only from a form, with no file shipped.
+    $this->assertTrue(config_get_info('drop_suite.navigation') !== FALSE, 'drop_suite.navigation is owned.');
+  }
+
+}

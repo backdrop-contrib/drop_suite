@@ -20,6 +20,17 @@ define('DROP_PAY_MANUAL', 'manual');
 // ---------------------------------------------------------------------------
 
 /**
+ * Implements hook_config_info().
+ */
+function drop_pay_config_info() {
+  $prefixes['drop_pay.settings'] = array(
+    'label' => t('Drop Pay settings'),
+    'group' => t('Drop Suite'),
+  );
+  return $prefixes;
+}
+
+/**
  * Implements hook_autoload_info().
  */
 function drop_pay_autoload_info() {

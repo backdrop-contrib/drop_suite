@@ -21,7 +21,7 @@
 function drop_help_config_info() {
   $prefixes['drop_help.settings'] = array(
     'label' => t('Drop Help settings'),
-    'group' => t('Configuration'),
+    'group' => t('Drop Suite'),
   );
   return $prefixes;
 }

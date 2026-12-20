@@ -15,6 +15,17 @@
 // ---------------------------------------------------------------------------
 
 /**
+ * Implements hook_config_info().
+ */
+function drop_crm_user_config_info() {
+  $prefixes['drop_crm_user.settings'] = array(
+    'label' => t('Drop CRM people settings'),
+    'group' => t('Drop Suite'),
+  );
+  return $prefixes;
+}
+
+/**
  * Implements hook_menu().
  */
 function drop_crm_user_menu() {
