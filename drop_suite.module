@@ -29,6 +29,25 @@
  */
 
 /**
+ * Implements hook_config_info().
+ */
+function drop_suite_config_info() {
+  $prefixes['drop_suite.navigation'] = array(
+    'label' => t('Drop Suite navigation'),
+    'group' => t('Drop Suite'),
+  );
+  $prefixes['drop_suite.quick_add'] = array(
+    'label' => t('Drop Suite Add menu'),
+    'group' => t('Drop Suite'),
+  );
+  $prefixes['drop_suite.settings'] = array(
+    'label' => t('Drop Suite settings'),
+    'group' => t('Drop Suite'),
+  );
+  return $prefixes;
+}
+
+/**
  * Implements hook_preprocess_layout().
  *
  * On most Drop admin pages: suppresses Backdrop's hardcoded $action_links

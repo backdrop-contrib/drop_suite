@@ -24,6 +24,17 @@ if (!defined('DROPCRM_MEMBERSHIP_STATUS_LAPSED')) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Implements hook_config_info().
+ */
+function drop_crm_membership_config_info() {
+  $prefixes['drop_crm_membership.settings'] = array(
+    'label' => t('Drop CRM membership settings'),
+    'group' => t('Drop Suite'),
+  );
+  return $prefixes;
+}
+
+/**
  * Implements hook_init().
  *
  * Loads the module's CSS on every page so the status badges, summary

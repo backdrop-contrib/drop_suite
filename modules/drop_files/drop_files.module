@@ -31,6 +31,17 @@ function drop_files_display_name($variant = 'plural') {
 }
 
 /**
+ * Implements hook_config_info().
+ */
+function drop_files_config_info() {
+  $prefixes['drop_files.settings'] = array(
+    'label' => t('Drop Files settings'),
+    'group' => t('Drop Suite'),
+  );
+  return $prefixes;
+}
+
+/**
  * Implements hook_permission().
  */
 function drop_files_permission() {

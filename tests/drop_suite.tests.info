@@ -39,3 +39,9 @@ name = Drop Suite customize menu link
 description = Site Architects get a "Customize menu" link in the nav; others do not; Drop Help explains the settings page.
 group = Drop Suite
 file = drop_suite.test
+
+[DropSuiteConfigInfoTest]
+name = Drop Suite config ownership
+description = Every config file shipped by Drop Suite modules is claimed through hook_config_info(), so config sync accepts it.
+group = Drop Suite
+file = drop_suite.test

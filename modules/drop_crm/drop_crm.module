@@ -21,6 +21,17 @@ define('DROP_CRM_CLIENT_STALE_DAYS', 5);
 // ---------------------------------------------------------------------------
 
 /**
+ * Implements hook_config_info().
+ */
+function drop_crm_config_info() {
+  $prefixes['drop_crm.settings'] = array(
+    'label' => t('Drop CRM settings'),
+    'group' => t('Drop Suite'),
+  );
+  return $prefixes;
+}
+
+/**
  * Implements hook_autoload_info().
  */
 function drop_crm_autoload_info() {
