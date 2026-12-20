@@ -49,17 +49,27 @@ function _drop_dashboard_ensure_layout() {
   module_load_install('drop_suite');
   $layout = _drop_suite_setup_app_layout('drop_dashboard', 'Drop Suite dashboard', 'The landing page at /drop. Add, remove and reorder its blocks here.', 'drop');
 
-  // Summary across the top, then two even columns: the person's own work on
-  // the left; the calendar and the organisation's progress on the right.
+  // Summary across the top, then up to three even columns: tickets and
+  // notifications, then tasks and activities, then the calendar and the
+  // organisation's progress. A column with no blocks drops out. Order within
+  // a region follows this list.
   $blocks = array();
-  if (module_exists('dropbridge')) {
-    $blocks['dropbridge:calendar'] = 'column_2';
-  }
   if (module_exists('droptickets')) {
     $blocks['droptickets:overview_summary'] = 'summary';
     $blocks['droptickets:notifications'] = 'column_1';
     $blocks['droptickets:my_tickets'] = 'column_1';
-    $blocks['droptickets:milestone_progress'] = 'column_2';
+  }
+  if (module_exists('droptasks')) {
+    $blocks['droptasks:my_tasks'] = 'column_2';
+  }
+  if (module_exists('drop_crm')) {
+    $blocks['drop_crm:my_activities'] = 'column_2';
+  }
+  if (module_exists('dropbridge')) {
+    $blocks['dropbridge:calendar'] = 'column_3';
+  }
+  if (module_exists('droptickets')) {
+    $blocks['droptickets:milestone_progress'] = 'column_3';
   }
   foreach ($blocks as $plugin => $region) {
     _drop_suite_ensure_block_in_region($layout, $plugin, $region);

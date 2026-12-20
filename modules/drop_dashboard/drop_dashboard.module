@@ -1,7 +1,7 @@
 <?php
 /**
  * @file
- * Drop Dashboard — unified daily to-do list at /drop.
+ * Drop Dashboard — the landing page at /drop, a layout of blocks.
  */
 
 /**
@@ -11,7 +11,7 @@ function drop_dashboard_permission() {
   return array(
     'access drop_dashboard' => array(
       'title'       => t('Access Drop dashboard'),
-      'description' => t('View and act on the unified daily to-do list at /drop.'),
+      'description' => t('View the dashboard at /drop.'),
     ),
   );
 }
@@ -24,7 +24,7 @@ function drop_dashboard_menu() {
 
   $items['drop'] = array(
     'title'            => 'Drop Suite',
-    'page callback'    => 'drop_dashboard_daily_list',
+    'page callback'    => 'drop_dashboard_page',
     'access callback'  => 'user_access',
     'access arguments' => array('access drop_dashboard'),
     'file'             => 'drop_dashboard.pages.inc',
@@ -32,18 +32,6 @@ function drop_dashboard_menu() {
   );
 
   return $items;
-}
-
-/**
- * Implements hook_theme().
- */
-function drop_dashboard_theme() {
-  return array(
-    'drop_dashboard_daily_list' => array(
-      'variables' => array('items' => array(), 'preview_date' => NULL, 'is_past' => FALSE),
-      'file'      => 'drop_dashboard.pages.inc',
-    ),
-  );
 }
 
 /**

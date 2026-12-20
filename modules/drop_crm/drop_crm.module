@@ -2643,3 +2643,103 @@ function drop_crm_drop_quick_add_links() {
     ),
   );
 }
+
+/**
+ * Implements hook_block_info().
+ */
+function drop_crm_block_info() {
+  $blocks['my_activities'] = array(
+    'info'        => t('CRM: my activities'),
+    'description' => t('Planned activities the person viewing the page created, due today or overdue.'),
+  );
+  return $blocks;
+}
+
+/**
+ * Implements hook_block_configure().
+ */
+function drop_crm_block_configure($delta = '', $settings = array()) {
+  $form = array();
+  if ($delta === 'my_activities') {
+    $form['limit'] = array(
+      '#type'          => 'number',
+      '#title'         => t('Activities to show'),
+      '#description'   => t('The block links to the full list when there are more. 0 shows them all.'),
+      '#min'           => 0,
+      '#max'           => 100,
+      '#default_value' => isset($settings['limit']) ? (int) $settings['limit'] : 10,
+    );
+  }
+  return $form;
+}
+
+/**
+ * Implements hook_block_view().
+ */
+function drop_crm_block_view($delta = '', $settings = array()) {
+  if ($delta === 'my_activities' && user_access('access crm')) {
+    return array(
+      'subject' => t('Activities'),
+      'content' => drop_crm_my_activities_block(isset($settings['limit']) ? (int) $settings['limit'] : 10),
+    );
+  }
+  return array();
+}
+
+/**
+ * Builds the "my activities" block: planned activities due today or earlier.
+ *
+ * Only activities the viewer created: an activity records its creator and has
+ * no assignee, so this is the closest thing to "mine". Activities with no due
+ * date are not listed.
+ *
+ * @param int $limit
+ *   The most activities to list; 0 for all.
+ *
+ * @return array
+ *   Render array.
+ */
+function drop_crm_my_activities_block($limit = 10) {
+  global $user;
+  // Backdrop sets PHP's time zone to the person's (or the site's), so this is
+  // the viewer's today.
+  $today_start = (int) strtotime('today', REQUEST_TIME);
+  $today_end   = $today_start + 86399;
+
+  $query = db_select('crm_activity', 'a')
+    ->fields('a', array('aid'))
+    ->condition('a.status', 'planned')
+    ->condition('a.uid', $user->uid)
+    ->isNotNull('a.due_date')
+    ->condition('a.due_date', $today_end, '<=')
+    ->orderBy('a.due_date', 'ASC');
+  // One more than shown tells whether to link to the full list.
+  if ($limit) {
+    $query->range(0, $limit + 1);
+  }
+  $aids = $query->execute()->fetchCol();
+
+  $has_more = $limit && count($aids) > $limit;
+  if ($has_more) {
+    array_pop($aids);
+  }
+
+  $items = array();
+  foreach (entity_load('crm_activity', $aids) as $aid => $activity) {
+    $items[] = array(
+      'title'    => $activity->subject,
+      'url'      => 'drop/crm/activity/' . $aid,
+      'due'      => $activity->due_date,
+      'overdue'  => $activity->due_date < $today_start,
+      'done_url' => drop_crm_activity_access('update', $activity) ? 'drop/activity/' . $aid . '/done' : NULL,
+    );
+  }
+
+  $build = drop_suite_work_list($items, t('No activities due today.'));
+  if ($has_more) {
+    $build['more'] = array(
+      '#markup' => '<p class="drop-work-more">' . l(t('All activities'), 'drop/crm/activities') . '</p>',
+    );
+  }
+  return $build;
+}

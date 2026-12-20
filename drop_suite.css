@@ -1422,3 +1422,8 @@ ul.action-links li a:focus {
   color: var(--drop-text-muted, #888888);
   font-style: italic;
 }
+
+.drop-work-more {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 0.9em;
+}

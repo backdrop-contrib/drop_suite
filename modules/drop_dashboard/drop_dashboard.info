@@ -1,5 +1,5 @@
 name = Drop Dashboard
-description = Landing page at /drop: a layout of blocks plus a daily list of tasks, CRM activities and calendar events.
+description = The landing page at /drop: a layout of blocks from Drop Tickets, Drop Tasks, Drop CRM and DropBridge, so each person sees their own work and the organisation's progress.
 type = module
 backdrop = 1.x
 dependencies[] = drop_suite
