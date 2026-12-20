@@ -347,6 +347,17 @@ function drop_docs_preprocess_node(&$variables) {
     return;
   }
   $variables['display_submitted'] = FALSE;
+
+  // A way back to the docs list, since the app layout hides the breadcrumb.
+  if ($variables['view_mode'] === 'full' && node_is_page($variables['node'])) {
+    $variables['content']['drop_docs_back'] = array(
+      '#markup' => '<p class="drop-docs-back">' . l(t('← All @name', array('@name' => drop_docs_display_name())), 'drop/docs') . '</p>',
+      '#weight' => -100,
+      '#attached' => array(
+        'css' => array(backdrop_get_path('module', 'drop_docs') . '/drop_docs.css'),
+      ),
+    );
+  }
 }
 
 /**

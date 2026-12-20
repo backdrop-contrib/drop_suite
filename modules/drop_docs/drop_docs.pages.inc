@@ -82,6 +82,12 @@ function _drop_docs_render_book_tree(array $tree) {
     $output .= '<li' . $class_attr . ' data-nid="' . $nid . '">';
     $output .= l($link['link_title'], 'node/' . $nid);
     if ($has_children) {
+      // Tell a folder (a doc with child docs) from a single doc: the icon is
+      // drawn in CSS, the count is real text so it also works without it.
+      $count = count($data['below']);
+      $output .= ' <span class="drop-docs-count">' . format_plural($count, '1 page', '@count pages') . '</span>';
+    }
+    if ($has_children) {
       $output .= _drop_docs_render_book_tree($data['below']);
     }
     $output .= '</li>';
