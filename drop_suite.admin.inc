@@ -525,7 +525,8 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
 
   $form['active'] = array(
     '#type'          => 'checkbox',
-    '#title'         => t('Active (shown in the time entry form)'),
+    '#title'         => t('Active'),
+    '#description'   => t('Uncheck to archive the project: it is no longer offered when choosing a project. Existing tickets and records keep it.'),
     '#default_value' => $is_edit ? $project->active : 1,
     '#weight'        => 50,
   );
