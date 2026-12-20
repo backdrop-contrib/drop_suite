@@ -811,8 +811,34 @@ function _drop_suite_nav_links() {
   if (empty($links)) {
     return array();
   }
-  uasort($links, 'drupal_sort_weight');
+  uasort($links, '_drop_suite_sort_by_weight');
   return $links;
+}
+
+/**
+ * Sorts link definitions by their 'weight' key (a uasort() callback).
+ *
+ * Replaces the Drupal 7 drupal_sort_weight(), which only exists when the Drupal
+ * compatibility layer is on ($settings['backdrop_drupal_compatibility']).
+ * Behaves the same: a missing weight counts as 0, and links with equal weights
+ * keep their original order (backdrop_sort() would break ties by comparing the
+ * whole link, which can reorder the nav).
+ *
+ * @param array $a
+ *   A link definition.
+ * @param array $b
+ *   A link definition.
+ *
+ * @return int
+ *   -1, 0 or 1, as uasort() expects.
+ */
+function _drop_suite_sort_by_weight($a, $b) {
+  $a_weight = (is_array($a) && isset($a['weight'])) ? $a['weight'] : 0;
+  $b_weight = (is_array($b) && isset($b['weight'])) ? $b['weight'] : 0;
+  if ($a_weight == $b_weight) {
+    return 0;
+  }
+  return ($a_weight < $b_weight) ? -1 : 1;
 }
 
 /**
@@ -943,7 +969,7 @@ function _drop_suite_section_nav_links() {
     return $links;
   }
 
-  uasort($links, 'drupal_sort_weight');
+  uasort($links, '_drop_suite_sort_by_weight');
   return $links;
 }
 

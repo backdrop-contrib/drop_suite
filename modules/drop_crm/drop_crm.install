@@ -1568,7 +1568,7 @@ function drop_crm_update_1002() {
  */
 function drop_crm_update_1003() {
   if (!db_table_exists('crm_relationship')) {
-    db_create_table('crm_relationship', drupal_get_schema_unprocessed('drop_crm', 'crm_relationship'));
+    db_create_table('crm_relationship', backdrop_get_schema_unprocessed('drop_crm', 'crm_relationship'));
   }
   module_load_include('inc', 'drop_crm', 'drop_crm.admin');
   $config = config('drop_crm.settings');

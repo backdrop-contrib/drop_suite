@@ -132,7 +132,7 @@ function _drop_suite_quick_add_links() {
   if (empty($links)) {
     return array();
   }
-  uasort($links, 'drupal_sort_weight');
+  uasort($links, '_drop_suite_sort_by_weight');
   return $links;
 }
 

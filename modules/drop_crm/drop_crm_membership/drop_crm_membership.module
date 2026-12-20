@@ -1099,7 +1099,6 @@ function drop_crm_membership_form_drop_crm_settings_form_alter(&$form, &$form_st
       '#default_value' => isset($info['grace_days']) ? $info['grace_days'] : 30,
       '#size'          => 5,
       '#maxlength'     => 4,
-      '#element_validate' => array('element_validate_integer'),
       '#prefix'        => '<td>',
       '#suffix'        => '</td>',
       '#weight'        => $w + 0.3,
@@ -1175,7 +1174,6 @@ function drop_crm_membership_form_drop_crm_settings_form_alter(&$form, &$form_st
     '#title'            => t('Grace days'),
     '#size'             => 5,
     '#default_value'    => 30,
-    '#element_validate' => array('element_validate_integer'),
   );
   $form['memberships']['new_type']['mt_new_dues'] = array(
     '#type'         => 'textfield',
@@ -1202,7 +1200,6 @@ function drop_crm_membership_form_drop_crm_settings_form_alter(&$form, &$form_st
     '#description'   => t('How far ahead the dashboard widget looks for expiring memberships.'),
     '#default_value' => (int) $config->get('expiring_widget_window'),
     '#size'          => 5,
-    '#element_validate' => array('element_validate_integer_positive'),
     '#weight'        => $w + 6,
   );
   $form['memberships']['auto_lapse_after_grace'] = array(
