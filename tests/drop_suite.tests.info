@@ -33,3 +33,9 @@ name = Project access hook
 description = Other modules can allow or deny project operations through hook_drop_project_access(), and the project page's Edit and Delete links follow.
 group = Drop Suite
 file = drop_suite.test
+
+[DropSuiteNavCustomizeLinkTest]
+name = Drop Suite customize menu link
+description = Site Architects get a "Customize menu" link in the nav; others do not; Drop Help explains the settings page.
+group = Drop Suite
+file = drop_suite.test

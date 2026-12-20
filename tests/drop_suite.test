@@ -729,3 +729,63 @@ class DropSuiteProjectAccessHookTest extends BackdropWebTestCase {
   }
 
 }
+
+/**
+ * Tests the "Customize menu" link in the Drop nav and the help for the
+ * navigation settings page.
+ */
+class DropSuiteNavCustomizeLinkTest extends BackdropWebTestCase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop Suite customize menu link',
+      'description' => 'Site Architects get a "Customize menu" link in the nav; others do not; Drop Help explains the settings page.',
+      'group'       => 'Drop Suite',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp(array('drop_suite', 'drop_help'));
+  }
+
+  /**
+   * Site Architects see the link, and it leads to the navigation settings.
+   */
+  public function testLinkForSiteArchitect() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access administration pages'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('drop/settings');
+    $this->assertRaw('class="drop-nav-customize"', 'The Customize menu link is in the nav.');
+    $this->assertRaw('<span class="drop-nav-label">Customize menu</span>', 'The link has a name.');
+    $this->assertLinkByHref(url('drop/settings/navigation'), 0, 'It leads to the navigation settings.');
+    $this->backdropGet('drop/settings/navigation');
+    $this->assertResponse(200);
+    $this->assertRaw('drop-nav-customize drop-nav-active', 'The link is marked active on its own page.');
+  }
+
+  /**
+   * People who cannot change the menu do not see the link.
+   */
+  public function testNoLinkWithoutPermission() {
+    $person = $this->backdropCreateUser(array('access content'));
+    $this->backdropLogin($person);
+    $this->backdropGet('drop');
+    $this->assertNoRaw('drop-nav-customize', 'No Customize menu link without the permission.');
+  }
+
+  /**
+   * Drop Help explains the page and the guide page exists.
+   */
+  public function testHelpAndGuide() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access administration pages'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('drop/settings/navigation');
+    $this->assertRaw('drop-help-panel', 'The help panel shows on the navigation settings page.');
+    $this->assertText('Changes apply to everyone', 'The panel says the order is shared.');
+    $pages = drop_help_guide_pages();
+    $this->assertTrue(isset($pages['suite-customize-menu']), 'The guide page is declared.');
+    $file = backdrop_get_path('module', 'drop_suite') . '/' . $pages['suite-customize-menu']['body'];
+    $this->assertTrue(is_file($file), 'The guide page body exists.');
+  }
+
+}

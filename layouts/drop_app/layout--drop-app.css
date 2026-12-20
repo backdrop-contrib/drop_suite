@@ -331,6 +331,33 @@ html.drop-sidebar-collapsed .layout--drop-app .drop-app-toggle--sidebar .drop-ap
   padding: 0.5rem 0.6rem 0.25rem;
 }
 
+/* "Customize menu": last in the rail, set apart and quieter than the
+ * sections. */
+.drop-app--side .l-rail .drop-nav a.drop-nav-customize {
+  order: 1;
+  margin-top: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.drop-app--side .l-rail .drop-nav a.drop-nav-customize .drop-nav-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+}
+
+/* Collapsed rail: icon only, like the other items (the rule above would
+ * otherwise win and show the label). */
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-nav a.drop-nav-customize .drop-nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(1px, 1px, 1px, 1px);
+}
+
 /* The Add menu opens to the right of the rail, not off the left edge. */
 .drop-app--side .l-rail .drop-quickadd__list {
   left: 0;

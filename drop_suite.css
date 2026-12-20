@@ -419,6 +419,28 @@ a.drop-section-add {
   border-color: var(--drop-nav-text, #ffffff);
 }
 
+/* "Customize menu" (Site Architects only): in the top bar a quiet icon, with
+ * its name kept for screen readers and the tooltip; the side rail shows the
+ * name (see layout--drop-app.css). */
+.drop-nav a.drop-nav-customize {
+  opacity: 0.7;
+}
+
+.drop-nav a.drop-nav-customize:hover,
+.drop-nav a.drop-nav-customize:focus,
+.drop-nav a.drop-nav-customize.drop-nav-active {
+  opacity: 1;
+}
+
+.drop-nav a.drop-nav-customize .drop-nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(1px, 1px, 1px, 1px);
+  white-space: nowrap;
+}
+
 /* Items other modules add on the right (the notification bell) take the bar's
  * text colour. */
 .drop-nav .drop-nav-extras a {
