@@ -127,6 +127,7 @@ function drop_suite_install() {
 
   // Default fields on projects.
   _drop_suite_ensure_project_description();
+  _drop_suite_ensure_meeting_tag();
 
   // Point new Site Architects at the guided setup. Skipped when Drop Start is
   // already enabled (it shows its own prompt) or not part of this install.
@@ -1202,5 +1203,40 @@ function _drop_suite_ensure_project_description() {
         ),
       ),
     ));
+  }
+}
+
+/**
+ * Ensures the shared Drop Tags vocabulary has a "Meeting" term.
+ *
+ * The Meeting agenda lists everything tagged "Meeting". Tags are chosen from
+ * existing terms (new ones are made in the admin UI), so without this a new
+ * site has no Meeting tag to pick until an admin adds it by hand. Creates the
+ * vocabulary with the same definition the task, ticket and CRM modules use if
+ * none of them has yet. Idempotent. Called from drop_suite_install() only:
+ * existing sites add the tag by hand in the admin UI.
+ */
+function _drop_suite_ensure_meeting_tag() {
+  $vocab = taxonomy_vocabulary_machine_name_load('drop_tags');
+  if (!$vocab) {
+    $vocab = new TaxonomyVocabulary(array(
+      'name' => 'Drop Tags',
+      'machine_name' => 'drop_tags',
+      'description' => 'Shared tags used across DropTasks, DropTickets, and other Drop modules.',
+    ));
+    taxonomy_vocabulary_save($vocab);
+  }
+  $exists = db_select('taxonomy_term_data', 't')
+    ->fields('t', array('tid'))
+    ->condition('t.vocabulary', 'drop_tags')
+    ->condition('t.name', 'Meeting')
+    ->execute()
+    ->fetchField();
+  if (!$exists) {
+    $term = new TaxonomyTerm(array(
+      'name' => 'Meeting',
+      'vocabulary' => 'drop_tags',
+    ));
+    taxonomy_term_save($term);
   }
 }
