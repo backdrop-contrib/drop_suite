@@ -3072,6 +3072,10 @@ function drop_suite_palette() {
     'drop-danger'         => array('label' => t('Danger'), 'default' => '#c62828'),
     'drop-nav-bg'         => array('label' => t('Navigation bar background'), 'default' => '#263238'),
     'drop-nav-text'       => array('label' => t('Navigation bar text'), 'default' => '#ffffff'),
+    'drop-accent-green'   => array('label' => t('Accent: green (calendar)'), 'default' => '#2e7d32'),
+    'drop-accent-teal'    => array('label' => t('Accent: teal (tickets)'), 'default' => '#00838f'),
+    'drop-accent-orange'  => array('label' => t('Accent: orange (milestones, activities)'), 'default' => '#e65100'),
+    'drop-accent-purple'  => array('label' => t('Accent: purple (notifications)'), 'default' => '#6a1b9a'),
     'drop-rail-bg'        => array('label' => t('Side menu background'), 'default' => '#f4f5f7'),
     'drop-rail-text'      => array('label' => t('Side menu text'), 'default' => '#2b2f36'),
   );

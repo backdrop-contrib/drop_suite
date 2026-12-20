@@ -60,10 +60,10 @@
   color: #fff;
 }
 
-.dropbridge-section--event    .dropbridge-section-header { background: #2e7d32; }
+.dropbridge-section--event    .dropbridge-section-header { background: var(--drop-accent-green, #2e7d32); }
 .dropbridge-section--task     .dropbridge-section-header { background: var(--drop-primary, #1565c0); }
-.dropbridge-section--activity .dropbridge-section-header { background: #e65100; }
-.dropbridge-section--ticket   .dropbridge-section-header { background: #00838f; }
+.dropbridge-section--activity .dropbridge-section-header { background: var(--drop-accent-orange, #e65100); }
+.dropbridge-section--ticket   .dropbridge-section-header { background: var(--drop-accent-teal, #00838f); }
 
 .dropbridge-section-title {
   font-size: 0.78em;

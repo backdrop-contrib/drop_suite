@@ -342,6 +342,10 @@ in sync):
 | `--drop-success` | #2e7d32 | Completed, success states |
 | `--drop-warning` | #b26a00 | Warnings and attention flags |
 | `--drop-danger` | #c62828 | Errors, destructive actions |
+| `--drop-accent-green` | #2e7d32 | Category accent: calendar |
+| `--drop-accent-teal` | #00838f | Category accent: tickets |
+| `--drop-accent-orange` | #e65100 | Category accent: milestones, CRM activities |
+| `--drop-accent-purple` | #6a1b9a | Category accent: notifications |
 | `--drop-nav-bg` | #263238 | Primary nav bar background (deliberately not the theme's menu colour, so Drop Suite reads as its own section) |
 | `--drop-nav-text` | #ffffff | Primary nav bar text, icons and the active item's pill |
 
@@ -380,6 +384,8 @@ Properties: `--drop-priority-{level}-color`, `-bg`, `-text` (and
 - Overdue: red (#c62828), bg #fff5f5
 - Due soon: orange (#e65100), bg #ffe082
 - Due today: orange (#e65100), bg #fff8e1
+
+**Category accents.** Each kind of work has one accent colour, used for its card title bar on the dashboard (`--drop-card-color`, set per block class) and for the same module's other pages when they want a touch of colour (the calendar page uses green for its day headers). Calendar: green, tickets: teal, milestones and activities: orange, notifications: purple, tasks: the primary colour. Colour marks *which* thing it is, never its state: state uses the meaning colours above (overdue red, success green). Keep colour to title bars, header tints and thin borders; body text stays dark on white. A new module takes an unused accent, or the primary colour, rather than adding one. The one exception to "no raw hex" is the small chips that tell iCal feeds apart on the calendar: they take a colour from a fixed list by the feed's label, because the feeds are the site's own data.
 
 **Accent:**
 - Teal left border on settings cards: `border-left: 3px solid #0891b2`
