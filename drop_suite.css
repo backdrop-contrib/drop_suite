@@ -1370,3 +1370,60 @@ ul.action-links li a:focus {
 .drop-select2-drop .select2-results .select2-result-selectable.select2-selected .select2-result-label {
   font-weight: 600;
 }
+
+
+/* ---------------------------------------------------------------------------
+   Work lists in dashboard blocks (drop_suite_work_list()): "my tasks",
+   "my activities".
+   --------------------------------------------------------------------------- */
+
+.drop-work-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.drop-work-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--drop-border, #e0e0e0);
+}
+
+.drop-work-item:last-child {
+  border-bottom: 0;
+}
+
+.drop-work-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.drop-work-meta {
+  display: inline-flex;
+  gap: 0.6rem;
+  font-size: 0.85em;
+  color: var(--drop-text-muted, #888888);
+}
+
+.drop-work-due--overdue {
+  color: var(--drop-danger, #c62828);
+  font-weight: 600;
+}
+
+.drop-work-done {
+  font-size: 0.85em;
+}
+
+.drop-work-empty {
+  margin: 0.5rem 0;
+  color: var(--drop-text-muted, #888888);
+  font-style: italic;
+}
+
+.drop-work-more {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 0.9em;
+}

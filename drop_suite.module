@@ -2322,6 +2322,55 @@ function drop_suite_layout_info() {
 }
 
 /**
+ * Builds a compact list of work items for a dashboard block.
+ *
+ * Shared by the "my tasks" and "my activities" blocks so they look alike:
+ * a title link, a due date (red when overdue), optional extra text and a
+ * "Mark done" link.
+ *
+ * @param array $items
+ *   Each item has: 'title' (plain text), 'url' (path), 'due' (timestamp or
+ *   empty), 'overdue' (bool), 'meta' (plain text, optional) and 'done_url'
+ *   (path, optional).
+ * @param string $empty
+ *   Text shown when there are no items.
+ *
+ * @return array
+ *   Render array.
+ */
+function drop_suite_work_list(array $items, $empty) {
+  $attached = array(
+    'css' => array(backdrop_get_path('module', 'drop_suite') . '/drop_suite.css'),
+  );
+  if (!$items) {
+    return array(
+      '#markup' => '<p class="drop-work-empty">' . check_plain($empty) . '</p>',
+      '#attached' => $attached,
+    );
+  }
+  $html = '<ul class="drop-work-list">';
+  foreach ($items as $item) {
+    $overdue = !empty($item['overdue']);
+    $meta = '';
+    if (!empty($item['due'])) {
+      $due = format_date($item['due'], 'custom', 'M j');
+      $meta .= '<span class="drop-work-due' . ($overdue ? ' drop-work-due--overdue' : '') . '">'
+        . check_plain($overdue ? t('@date, overdue', array('@date' => $due)) : $due) . '</span>';
+    }
+    if (!empty($item['meta'])) {
+      $meta .= '<span class="drop-work-note">' . check_plain($item['meta']) . '</span>';
+    }
+    $html .= '<li class="drop-work-item' . ($overdue ? ' drop-work-item--overdue' : '') . '">'
+      . '<span class="drop-work-title">' . l($item['title'], $item['url']) . '</span>'
+      . ($meta ? '<span class="drop-work-meta">' . $meta . '</span>' : '')
+      . (!empty($item['done_url']) ? '<span class="drop-work-done">' . l(t('Mark done'), $item['done_url'], array('query' => backdrop_get_destination())) . '</span>' : '')
+      . '</li>';
+  }
+  $html .= '</ul>';
+  return array('#markup' => $html, '#attached' => $attached);
+}
+
+/**
  * Returns where the Drop Suite nav sits in the app layout.
  *
  * @return string
