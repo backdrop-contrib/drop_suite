@@ -151,7 +151,7 @@ class DropCrmContactCRUDTest extends DropCrmTestBase {
       'notes' => '',
       'created' => REQUEST_TIME,
     ))->execute();
-    $section = '//span[contains(@class, "crm-section-title") and normalize-space(.)="Relationships"]';
+    $section = '//span[contains(@class, "drop-section-title") and normalize-space(.)="Relationships"]';
 
     $this->backdropLogin($this->crmUser);
     $this->backdropGet('drop/crm/contact/' . $org->cid);

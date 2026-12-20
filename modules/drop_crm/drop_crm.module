@@ -2509,32 +2509,22 @@ function drop_crm_contact_view_redirect($contact) {
 // ---------------------------------------------------------------------------
 
 /**
- * Returns the opening HTML for an accordion section on the contact view page.
+ * Returns the opening HTML for a collapsible section on an entity page.
  *
- * @param string $title
- *   Section title (plain text, will be escaped).
- * @param string $extra_html
- *   Optional HTML to append inside the <summary> (e.g. add-links).
- * @param bool $open
- *   Whether the section should be expanded by default.
- *
- * @return string
+ * @deprecated Use drop_suite_section_prefix(); this stays so other modules
+ *   that call it keep working.
  */
 function drop_crm_accordion_prefix($title, $extra_html = '', $open = FALSE) {
-  $open_attr = $open ? ' open' : '';
-  return '<details class="crm-section-accordion"' . $open_attr . '>'
-    . '<summary class="crm-section-summary">'
-    . '<span class="crm-section-title">' . check_plain($title) . '</span>'
-    . ($extra_html ? $extra_html : '')
-    . '</summary>'
-    . '<div class="crm-section-body">';
+  return drop_suite_section_prefix($title, $extra_html, $open);
 }
 
 /**
- * Returns the closing HTML for an accordion section on the contact view page.
+ * Returns the closing HTML for drop_crm_accordion_prefix().
+ *
+ * @deprecated Use drop_suite_section_suffix().
  */
 function drop_crm_accordion_suffix() {
-  return '</div></details>';
+  return drop_suite_section_suffix();
 }
 
 /**

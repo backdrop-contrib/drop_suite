@@ -599,7 +599,7 @@ A form embedded in another (an Inline Entity Form) must not repeat the whole chi
 
 ### Current status
 
-_Last checked April 2026. The Person, Organization and Household rows (one shared form, `crm_contact_form()`) were rechecked on 2026-11-28, and the Project row on 2026-12-18; the other rows have not been and may be out of date. Check the code before relying on them._
+_Last checked April 2026. The Person, Organization and Household rows (one shared form, `crm_contact_form()`) were rechecked on 2026-11-28, and the Project row on 2026-12-19 (field rows, monitoring fieldset, trimmed help text); the other rows have not been and may be out of date. Check the code before relying on them._
 
 | Form            | Module       | Breadcrumbs | Layout     | Actions #weight | Cancel | CSS attached |
 |-----------------|--------------|-------------|------------|-----------------|--------|--------------|
@@ -808,6 +808,36 @@ scannable but not always visible. Shared CSS classes live in `drop_suite.css`.
 | Project view: site health        | `drop-details`               | Opens if security update     |
 | Project view: uptime             | `drop-details`               | Opens if site is down        |
 | Monitor dashboard: site list     | `dropmonitor-sites-details`  | Module-specific (pre-pattern)|
+
+## Related lists on entity pages
+
+An entity's view page shows what belongs to it (a person's contact details, affiliations, relationships and activities; a project's members and tickets) as a stack of collapsible sections. Every such list uses the same section, so people learn it once.
+
+```php
+$output['members'] = array(
+  '#weight' => $weight,
+  '#prefix' => drop_suite_section_prefix(t('Members'), $add_link, TRUE, $count),
+  '#suffix' => drop_suite_section_suffix(),
+  'table'   => array('#theme' => 'table', '#header' => ..., '#rows' => ..., '#empty' => ...),
+);
+```
+
+- **Title and count.** A short plural noun in sentence case, with the number of items in the title when the list can be counted ("Tickets (4)", passed as `$count`).
+- **Add link on the right.** One `+ Add thing` link (class `drop-section-add`) in the header, or several inside a `drop-section-add-group` span. Lists that are managed on a page of their own (members) use "Manage members" there, and "+ Add members" while the list is empty.
+- **A compact table inside**, with an `#empty` message that says what to do. Don't invent a different layout (comma-separated names, bare headings) for a list.
+- **Open or collapsed.** Open when the list is what people come to the page for (tickets, members, activities). Collapsed for secondary lists (relationships, memberships). The summary line carries the title and count so people can decide without opening it.
+- **Order.** Set `#weight` from the Manage Display settings (`field_extra_fields_get_display()`), as for any other section on the page.
+- **Help text** goes in one line at the top of the body (`<p class="crm-section-help">`), only when the table isn't self-explanatory.
+- **Code.** `drop_suite_section_prefix()` and `drop_suite_section_suffix()` in `drop_suite.module`; CSS classes `drop-section-accordion`, `-summary`, `-title`, `-count`, `-body`, `-add-group` in `drop_suite.css`. `drop_crm_accordion_prefix()` and `_suffix()` still work but are deprecated: new code calls the Drop Suite functions.
+- **Not for** key/value facts about the entity itself (prefix, contact, website): those stay `drop-meta-row` lines at the top of the page.
+
+### Current status
+
+| Page                        | List                          | Uses the section |
+|-----------------------------|-------------------------------|------------------|
+| Project                     | Members, Tickets              | Yes              |
+| Person, Organization, Household | Contact details, affiliations, relationships, activities, memberships | Yes (through the deprecated Drop CRM wrappers) |
+| Contact (Drop Tickets, Drop Time, Drop Bridge, Drop Newsletter) | Open tickets, projects, bridge links, subscriptions | Yes (through the deprecated Drop CRM wrappers) |
 
 ## Entity View & Display Pattern
 

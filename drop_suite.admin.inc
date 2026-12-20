@@ -339,16 +339,6 @@ function drop_suite_project_view($project) {
     $add_link = l(t('+ New ticket'), 'drop/tickets/add',
       array('query' => array('pid' => $project->pid), 'attributes' => array('class' => array('drop-section-add'))));
 
-    $tickets_weight = isset($display['tickets']['weight']) ? $display['tickets']['weight'] : 20;
-    $output['ticket_tabs'] = array(
-      '#markup' => '<div class="drop-section-header">'
-        . '<h2>' . t('Tickets (@total)', array('@total' => $ticket_count)) . '</h2>'
-        . '<div class="drop-section-add-group">' . $add_link . '</div>'
-        . '</div>'
-        . $filter_form,
-      '#weight' => $tickets_weight,
-    );
-
     if (empty($rows)) {
       $empty = $ticket_count ? t('No tickets match this filter.') : t('No tickets yet.');
       $rows[] = array(
@@ -356,14 +346,23 @@ function drop_suite_project_view($project) {
       );
     }
 
-    $output['ticket_table'] = array(
-      '#theme'      => 'table',
-      '#header'     => array(t('ID'), t('Title'), t('Type'), t('Status'), t('Assignee'), t('Actions')),
-      '#rows'       => $rows,
-      '#attributes' => array('class' => array('droptickets-list')),
-      '#weight'     => $tickets_weight + 1,
+    // The related-list section (style-guide.md, Related lists on entity
+    // pages): count in the title, the add link on the right, the filter,
+    // table and pager inside.
+    $output['tickets'] = array(
+      '#weight' => isset($display['tickets']['weight']) ? $display['tickets']['weight'] : 20,
+      '#prefix' => drop_suite_section_prefix(t('Tickets'), $add_link, TRUE, $ticket_count),
+      '#suffix' => drop_suite_section_suffix(),
+      'filter' => array('#markup' => $filter_form, '#weight' => 0),
+      'table' => array(
+        '#theme'      => 'table',
+        '#header'     => array(t('ID'), t('Title'), t('Type'), t('Status'), t('Assignee'), t('Actions')),
+        '#rows'       => $rows,
+        '#attributes' => array('class' => array('droptickets-list')),
+        '#weight'     => 1,
+      ),
+      'pager' => array('#theme' => 'pager', '#weight' => 2),
     );
-    $output['pager'] = array('#theme' => 'pager', '#weight' => $tickets_weight + 2);
   }
 
   // Last on the page, after the ticket list and its pager.
@@ -408,14 +407,26 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
 
   $form['#project'] = $project;
 
-  $form['name'] = array(
+  // Name and (from Drop Tickets) the ticket prefix share one row.
+  $form['identity'] = array(
+    '#type'       => 'container',
+    '#attributes' => array('class' => array('drop-form-row')),
+    '#weight'     => -20,
+  );
+  $form['identity']['name'] = array(
     '#type'          => 'textfield',
     '#title'         => t('Project name'),
     '#default_value' => $is_edit ? $project->name : '',
     '#required'      => TRUE,
     '#size'          => 50,
     '#maxlength'     => 255,
-    '#weight'        => -20,
+  );
+
+  // Contact and website share one row.
+  $form['links'] = array(
+    '#type'       => 'container',
+    '#attributes' => array('class' => array('drop-form-row')),
+    '#weight'     => -18,
   );
 
   // Contact autocomplete — only when CRM is enabled.
@@ -428,26 +439,23 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
         $default_contact = $contact->name . ' [cid:' . $project->cid . ']';
       }
     }
-    $form['cid_autocomplete'] = array(
+    $form['links']['cid_autocomplete'] = array(
       '#type'              => 'textfield',
       '#title'             => t('Contact'),
       '#default_value'     => $default_contact,
       '#autocomplete_path' => 'drop/crm/autocomplete/contacts',
       '#size'              => 40,
       '#maxlength'         => 300,
-      '#weight'            => -18,
     );
   }
 
-  $form['site_url'] = array(
+  $form['links']['site_url'] = array(
     '#type'          => 'textfield',
     '#title'         => t('Website URL'),
     '#default_value' => $is_edit && !empty($project->site_url) ? $project->site_url : '',
     '#size'          => 50,
     '#maxlength'     => 255,
-    '#description'   => t('The primary URL for this project (e.g. https://example.com). Used for uptime monitoring.'),
     '#placeholder'   => 'https://',
-    '#weight'        => -16,
   );
 
   // Platform / Health URL / Gentle monitoring / Check interval fields
@@ -466,19 +474,28 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
 
     $form['monitoring'] = array(
       '#type' => 'fieldset',
-      '#title' => t('Server monitoring'),
+      '#title' => t('Monitoring'),
       '#collapsible' => TRUE,
       '#collapsed' => empty($default_sid),
       '#weight' => 40,
-      '#tree' => TRUE,
     );
 
-    $form['monitoring']['server_sid'] = array(
+    // Server, monitored site and the Drop Monitor fields (added by
+    // dropmonitor_form_drop_suite_project_form_alter()) share this fieldset.
+    // The fieldset is not a #tree: the two server fields keep their values
+    // under 'monitoring' through explicit #parents.
+    $form['monitoring']['server_row'] = array(
+      '#type' => 'container',
+      '#attributes' => array('class' => array('drop-form-row')),
+      '#weight' => 10,
+    );
+
+    $form['monitoring']['server_row']['server_sid'] = array(
       '#type' => 'select',
       '#title' => t('Server'),
       '#options' => $server_options,
       '#default_value' => $default_sid,
-      '#description' => t('Link this project to a monitored server to display site health data.'),
+      '#parents' => array('monitoring', 'server_sid'),
       '#ajax' => array(
         'callback' => 'drop_suite_project_form_site_keys_ajax',
         'wrapper' => 'agent-site-key-wrapper',
@@ -495,12 +512,12 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
       $site_key_options += _drop_suite_get_agent_site_keys($selected_sid);
     }
 
-    $form['monitoring']['agent_site_key'] = array(
+    $form['monitoring']['server_row']['agent_site_key'] = array(
       '#type' => 'select',
       '#title' => t('Monitored site'),
       '#options' => $site_key_options,
       '#default_value' => $is_edit && !empty($project->agent_site_key) ? $project->agent_site_key : '',
-      '#description' => t('Select the site on this server that corresponds to this project.'),
+      '#parents' => array('monitoring', 'agent_site_key'),
       '#prefix' => '<div id="agent-site-key-wrapper">',
       '#suffix' => '</div>',
     );
@@ -508,9 +525,8 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
 
   $form['active'] = array(
     '#type'          => 'checkbox',
-    '#title'         => t('Active'),
+    '#title'         => t('Active (shown in the time entry form)'),
     '#default_value' => $is_edit ? $project->active : 1,
-    '#description'   => t('Inactive projects are hidden from the time entry form.'),
     '#weight'        => 50,
   );
 
@@ -659,7 +675,7 @@ function drop_suite_project_form_submit($form, &$form_state) {
  * AJAX callback: returns the agent_site_key dropdown for the selected server.
  */
 function drop_suite_project_form_site_keys_ajax($form, $form_state) {
-  return $form['monitoring']['agent_site_key'];
+  return $form['monitoring']['server_row']['agent_site_key'];
 }
 
 /**
