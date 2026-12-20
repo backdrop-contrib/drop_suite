@@ -133,3 +133,19 @@
   font-weight: bold;
   color: var(--drop-text-secondary, #555);
 }
+
+/* Project filter and the item count in a project heading */
+.drop-meeting-filter {
+  margin: 0 0 1rem;
+}
+
+.drop-meeting-filter-select {
+  max-width: 22rem;
+}
+
+.drop-meeting-count {
+  margin-left: 0.4em;
+  font-size: 0.8em;
+  font-weight: 400;
+  color: var(--drop-text-muted, #888888);
+}
