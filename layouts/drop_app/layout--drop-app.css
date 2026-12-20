@@ -54,6 +54,89 @@
   margin-bottom: 1rem;
 }
 
+/* Dashboard band: a summary across the top, then even columns. The panel's
+ * tinted background sets the white block cards apart from the page. */
+.layout--drop-app .l-dashboard {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  border-radius: 10px;
+  background: var(--drop-bg-subtle, #f5f5f5);
+}
+
+.layout--drop-app .l-summary {
+  margin-bottom: 1rem;
+}
+
+.layout--drop-app .l-columns {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .layout--drop-app .l-columns--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .layout--drop-app .l-columns--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.layout--drop-app .l-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Each block in a column is a card with a coloured title bar. The colour is
+ * a custom property a block can set (--drop-card-color); the default is the
+ * Drop Suite primary colour. */
+.layout--drop-app .l-column .block {
+  --drop-card-color: var(--drop-primary, #1565c0);
+  margin: 0;
+  padding: 0 0 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--drop-border, #e0e0e0);
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* The theme may wrap a block's title and content in an inner wrapper, so pad
+ * the content itself rather than the block's direct children. */
+.layout--drop-app .l-column .block-content {
+  padding: 0 1.25rem;
+}
+
+.layout--drop-app .l-column .block-title {
+  margin: 0 0 0.5rem;
+  padding: 0.55rem 1.25rem;
+  background: var(--drop-card-color);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Card colours, one per kind of work (as on the old dashboard). */
+.layout--drop-app .l-column .block-dropbridge-calendar      { --drop-card-color: var(--drop-accent-green, #2e7d32); }
+.layout--drop-app .l-column .block-droptickets-my-tickets   { --drop-card-color: var(--drop-accent-teal, #00838f); }
+.layout--drop-app .l-column .block-droptickets-notifications { --drop-card-color: var(--drop-accent-purple, #6a1b9a); }
+.layout--drop-app .l-column .block-droptickets-milestone-progress { --drop-card-color: var(--drop-accent-orange, #e65100); }
+
+.layout--drop-app .l-summary .block {
+  margin: 0;
+}
+
+.layout--drop-app .l-summary .block-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
 .layout--drop-app .l-middle {
   display: flex;
   align-items: flex-start;

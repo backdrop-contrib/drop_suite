@@ -1,5 +1,5 @@
 name = Drop Dashboard
-description = Unified daily to-do list at /drop — the landing page for Drop Suite. Aggregates goals, tasks, tickets, CRM activities, and calendar events for the day.
+description = Landing page at /drop: a layout of blocks plus a daily list of tasks, CRM activities and calendar events.
 type = module
 backdrop = 1.x
 dependencies[] = drop_suite

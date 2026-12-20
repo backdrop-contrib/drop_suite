@@ -16,6 +16,10 @@
  * - $content['header']:  Optional website header; empty by default.
  * - $content['rail']:    Drop Suite primary navigation.
  * - $content['top']:     Section nav, tabs, messages, page title, actions.
+ * - $content['summary']: Full-width band above the columns (dashboards).
+ * - $content['column_1'] to ['column_3']: Even columns below the summary.
+ *   Empty columns are left out, so two filled columns share the width in
+ *   halves and three in thirds.
  * - $content['content']: Main content.
  * - $content['sidebar']: Right sidebar (for example the Drop Docs book
  *   navigation).
@@ -71,6 +75,29 @@
 
         <?php if ($action_links): ?>
           <div class="l-action-links"><?php print $action_links; ?></div>
+        <?php endif; ?>
+
+        <?php
+          $columns = array();
+          foreach (array('column_1', 'column_2', 'column_3') as $column) {
+            if (!empty($content[$column])) {
+              $columns[$column] = $content[$column];
+            }
+          }
+        ?>
+        <?php if (!empty($content['summary']) || $columns): ?>
+          <div class="l-dashboard">
+            <?php if (!empty($content['summary'])): ?>
+              <div class="l-summary"><?php print $content['summary']; ?></div>
+            <?php endif; ?>
+            <?php if ($columns): ?>
+              <div class="l-columns l-columns--<?php print count($columns); ?>">
+                <?php foreach ($columns as $column => $column_content): ?>
+                  <div class="l-column l-<?php print str_replace('_', '-', $column); ?>"><?php print $column_content; ?></div>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+          </div>
         <?php endif; ?>
 
         <div class="l-middle">

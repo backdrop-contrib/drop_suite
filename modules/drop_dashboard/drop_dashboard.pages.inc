@@ -11,9 +11,10 @@
 /**
  * Page callback: unified daily to-do list.
  *
- * Pulls pending/incomplete items from whichever of DropGoals, DropTasks,
- * DropTickets, and Drop CRM are enabled. Items are sorted with overdue first
- * (oldest first), then due today, then goals (which have no due date).
+ * Pulls pending items from whichever of DropTasks and Drop CRM are enabled.
+ * Items are sorted with overdue first (oldest first), then due today.
+ * Tickets, notifications and the calendar are blocks on the dashboard
+ * layout, not part of this list.
  *
  * @return array
  *   A render array.
@@ -44,55 +45,7 @@ function drop_dashboard_daily_list() {
 
   $items = array();
 
-  // ---- DropGoals: active goals not yet completed on the active date -------
-  if (module_exists('dropgoals')) {
-    $gids = db_select('drop_goal', 'g')
-      ->fields('g', array('gid'))
-      ->condition('g.uid', $user->uid)
-      ->condition('g.active', 1)
-      ->orderBy('g.label', 'ASC')
-      ->execute()
-      ->fetchCol();
-
-    module_load_include('inc', 'dropgoals', 'dropgoals.pages');
-
-    if ($gids) {
-      $done_gids = db_select('drop_goal_log', 'l')
-        ->fields('l', array('gid'))
-        ->condition('l.gid', $gids, 'IN')
-        ->condition('l.log_date', $active_date)
-        ->condition('l.completed', 1)
-        ->execute()
-        ->fetchCol();
-      $done_gids = array_flip($done_gids);
-
-      $goals = entity_load('drop_goal', $gids);
-      foreach ($goals as $gid => $goal) {
-        if (isset($done_gids[$gid])) {
-          continue;
-        }
-        if (!dropgoals_goal_is_due($goal, $active_date)) {
-          continue;
-        }
-        $frequency = isset($goal->frequency) ? $goal->frequency : 'daily';
-        if ($frequency === 'weekly' || $frequency === 'monthly') {
-          if (_dropgoals_period_completed($goal, $active_date)) {
-            continue;
-          }
-        }
-        $items[] = array(
-          'type'      => 'goal',
-          'label'     => $goal->label,
-          'due'       => NULL,
-          'overdue'   => FALSE,
-          'done_url'  => ($is_preview) ? NULL : 'drop/goal/' . $gid . '/done',
-          'view_url'  => 'drop/goals/manage/' . $gid,
-          'sort_key'  => 2,
-          'sort_date' => 0,
-        );
-      }
-    }
-  }
+  // Habits (formerly Goals) are left out until Drop Habits has a block.
 
   // ---- DropTasks: pending tasks due on/before the active date -------------
   if (module_exists('droptasks')) {
@@ -141,6 +94,9 @@ function drop_dashboard_daily_list() {
     $act_q = db_select('crm_activity', 'a')
       ->fields('a')
       ->condition('a.status', 'planned')
+      // Only the person's own: an activity records who created it, and has no
+      // assignee.
+      ->condition('a.uid', $user->uid)
       ->isNotNull('a.due_date')
       ->orderBy('a.due_date', 'ASC');
 
@@ -172,54 +128,12 @@ function drop_dashboard_daily_list() {
     }
   }
 
-  // ---- DropTickets: tickets assigned to current user, not done -----------
-  if (module_exists('droptickets')) {
-    module_load_include('inc', 'droptickets', 'droptickets.pages');
-    $active_statuses = droptickets_active_statuses();
+  // Tickets, notifications and the calendar are blocks (Drop Tickets: "My
+  // tickets" and "My notifications"; DropBridge: "Calendar"), placed on the
+  // drop_dashboard layout.
 
-    $tkt_q = db_select('drop_ticket', 't')
-      ->addTag('drop_ticket_access')
-      ->fields('t')
-      ->condition('t.assignee_uid', $user->uid)
-      ->condition('t.status', $active_statuses, 'IN')
-      ->orderBy('t.priority', 'DESC')
-      ->orderBy('t.created', 'ASC');
-
-    $tkt_results = $tkt_q->execute()->fetchAllAssoc('tid');
-
-    if ($tkt_results) {
-      $tickets = entity_load('drop_ticket', array_keys($tkt_results));
-      foreach ($tickets as $tid => $ticket) {
-        $overdue = !$is_preview && $ticket->due_date && ($ticket->due_date < $today_start);
-        $due_today = $ticket->due_date && ($ticket->due_date >= $today_start) && ($ticket->due_date <= $today_end);
-        $items[] = array(
-          'type'      => 'ticket',
-          'label'     => droptickets_ticket_label($ticket) . ': ' . $ticket->title,
-          'due'       => $ticket->due_date,
-          'overdue'   => $overdue,
-          'status'    => $ticket->status,
-          'done_url'  => ($is_preview || !user_access('close droptickets')) ? NULL : 'drop/tickets/' . $tid . '/done',
-          'view_url'  => 'drop/tickets/' . $tid,
-          'sort_key'  => $overdue ? 0 : ($due_today ? 1 : 2),
-          'sort_date' => $ticket->due_date ?: PHP_INT_MAX,
-        );
-      }
-    }
-  }
-
-  // ---- Calendar events from DropBridge state (if installed) --------------
-  // DropBridge owns the cron that fetches ICS feeds and stores them in
-  // state keys 'dropbridge.ical_<md5>'. The dashboard reads those keys
-  // directly so calendar events show up on /drop alongside other items.
-  if (module_exists('dropbridge')) {
-    $cal_events = _drop_dashboard_fetch_calendar_events($active_date);
-    foreach ($cal_events as $event) {
-      $items[] = $event;
-    }
-  }
-
-  // Sort: overdue (sort_key=0) first by date, then due-today / events
-  // (sort_key=1) by date, then goals (sort_key=2).
+  // Sort: overdue (sort_key=0) first by date, then due today
+  // (sort_key=1) by date.
   usort($items, '_drop_dashboard_sort_items');
 
   $output = array(
@@ -227,63 +141,6 @@ function drop_dashboard_daily_list() {
       'css' => array(backdrop_get_path('module', 'drop_dashboard') . '/drop_dashboard.css'),
     ),
   );
-
-  // Notifications panel — shown only when the user has unread notifications.
-  if (module_exists('droptickets') && $user->uid) {
-    $unread = db_select('drop_notification', 'n')
-      ->fields('n')
-      ->condition('n.uid', $user->uid)
-      ->condition('n.is_read', 0)
-      ->orderBy('n.created', 'DESC')
-      ->range(0, 10)
-      ->execute()
-      ->fetchAll();
-
-    if ($unread) {
-      $tids = array_unique(array_column((array) $unread, 'tid'));
-      $notif_tickets = entity_load('drop_ticket', $tids);
-
-      $pids = array_filter(array_unique(array_map(function($t) { return $t->pid; }, $notif_tickets)));
-      $notif_projects = $pids ? entity_load('drop_project', $pids) : array();
-
-      $actor_uids = array_unique(array_column((array) $unread, 'actor_uid'));
-      $actors = $actor_uids ? user_load_multiple($actor_uids) : array();
-
-      $type_labels = array(
-        'assigned'  => t('assigned to you'),
-        'commented' => t('new comment'),
-        'updated'   => t('updated'),
-      );
-
-      $items_html = '';
-      foreach ($unread as $n) {
-        if (!isset($notif_tickets[$n->tid])) { continue; }
-        $nt      = $notif_tickets[$n->tid];
-        $np      = isset($notif_projects[$nt->pid]) ? $notif_projects[$nt->pid] : NULL;
-        $nlabel  = droptickets_ticket_label($nt, $np);
-        $actor   = isset($actors[$n->actor_uid]) ? check_plain($actors[$n->actor_uid]->name) : '';
-        $type    = isset($type_labels[$n->type]) ? $type_labels[$n->type] : check_plain($n->type);
-        $date    = format_date($n->created, 'custom', 'M j');
-
-        $items_html .= '<li class="dropbridge-notif-item">';
-        $items_html .= l('<span class="dropbridge-notif-label">' . check_plain($nlabel) . '</span> ' . check_plain($nt->title), 'drop/tickets/' . $n->tid, array('html' => TRUE));
-        $items_html .= ' <span class="dropbridge-notif-meta">' . $type . ($actor ? ' · ' . $actor : '') . ' · ' . $date . '</span>';
-        $items_html .= '</li>';
-      }
-
-      $count = count($unread);
-      $heading = format_plural($count, '1 unread notification', '@count unread notifications');
-      $all_link = l(t('View all'), 'drop/notifications');
-
-      $output['notifications'] = array(
-        '#markup' => '<details class="dropbridge-notifications">'
-          . '<summary class="dropbridge-notifications-header"><strong>' . $heading . '</strong>' . $all_link . '</summary>'
-          . '<ul class="dropbridge-notifications-list">' . $items_html . '</ul>'
-          . '</details>',
-        '#weight' => -10,
-      );
-    }
-  }
 
   $output['daily_list'] = array(
     '#theme'        => 'drop_dashboard_daily_list',
@@ -399,9 +256,8 @@ function _drop_dashboard_sort_items($a, $b) {
 /**
  * Theme function: render the unified daily list as a grouped grid.
  *
- * Calendar events appear full-width at the top. Goals, Tasks, CRM Activities,
- * and Tickets appear in a responsive grid below, each in their own card.
- * Empty sections are omitted.
+ * Tasks and CRM Activities appear in a responsive grid, each in their own
+ * card. Empty sections are omitted.
  *
  * @param array $variables
  *   - items: array of item arrays (type, label, due, overdue, done_url, view_url).
@@ -461,11 +317,8 @@ function theme_drop_dashboard_daily_list($variables) {
   }
   else {
     $groups = array(
-      'event'    => array('label' => t('Calendar'),   'add_url' => NULL),
-      'goal'     => array('label' => t('Goals'),      'add_url' => 'drop/goals/manage/add'),
       'task'     => array('label' => t('Tasks'),      'add_url' => 'drop/tasks/add'),
       'activity' => array('label' => t('Activities'), 'add_url' => 'drop/crm/activities/add'),
-      'ticket'   => array('label' => t('Tickets'),    'add_url' => 'drop/tickets/add'),
     );
     foreach ($groups as $type => $info) {
       $groups[$type]['items'] = array();
@@ -477,11 +330,7 @@ function theme_drop_dashboard_daily_list($variables) {
       }
     }
 
-    if (!empty($groups['event']['items'])) {
-      $html .= _drop_dashboard_render_section('event', $groups['event']['label'], $groups['event']['items'], NULL);
-    }
-
-    $action_types = array('goal', 'task', 'activity', 'ticket');
+    $action_types = array('task', 'activity');
     $action_html  = '';
     foreach ($action_types as $type) {
       if (!empty($groups[$type]['items'])) {
@@ -497,8 +346,7 @@ function theme_drop_dashboard_daily_list($variables) {
       $html .= '<div class="dropbridge-grid">' . $action_html . '</div>';
     }
 
-    $actionable = array_filter($items, function($i) { return $i['type'] !== 'event'; });
-    $count = count($actionable);
+    $count = count($items);
     if ($count > 0) {
       $html .= '<p class="dropbridge-count">'
         . format_plural($count, '1 actionable item.', '@count actionable items.')
@@ -508,9 +356,6 @@ function theme_drop_dashboard_daily_list($variables) {
 
   // Module quick-links.
   $module_links = array();
-  if (module_exists('dropgoals')) {
-    $module_links[] = l(t('Goals'), 'drop/goals');
-  }
   if (module_exists('droptasks')) {
     $module_links[] = l(t('Tasks'), 'drop/tasks');
   }
@@ -535,7 +380,7 @@ function theme_drop_dashboard_daily_list($variables) {
  * Renders a single grouped section card for the daily list grid.
  *
  * @param string $type
- *   Item type: 'event', 'goal', 'task', 'activity', or 'ticket'.
+ *   Item type: 'task' or 'activity'.
  * @param string $label
  *   Human-readable section heading.
  * @param array $items
@@ -584,11 +429,7 @@ function _drop_dashboard_render_section($type, $label, array $items, $add_url) {
       $html .= check_plain($item['label']);
     }
 
-    if (!empty($item['time_label'])) {
-      $html .= '<span class="dropbridge-item-meta dropbridge-item-meta--time">'
-        . check_plain($item['time_label']) . '</span>';
-    }
-    elseif (!empty($item['due'])) {
+    if (!empty($item['due'])) {
       $due_label = format_date($item['due'], 'custom', 'M j');
       if ($overdue) {
         $html .= '<span class="dropbridge-item-meta dropbridge-item-meta--overdue">'
@@ -597,24 +438,6 @@ function _drop_dashboard_render_section($type, $label, array $items, $add_url) {
       else {
         $html .= '<span class="dropbridge-item-meta">' . check_plain($due_label) . '</span>';
       }
-    }
-
-    if ($type === 'ticket' && !empty($item['status'])) {
-      $status_options = function_exists('droptickets_status_options') ? droptickets_status_options() : array();
-      $status_label = isset($status_options[$item['status']]) ? $status_options[$item['status']] : $item['status'];
-      $html .= '<span class="dropbridge-item-meta dropbridge-item-status drop-ticket-status--' . check_plain($item['status']) . '">'
-        . check_plain($status_label) . '</span>';
-    }
-
-    if ($type === 'event' && !empty($item['calendar_label'])) {
-      $palette = array(
-        '#1565c0', '#6a1b9a', '#ad1457', '#00838f',
-        '#e65100', '#558b2f', '#4527a0', '#00695c',
-        '#c62828', '#37474f',
-      );
-      $color = $palette[abs(crc32($item['calendar_label'])) % count($palette)];
-      $html .= '<span class="dropbridge-cal-chip" style="background:' . $color . ';">'
-        . check_plain($item['calendar_label']) . '</span>';
     }
 
     $html .= '</span>';
@@ -631,439 +454,4 @@ function _drop_dashboard_render_section($type, $label, array $items, $add_url) {
   $html .= '</div>';
 
   return $html;
-}
-
-// ---------------------------------------------------------------------------
-// Calendar / ICS integration (today's events for the daily list)
-//
-// DropBridge owns cron-fetching of ICS feeds and stores raw ICS data in state
-// keys 'dropbridge.ical_<md5>'. The dashboard reads those keys directly and
-// parses out just today's events. The calendar weekly view (drop/calendar)
-// stays in dropbridge with its own range parsers.
-// ---------------------------------------------------------------------------
-
-/**
- * Fetches and returns today's calendar events as dashboard item arrays.
- *
- * Reads cached ICS data from state keys populated by dropbridge's cron.
- * Returns an empty array if no ICS feeds are configured or the cache is cold.
- *
- * @param string $today_str
- *   Today's date in 'Y-m-d' format.
- *
- * @return array
- *   Array of item arrays ready for the unified daily list.
- */
-function _drop_dashboard_fetch_calendar_events($today_str) {
-  global $user;
-
-  // Collect URL lines: global feeds + current user's personal feeds.
-  // Both are managed by dropbridge but stored as state/config it owns.
-  $url_lines = array();
-
-  $global = config_get('dropbridge.settings', 'calendar_ics_url');
-  if (!empty(trim($global))) {
-    $url_lines = array_merge($url_lines, array_filter(array_map('trim', explode("\n", $global))));
-  }
-
-  $personal_map = state_get('dropbridge.personal_calendars', array());
-  if (!empty($personal_map[$user->uid])) {
-    $url_lines = array_merge($url_lines, array_filter(array_map('trim', explode("\n", $personal_map[$user->uid]))));
-  }
-
-  if (empty($url_lines)) {
-    return array();
-  }
-
-  $all_events = array();
-  $seen       = array();
-
-  foreach ($url_lines as $url_line) {
-    $parts          = array_map('trim', explode('|', $url_line, 2));
-    $url            = $parts[0];
-    $calendar_label = (isset($parts[1]) && $parts[1] !== '') ? $parts[1] : NULL;
-
-    if (empty($url) || isset($seen[$url])) {
-      continue;
-    }
-    $seen[$url] = TRUE;
-
-    $stored = state_get('dropbridge.ical_' . md5($url));
-    if (empty($stored['ics'])) {
-      continue;
-    }
-
-    $label      = $calendar_label ?: (isset($stored['label']) ? $stored['label'] : NULL);
-    $events     = _drop_dashboard_parse_ics($stored['ics'], $today_str, $label);
-    $all_events = array_merge($all_events, $events);
-  }
-
-  return $all_events;
-}
-
-/**
- * Parses an ICS string and returns dashboard items for events occurring today.
- *
- * Handles:
- *  - Non-recurring events (DTSTART/DTEND without RRULE)
- *  - All-day events (VALUE=DATE)
- *  - Timezone-aware events (TZID= or trailing Z)
- *  - Recurring events with FREQ=DAILY, WEEKLY (BYDAY), and MONTHLY (BYDAY=nDOW)
- *
- * Yearly and complex recurrence (EXDATE, complex COUNT) are not supported
- * and will be skipped.
- *
- * @param string $ics
- *   Raw ICS content.
- * @param string $today_str
- *   Today's date in 'Y-m-d' format.
- * @param string|null $calendar_label
- *   Optional label for events from this calendar (e.g. "Wolves").
- *
- * @return array
- *   Array of dashboard item arrays.
- */
-function _drop_dashboard_parse_ics($ics, $today_str, $calendar_label = NULL) {
-  // Unfold long lines (RFC 5545: lines may be folded with CRLF + whitespace).
-  $ics = preg_replace("/\r\n[ \t]/", '', $ics);
-  $ics = preg_replace("/\n[ \t]/", '', $ics);
-
-  $items    = array();
-  $seen_uid = array();
-  $today_dt = new DateTime($today_str . ' 00:00:00');
-  $tomorrow_dt = clone $today_dt;
-  $tomorrow_dt->modify('+1 day');
-
-  if (!preg_match_all('/BEGIN:VEVENT\r?\n(.+?)END:VEVENT/s', $ics, $matches)) {
-    return array();
-  }
-
-  foreach ($matches[1] as $block) {
-    $item = _drop_dashboard_parse_vevent($block, $today_dt, $tomorrow_dt, $today_str);
-    if (!$item) {
-      continue;
-    }
-    if (!empty($item['uid']) && isset($seen_uid[$item['uid']])) {
-      continue;
-    }
-    if (!empty($item['uid'])) {
-      $seen_uid[$item['uid']] = TRUE;
-    }
-    if ($calendar_label !== NULL) {
-      $item['calendar_label'] = $calendar_label;
-    }
-    $items[] = $item;
-  }
-
-  usort($items, function($a, $b) { return $a['sort_date'] - $b['sort_date']; });
-
-  return $items;
-}
-
-/**
- * Parses a single VEVENT block and returns a dashboard item or NULL.
- *
- * @param string $block
- *   The VEVENT property lines (between BEGIN:VEVENT and END:VEVENT).
- * @param DateTime $today_dt
- *   Midnight at the start of today (server timezone).
- * @param DateTime $tomorrow_dt
- *   Midnight at the start of tomorrow (server timezone).
- * @param string $today_str
- *   Today's date in 'Y-m-d' format.
- *
- * @return array|null
- *   A dashboard item array, or NULL if the event doesn't fall today.
- */
-function _drop_dashboard_parse_vevent($block, DateTime $today_dt, DateTime $tomorrow_dt, $today_str) {
-  $props = array();
-  foreach (preg_split('/\r?\n/', trim($block)) as $line) {
-    if (strpos($line, ':') === FALSE) {
-      continue;
-    }
-    list($key, $value) = explode(':', $line, 2);
-    $props[strtoupper($key)] = trim($value);
-  }
-
-  if (isset($props['STATUS']) && strtoupper($props['STATUS']) === 'CANCELLED') {
-    return NULL;
-  }
-
-  $summary = isset($props['SUMMARY']) ? $props['SUMMARY'] : t('(no title)');
-  $summary = str_replace(array('\\,', '\\;', '\\n', '\\N'), array(',', ';', "\n", "\n"), $summary);
-  $summary = trim($summary);
-
-  $uid = isset($props['UID']) ? trim($props['UID']) : NULL;
-
-  $dtstart_raw = NULL;
-  $dtend_raw   = NULL;
-  foreach (preg_split('/\r?\n/', trim($block)) as $line) {
-    if (preg_match('/^DTSTART(;[^:]*)?:(.+)$/i', $line, $m)) {
-      $dtstart_raw = $line;
-    }
-    if (preg_match('/^DTEND(;[^:]*)?:(.+)$/i', $line, $m)) {
-      $dtend_raw = $line;
-    }
-  }
-
-  if (!$dtstart_raw) {
-    return NULL;
-  }
-
-  $is_allday  = FALSE;
-  $start_ts   = NULL;
-  $end_ts     = NULL;
-  $time_label = NULL;
-
-  if (preg_match('/^DTSTART;VALUE=DATE:(\d{8})/i', $dtstart_raw, $m)) {
-    $is_allday = TRUE;
-    $start_dt  = DateTime::createFromFormat('Ymd', $m[1]);
-    $start_ts  = $start_dt ? $start_dt->getTimestamp() : NULL;
-  }
-  elseif (preg_match('/^DTSTART;TZID=([^:]+):(\d{8}T\d{6})/i', $dtstart_raw, $m)) {
-    try {
-      $tz = new DateTimeZone($m[1]);
-      $start_dt = DateTime::createFromFormat('Ymd\THis', $m[2], $tz);
-      $start_ts = $start_dt ? $start_dt->getTimestamp() : NULL;
-    }
-    catch (Exception $e) {
-      $start_ts = NULL;
-    }
-  }
-  elseif (preg_match('/^DTSTART:(\d{8}T\d{6})(Z)?/i', $dtstart_raw, $m)) {
-    $tz = !empty($m[2]) ? new DateTimeZone('UTC') : new DateTimeZone(date_default_timezone_get());
-    $start_dt = DateTime::createFromFormat('Ymd\THis', $m[1], $tz);
-    $start_ts = $start_dt ? $start_dt->getTimestamp() : NULL;
-  }
-
-  if ($start_ts === NULL) {
-    return NULL;
-  }
-
-  if ($dtend_raw) {
-    if (preg_match('/^DTEND;VALUE=DATE:(\d{8})/i', $dtend_raw, $m)) {
-      $end_dt = DateTime::createFromFormat('Ymd', $m[1]);
-      $end_ts = $end_dt ? $end_dt->getTimestamp() : NULL;
-    }
-    elseif (preg_match('/^DTEND;TZID=([^:]+):(\d{8}T\d{6})/i', $dtend_raw, $m)) {
-      try {
-        $tz = new DateTimeZone($m[1]);
-        $end_dt = DateTime::createFromFormat('Ymd\THis', $m[2], $tz);
-        $end_ts = $end_dt ? $end_dt->getTimestamp() : NULL;
-      }
-      catch (Exception $e) {}
-    }
-    elseif (preg_match('/^DTEND:(\d{8}T\d{6})(Z)?/i', $dtend_raw, $m)) {
-      $tz = !empty($m[2]) ? new DateTimeZone('UTC') : new DateTimeZone(date_default_timezone_get());
-      $end_dt = DateTime::createFromFormat('Ymd\THis', $m[1], $tz);
-      $end_ts = $end_dt ? $end_dt->getTimestamp() : NULL;
-    }
-  }
-
-  $occurs_today = FALSE;
-  if (isset($props['RRULE'])) {
-    $occurs_today = _drop_dashboard_rrule_occurs_today($props['RRULE'], $start_ts, $today_dt, $today_str);
-  }
-  else {
-    $today_start_ts = $today_dt->getTimestamp();
-    $today_end_ts   = $tomorrow_dt->getTimestamp();
-
-    if ($is_allday) {
-      $end_ts = $end_ts ?: ($start_ts + 86400);
-      $occurs_today = $start_ts < $today_end_ts && $end_ts > $today_start_ts;
-    }
-    else {
-      $event_end = $end_ts ?: ($start_ts + 3600);
-      $occurs_today = $start_ts < $today_end_ts && $event_end > $today_start_ts;
-    }
-  }
-
-  if (!$occurs_today) {
-    return NULL;
-  }
-
-  if (!$is_allday && $start_ts) {
-    $time_label = format_date($start_ts, 'custom', 'g:i A');
-    if ($end_ts) {
-      $time_label .= ' – ' . format_date($end_ts, 'custom', 'g:i A');
-    }
-  }
-
-  return array(
-    'type'       => 'event',
-    'uid'        => $uid,
-    'label'      => $summary,
-    'due'        => $is_allday ? NULL : $start_ts,
-    'overdue'    => FALSE,
-    'done_url'   => NULL,
-    'view_url'   => NULL,
-    'time_label' => $time_label,
-    'sort_key'   => 1,
-    'sort_date'  => $is_allday ? 0 : $start_ts,
-  );
-}
-
-/**
- * Evaluates a basic RRULE to determine if an event occurs today.
- *
- * Supports FREQ=DAILY, WEEKLY (BYDAY), and MONTHLY (BYDAY=nDOW). Skips yearly.
- *
- * @param string $rrule
- *   The RRULE value string (e.g. "FREQ=WEEKLY;BYDAY=MO,WE,FR").
- * @param int $start_ts
- *   Unix timestamp of the event's original DTSTART.
- * @param DateTime $today_dt
- *   Midnight of today.
- * @param string $today_str
- *   Today's date 'Y-m-d'.
- *
- * @return bool
- */
-function _drop_dashboard_rrule_occurs_today($rrule, $start_ts, DateTime $today_dt, $today_str) {
-  $parts = array();
-  foreach (explode(';', $rrule) as $part) {
-    if (strpos($part, '=') !== FALSE) {
-      list($k, $v) = explode('=', $part, 2);
-      $parts[strtoupper($k)] = $v;
-    }
-  }
-
-  $freq = isset($parts['FREQ']) ? strtoupper($parts['FREQ']) : '';
-
-  if ($start_ts > $today_dt->getTimestamp() + 86399) {
-    return FALSE;
-  }
-
-  if (!empty($parts['UNTIL'])) {
-    $until_str = $parts['UNTIL'];
-    if (preg_match('/^(\d{8})$/', $until_str, $m)) {
-      $until_dt = DateTime::createFromFormat('Ymd', $m[1]);
-    }
-    elseif (preg_match('/^(\d{8}T\d{6})(Z?)$/', $until_str, $m)) {
-      $tz = $m[2] === 'Z' ? new DateTimeZone('UTC') : new DateTimeZone(date_default_timezone_get());
-      $until_dt = DateTime::createFromFormat('Ymd\THis', $m[1], $tz);
-    }
-    else {
-      $until_dt = NULL;
-    }
-    if ($until_dt && $until_dt->getTimestamp() < $today_dt->getTimestamp()) {
-      return FALSE;
-    }
-  }
-
-  if (!empty($parts['COUNT'])) {
-    $count = (int) $parts['COUNT'];
-    $interval = isset($parts['INTERVAL']) ? (int) $parts['INTERVAL'] : 1;
-
-    if ($freq === 'DAILY') {
-      $days_since = (int) floor(($today_dt->getTimestamp() - strtotime(date('Y-m-d', $start_ts))) / 86400);
-      $occurrences_before = (int) floor($days_since / $interval);
-      if ($occurrences_before >= $count) {
-        return FALSE;
-      }
-    }
-    elseif ($freq === 'WEEKLY') {
-      $byday_count = 1;
-      if (!empty($parts['BYDAY'])) {
-        $byday_count = count(explode(',', $parts['BYDAY']));
-      }
-      $start_monday = strtotime('monday this week', $start_ts);
-      $today_monday = strtotime('monday this week', $today_dt->getTimestamp());
-      $weeks_since  = (int) round(($today_monday - $start_monday) / 604800);
-      $approx_occurrences = (int) floor($weeks_since / $interval) * $byday_count;
-      if ($approx_occurrences >= $count) {
-        return FALSE;
-      }
-    }
-  }
-
-  if ($freq === 'DAILY') {
-    $interval = isset($parts['INTERVAL']) ? (int) $parts['INTERVAL'] : 1;
-    if ($interval <= 1) {
-      return TRUE;
-    }
-    $days_since = (int) (($today_dt->getTimestamp() - strtotime(date('Y-m-d', $start_ts))) / 86400);
-    return ($days_since % $interval) === 0;
-  }
-
-  if ($freq === 'WEEKLY') {
-    $interval = isset($parts['INTERVAL']) ? (int) $parts['INTERVAL'] : 1;
-    $day_map = array('MO' => 1, 'TU' => 2, 'WE' => 3, 'TH' => 4, 'FR' => 5, 'SA' => 6, 'SU' => 7);
-    $today_dow = (int) $today_dt->format('N');
-
-    $byday = isset($parts['BYDAY']) ? strtoupper($parts['BYDAY']) : date('N', $start_ts);
-    $allowed_days = array();
-    foreach (explode(',', $byday) as $day_code) {
-      $day_code = preg_replace('/[^A-Z]/', '', $day_code);
-      if (isset($day_map[$day_code])) {
-        $allowed_days[] = $day_map[$day_code];
-      }
-    }
-    if (empty($allowed_days)) {
-      $allowed_days[] = (int) (new DateTime())->setTimestamp($start_ts)->format('N');
-    }
-
-    if (!in_array($today_dow, $allowed_days)) {
-      return FALSE;
-    }
-
-    if ($interval > 1) {
-      $start_monday = strtotime('monday this week', $start_ts);
-      $today_monday = strtotime('monday this week', $today_dt->getTimestamp());
-      $weeks = (int) round(($today_monday - $start_monday) / 604800);
-      return ($weeks % $interval) === 0;
-    }
-
-    return TRUE;
-  }
-
-  if ($freq === 'MONTHLY') {
-    $interval   = isset($parts['INTERVAL']) ? (int) $parts['INTERVAL'] : 1;
-    $year       = (int) $today_dt->format('Y');
-    $month      = (int) $today_dt->format('n');
-    $start_year = (int) date('Y', $start_ts);
-    $start_month = (int) date('n', $start_ts);
-
-    $months_since = ($year - $start_year) * 12 + ($month - $start_month);
-    if ($months_since < 0 || ($months_since % $interval) !== 0) {
-      return FALSE;
-    }
-
-    if (!empty($parts['BYDAY'])) {
-      $byday = strtoupper($parts['BYDAY']);
-      if (!preg_match('/^(-?\d+)(MO|TU|WE|TH|FR|SA|SU)$/', $byday, $m)) {
-        return FALSE;
-      }
-      $nth        = (int) $m[1];
-      $day_code   = $m[2];
-      $day_map    = array('MO' => 1, 'TU' => 2, 'WE' => 3, 'TH' => 4, 'FR' => 5, 'SA' => 6, 'SU' => 7);
-      $target_dow = $day_map[$day_code];
-      $today_dow  = (int) $today_dt->format('N');
-
-      if ($today_dow !== $target_dow) {
-        return FALSE;
-      }
-
-      if ($nth > 0) {
-        $first_of_month = new DateTime("$year-$month-01");
-        $first_dow      = (int) $first_of_month->format('N');
-        $days_to_first  = ($target_dow - $first_dow + 7) % 7;
-        $nth_day        = 1 + $days_to_first + ($nth - 1) * 7;
-        return (int) $today_dt->format('j') === $nth_day;
-      }
-      else {
-        $days_in_month = (int) $today_dt->format('t');
-        $last_of_month = new DateTime("$year-$month-$days_in_month");
-        $last_dow      = (int) $last_of_month->format('N');
-        $days_from_last = ($last_dow - $target_dow + 7) % 7;
-        $nth_day       = $days_in_month - $days_from_last + ($nth + 1) * 7;
-        return (int) $today_dt->format('j') === $nth_day;
-      }
-    }
-    else {
-      return (int) $today_dt->format('j') === (int) date('j', $start_ts);
-    }
-  }
-
-  return FALSE;
 }

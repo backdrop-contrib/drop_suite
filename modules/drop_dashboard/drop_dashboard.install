@@ -24,4 +24,59 @@ function drop_dashboard_install() {
   if (function_exists('drop_suite_grant_admin_permissions')) {
     drop_suite_grant_admin_permissions('drop_dashboard');
   }
+
+  _drop_dashboard_ensure_layout();
+}
+
+/**
+ * Creates the drop_dashboard layout, the arrangement of blocks at /drop.
+ *
+ * The layout has the standard Drop Suite app chrome (from drop_suite) and
+ * the page itself in the content region. Blocks from modules that are on
+ * go in the summary band and two columns above it. Site
+ * Architects add, remove and reorder blocks in the Layout UI. An existing
+ * layout is never touched, so it keeps what a Site Architect did to it.
+ * Idempotent; called from drop_dashboard_install() and
+ * drop_dashboard_update_1000().
+ *
+ * @return bool
+ *   TRUE if the layout was created.
+ */
+function _drop_dashboard_ensure_layout() {
+  if (layout_load('drop_dashboard')) {
+    return FALSE;
+  }
+  module_load_install('drop_suite');
+  $layout = _drop_suite_setup_app_layout('drop_dashboard', 'Drop Suite dashboard', 'The landing page at /drop. Add, remove and reorder its blocks here.', 'drop');
+
+  // Summary across the top, then two even columns: the person's own work on
+  // the left; the calendar and the organisation's progress on the right.
+  $blocks = array();
+  if (module_exists('dropbridge')) {
+    $blocks['dropbridge:calendar'] = 'column_2';
+  }
+  if (module_exists('droptickets')) {
+    $blocks['droptickets:overview_summary'] = 'summary';
+    $blocks['droptickets:notifications'] = 'column_1';
+    $blocks['droptickets:my_tickets'] = 'column_1';
+    $blocks['droptickets:milestone_progress'] = 'column_2';
+  }
+  foreach ($blocks as $plugin => $region) {
+    _drop_suite_ensure_block_in_region($layout, $plugin, $region);
+  }
+  if ($blocks) {
+    $layout->save();
+  }
+  return TRUE;
+}
+
+/**
+ * Creates the dashboard layout on existing sites.
+ */
+function drop_dashboard_update_1000() {
+  if (_drop_dashboard_ensure_layout()) {
+    layout_reset_caches();
+    return t('Created the Drop Suite dashboard layout for /drop.');
+  }
+  return t('The Drop Suite dashboard layout already exists.');
 }

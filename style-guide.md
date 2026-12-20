@@ -287,7 +287,21 @@ The section nav block (placed in the layout) provides sub-page links automatical
 | droptasks   | drop/tasks      | Filter tabs + themed task list         |
 | droptime    | drop/time       | Date nav + timer + daily entry list    |
 | dropgoals   | drop/goals      | Goal cards with completion rates       |
+| drop_dashboard | drop         | Layout of blocks (see Dashboard)       |
 | drop_docs    | drop/docs       | Document list                          |
+
+## Dashboard (the `/drop` landing page)
+
+The dashboard is a layout of blocks, not a page callback. Rules for anything that appears on it:
+
+- **A section is a block, owned by the module whose data it shows** (`hook_block_info()` in that module, for example Drop Tickets' "My tickets"). A module that is off offers no block, so don't add `module_exists()` sections to the dashboard page callback. The page callback (`drop_dashboard_daily_list()`) only keeps the date-based daily list until its sections have blocks.
+- **`/drop` has its own layout, `drop_dashboard`**, seeded with `_drop_suite_setup_app_layout()` (the same chrome as `drop_pages`) in `hook_install()` and an update hook. Site Architects add, remove and reorder blocks in the Layout UI; don't build a settings form for that. The seed only runs when the layout is missing, so a Site Architect's changes are never overwritten, and it only places blocks of modules that are enabled. A layout that matches a `/drop` path by its own path setting wins over `drop_pages` (`drop_suite_layout_load_by_router_item_alter()`).
+- **Shape of the page: a summary band, then even columns, then the daily list.** The app layout has a full-width `summary` region and `column_1` to `column_3` regions. Empty columns are left out, so two filled columns share the width in halves and three in thirds. Blocks in a column are cards (white, thin border, light shadow) on a tinted panel (`--drop-bg-subtle`), so sections stand apart from the page. Lists and tables don't read well stretched across the full width: put them in a column, and keep only tiles and similar compact bands in `summary`. Personal blocks go in the first column, organisation-wide ones after. A card has a coloured title bar, set with `--drop-card-color` on the block's class (`.block-<module>-<delta>`), so each kind of work keeps its colour.
+- **Same arrangement for everyone, own content for each person.** Personal blocks ("My …") show only the viewer's work. Summary and progress blocks count only what the viewer may see: every query uses the `drop_ticket_access` tag, or the module's own access check.
+- **Personal means assigned or created, never everyone's.** A block that says "my" must filter by the viewer (assignee, or creator where there is no assignee, as Drop CRM activities).
+- **Blocks that have nothing to say stay empty** (return `array()` from `hook_block_view()`), like Notifications; blocks that are a list say so in a line when empty ("Nothing is assigned to you right now."), because an empty box looks broken.
+- **Each block has a "show N" setting where it is a list, and links to the full list when there are more.** Default 10; 0 shows all.
+- **Style blocks with the module's own CSS and the shared custom properties** (`--drop-border`, `--drop-text-muted`, `--drop-danger`), never with another module's class names, since the block can be placed without that module's page.
 
 ## Page Width
 
@@ -328,6 +342,10 @@ in sync):
 | `--drop-success` | #2e7d32 | Completed, success states |
 | `--drop-warning` | #b26a00 | Warnings and attention flags |
 | `--drop-danger` | #c62828 | Errors, destructive actions |
+| `--drop-accent-green` | #2e7d32 | Category accent: calendar |
+| `--drop-accent-teal` | #00838f | Category accent: tickets |
+| `--drop-accent-orange` | #e65100 | Category accent: milestones, CRM activities |
+| `--drop-accent-purple` | #6a1b9a | Category accent: notifications |
 | `--drop-nav-bg` | #263238 | Primary nav bar background (deliberately not the theme's menu colour, so Drop Suite reads as its own section) |
 | `--drop-nav-text` | #ffffff | Primary nav bar text, icons and the active item's pill |
 
@@ -366,6 +384,8 @@ Properties: `--drop-priority-{level}-color`, `-bg`, `-text` (and
 - Overdue: red (#c62828), bg #fff5f5
 - Due soon: orange (#e65100), bg #ffe082
 - Due today: orange (#e65100), bg #fff8e1
+
+**Category accents.** Each kind of work has one accent colour, used for its card title bar on the dashboard (`--drop-card-color`, set per block class) and for the same module's other pages when they want a touch of colour (the calendar page uses green for its day headers). Calendar: green, tickets: teal, milestones and activities: orange, notifications: purple, tasks: the primary colour. Colour marks *which* thing it is, never its state: state uses the meaning colours above (overdue red, success green). Keep colour to title bars, header tints and thin borders; body text stays dark on white. A new module takes an unused accent, or the primary colour, rather than adding one. The one exception to "no raw hex" is the small chips that tell iCal feeds apart on the calendar: they take a colour from a fixed list by the feed's label, because the feeds are the site's own data.
 
 **Accent:**
 - Teal left border on settings cards: `border-left: 3px solid #0891b2`
