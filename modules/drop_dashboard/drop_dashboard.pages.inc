@@ -11,9 +11,10 @@
 /**
  * Page callback: unified daily to-do list.
  *
- * Pulls pending/incomplete items from whichever of DropGoals, DropTasks,
- * DropTickets, and Drop CRM are enabled. Items are sorted with overdue first
- * (oldest first), then due today, then goals (which have no due date).
+ * Pulls pending items from whichever of DropTasks, Drop CRM and DropBridge
+ * (calendar) are enabled. Items are sorted with overdue first (oldest first),
+ * then due today. Tickets and notifications are blocks on the dashboard
+ * layout, not part of this list.
  *
  * @return array
  *   A render array.
@@ -44,55 +45,7 @@ function drop_dashboard_daily_list() {
 
   $items = array();
 
-  // ---- DropGoals: active goals not yet completed on the active date -------
-  if (module_exists('dropgoals')) {
-    $gids = db_select('drop_goal', 'g')
-      ->fields('g', array('gid'))
-      ->condition('g.uid', $user->uid)
-      ->condition('g.active', 1)
-      ->orderBy('g.label', 'ASC')
-      ->execute()
-      ->fetchCol();
-
-    module_load_include('inc', 'dropgoals', 'dropgoals.pages');
-
-    if ($gids) {
-      $done_gids = db_select('drop_goal_log', 'l')
-        ->fields('l', array('gid'))
-        ->condition('l.gid', $gids, 'IN')
-        ->condition('l.log_date', $active_date)
-        ->condition('l.completed', 1)
-        ->execute()
-        ->fetchCol();
-      $done_gids = array_flip($done_gids);
-
-      $goals = entity_load('drop_goal', $gids);
-      foreach ($goals as $gid => $goal) {
-        if (isset($done_gids[$gid])) {
-          continue;
-        }
-        if (!dropgoals_goal_is_due($goal, $active_date)) {
-          continue;
-        }
-        $frequency = isset($goal->frequency) ? $goal->frequency : 'daily';
-        if ($frequency === 'weekly' || $frequency === 'monthly') {
-          if (_dropgoals_period_completed($goal, $active_date)) {
-            continue;
-          }
-        }
-        $items[] = array(
-          'type'      => 'goal',
-          'label'     => $goal->label,
-          'due'       => NULL,
-          'overdue'   => FALSE,
-          'done_url'  => ($is_preview) ? NULL : 'drop/goal/' . $gid . '/done',
-          'view_url'  => 'drop/goals/manage/' . $gid,
-          'sort_key'  => 2,
-          'sort_date' => 0,
-        );
-      }
-    }
-  }
+  // Habits (formerly Goals) are left out until Drop Habits has a block.
 
   // ---- DropTasks: pending tasks due on/before the active date -------------
   if (module_exists('droptasks')) {
@@ -141,6 +94,9 @@ function drop_dashboard_daily_list() {
     $act_q = db_select('crm_activity', 'a')
       ->fields('a')
       ->condition('a.status', 'planned')
+      // Only the person's own: an activity records who created it, and has no
+      // assignee.
+      ->condition('a.uid', $user->uid)
       ->isNotNull('a.due_date')
       ->orderBy('a.due_date', 'ASC');
 
@@ -187,7 +143,7 @@ function drop_dashboard_daily_list() {
   }
 
   // Sort: overdue (sort_key=0) first by date, then due-today / events
-  // (sort_key=1) by date, then goals (sort_key=2).
+  // (sort_key=1) by date.
   usort($items, '_drop_dashboard_sort_items');
 
   $output = array(
@@ -310,7 +266,7 @@ function _drop_dashboard_sort_items($a, $b) {
 /**
  * Theme function: render the unified daily list as a grouped grid.
  *
- * Calendar events appear full-width at the top. Goals, Tasks and CRM Activities
+ * Calendar events appear full-width at the top. Tasks and CRM Activities
  * appear in a responsive grid below, each in their own card.
  * Empty sections are omitted.
  *
@@ -373,7 +329,6 @@ function theme_drop_dashboard_daily_list($variables) {
   else {
     $groups = array(
       'event'    => array('label' => t('Calendar'),   'add_url' => NULL),
-      'goal'     => array('label' => t('Goals'),      'add_url' => 'drop/goals/manage/add'),
       'task'     => array('label' => t('Tasks'),      'add_url' => 'drop/tasks/add'),
       'activity' => array('label' => t('Activities'), 'add_url' => 'drop/crm/activities/add'),
     );
@@ -391,7 +346,7 @@ function theme_drop_dashboard_daily_list($variables) {
       $html .= _drop_dashboard_render_section('event', $groups['event']['label'], $groups['event']['items'], NULL);
     }
 
-    $action_types = array('goal', 'task', 'activity');
+    $action_types = array('task', 'activity');
     $action_html  = '';
     foreach ($action_types as $type) {
       if (!empty($groups[$type]['items'])) {
@@ -418,9 +373,6 @@ function theme_drop_dashboard_daily_list($variables) {
 
   // Module quick-links.
   $module_links = array();
-  if (module_exists('dropgoals')) {
-    $module_links[] = l(t('Goals'), 'drop/goals');
-  }
   if (module_exists('droptasks')) {
     $module_links[] = l(t('Tasks'), 'drop/tasks');
   }
@@ -445,7 +397,7 @@ function theme_drop_dashboard_daily_list($variables) {
  * Renders a single grouped section card for the daily list grid.
  *
  * @param string $type
- *   Item type: 'event', 'goal', 'task' or 'activity'.
+ *   Item type: 'event', 'task' or 'activity'.
  * @param string $label
  *   Human-readable section heading.
  * @param array $items
