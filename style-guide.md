@@ -472,6 +472,7 @@ the same, so use classes for visual hierarchy:
 - Auxiliary actions (Add row, Recalculate, Reset): add the `button-secondary`
   class so they recede.
 - Destructive actions: add the `button-danger` class.
+- A button that is a link (`l()` with the classes `button button-primary`) is not styled by every theme: Seven styles only `input.button-primary` and `button.button-primary`, so the link shows grey text on a dark blue hover background and can't be read. Give such a link its own colours in your module CSS (white text on `var(--drop-primary)`, a darker hover). Drop Start does this for its wizard buttons (`drop_start.wizard.css`).
 
 ## Entity Edit Forms
 
