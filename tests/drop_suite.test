@@ -823,3 +823,47 @@ class DropSuiteConfigInfoTest extends BackdropWebTestCase {
   }
 
 }
+
+/**
+ * The Meeting tag the agenda is built on.
+ */
+class DropSuiteMeetingTagTest extends BackdropWebTestCase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop Suite Meeting tag',
+      'description' => 'A fresh install has the Meeting tag in Drop Tags, and running the helper again adds no second one.',
+      'group'       => 'Drop Suite',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp('drop_suite');
+  }
+
+  /**
+   * Counts the Meeting terms in Drop Tags.
+   */
+  protected function countMeetingTerms() {
+    return (int) db_select('taxonomy_term_data', 't')
+      ->condition('t.vocabulary', 'drop_tags')
+      ->condition('t.name', 'Meeting')
+      ->countQuery()
+      ->execute()
+      ->fetchField();
+  }
+
+  /**
+   * Install creates the vocabulary and the term; the helper is idempotent.
+   */
+  public function testMeetingTagExistsOnInstall() {
+    $this->assertTrue(taxonomy_vocabulary_machine_name_load('drop_tags') !== FALSE, 'The Drop Tags vocabulary exists after install.');
+    $this->assertEqual(1, $this->countMeetingTerms(), 'The Meeting tag exists after install.');
+
+    module_load_install('drop_suite');
+    _drop_suite_ensure_meeting_tag();
+    $this->assertEqual(1, $this->countMeetingTerms(), 'Running the helper again does not add a second Meeting tag.');
+  }
+
+}
+
