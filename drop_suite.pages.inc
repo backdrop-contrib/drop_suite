@@ -167,6 +167,11 @@ function _drop_suite_fieldable_entity_types() {
  * Shows all tasks and tickets tagged "Meeting" so the user can review agenda
  * items before a meeting. Each item has actions to remove the tag (addressed)
  * or keep it for a future meeting.
+ *
+ * Tickets are grouped by project (a project is a team's work), and a Project
+ * filter, which starts on My projects for people in a project team, picks one
+ * team's agenda. Tasks have no project, so they show only when the filter is
+ * not set to one project.
  */
 function drop_suite_meeting_page() {
   backdrop_set_title(t('Meeting Agenda'));
@@ -174,6 +179,15 @@ function drop_suite_meeting_page() {
   $meeting_tid = _drop_suite_meeting_tag_tid();
   if (!$meeting_tid) {
     return '<p>' . t('No "Meeting" tag exists yet. Tag a task or ticket with "Meeting" to start building your agenda.') . '</p>';
+  }
+
+  // Project filter: a project ID, 'mine' (My projects, Drop Teams) or 'all'.
+  // It needs the ticket list's helpers, so without Drop Tickets there is no
+  // filter and every item shows.
+  $has_filter = module_exists('droptickets') && function_exists('droptickets_project_param');
+  $pid_param = '';
+  if ($has_filter) {
+    $pid_param = isset($_GET['pid']) ? droptickets_project_param($_GET['pid']) : droptickets_project_param_default();
   }
 
   // Load postponed items (site-wide: one list shared by everyone).
@@ -184,7 +198,7 @@ function drop_suite_meeting_page() {
   $hidden = array();
 
   // Gather tasks tagged "Meeting".
-  if (module_exists('droptasks')) {
+  if (module_exists('droptasks') && !is_int($pid_param)) {
     $query = db_select('drop_task', 't')
       ->fields('t', array('tid', 'title', 'status', 'priority', 'due_date'));
     $query->join('field_data_field_drop_tags', 'ft', "ft.entity_id = t.tid AND ft.entity_type = 'drop_task' AND ft.deleted = 0");
@@ -221,6 +235,9 @@ function drop_suite_meeting_page() {
       ->fields('tk', array('tid', 'title', 'status', 'priority', 'pid', 'ticket_number'));
     $query->join('field_data_field_drop_tags', 'ft', "ft.entity_id = tk.tid AND ft.entity_type = 'drop_ticket' AND ft.deleted = 0");
     $query->condition('ft.field_drop_tags_tid', $meeting_tid);
+    if ($has_filter) {
+      droptickets_project_param_apply($query, $pid_param, 'tk.pid');
+    }
     if (!empty($active_statuses)) {
       $query->condition('tk.status', $active_statuses, 'IN');
     }
@@ -263,18 +280,37 @@ function drop_suite_meeting_page() {
         'path'        => 'drop/tickets/' . $row->tid,
         'status'      => $row->status,
         'label'       => $ticket_label,
+        'pid'         => (int) $row->pid,
       );
     }
   }
 
   $token = backdrop_get_token('drop_meeting');
 
+  backdrop_add_css(backdrop_get_path('module', 'drop_suite') . '/drop_suite.meeting.css');
+
+  // The Project filter, when there is more than one project to choose from.
+  $filter_html = '';
+  if ($has_filter) {
+    $filter_projects = drop_suite_project_options();
+    if (count($filter_projects) > 1) {
+      $filter_html = '<form method="get" action="' . url('drop/meeting') . '" class="drop-meeting-filter">'
+        . '<select name="pid" class="drop-meeting-filter-select" onchange="this.form.submit()" title="' . check_plain(t('Project')) . '" aria-label="' . check_plain(t('Project')) . '">'
+        . droptickets_project_filter_options_html($pid_param, $filter_projects)
+        . '</select><noscript><button type="submit">' . t('Show') . '</button></noscript></form>';
+    }
+  }
+  $filtered = ($pid_param !== '' && $pid_param !== 'all');
+
   if (empty($items) && empty($hidden)) {
-    return '<p>' . t('No agenda items. Tag a task or ticket with "Meeting" and it will appear here.') . '</p>';
+    $empty = $filtered
+      ? t('No agenda items for these projects. Tag a ticket with "Meeting" and it will appear here.')
+      : t('No agenda items. Tag a task or ticket with "Meeting" and it will appear here.');
+    return '<div class="drop-meeting-agenda">' . $filter_html . '<p>' . $empty . '</p></div>';
   }
 
   // Render the agenda.
-  $output = '';
+  $output = $filter_html;
   if (empty($items)) {
     $output .= '<p>' . t('No agenda items right now. Everything tagged "Meeting" is postponed.') . '</p>';
   }
@@ -292,13 +328,31 @@ function drop_suite_meeting_page() {
     $output .= '</div>';
   }
 
+  // Tickets are grouped by project, one heading each, projects in name order.
   if ($tickets) {
-    $output .= '<h3>' . t('Tickets') . '</h3>';
-    $output .= '<div class="drop-meeting-items">';
+    $group_pids = array_unique(array_filter(array_column($tickets, 'pid')));
+    $names = $group_pids
+      ? db_select('drop_project', 'p')->fields('p', array('pid', 'name'))->condition('p.pid', $group_pids, 'IN')->execute()->fetchAllKeyed()
+      : array();
+    $groups = array();
     foreach ($tickets as $item) {
-      $output .= _drop_suite_meeting_item_row($item, $token);
+      $groups[$item['pid']][] = $item;
     }
-    $output .= '</div>';
+    uksort($groups, function($a, $b) use ($names) {
+      // Tickets with no project last.
+      $na = isset($names[$a]) ? backdrop_strtolower($names[$a]) : "\xff";
+      $nb = isset($names[$b]) ? backdrop_strtolower($names[$b]) : "\xff";
+      return strcmp($na, $nb);
+    });
+    foreach ($groups as $group_pid => $group_items) {
+      $heading = isset($names[$group_pid]) ? check_plain($names[$group_pid]) : t('No project');
+      $output .= '<h3>' . $heading . ' <span class="drop-meeting-count">' . count($group_items) . '</span></h3>';
+      $output .= '<div class="drop-meeting-items">';
+      foreach ($group_items as $item) {
+        $output .= _drop_suite_meeting_item_row($item, $token);
+      }
+      $output .= '</div>';
+    }
   }
 
   // Postponed items, each with an Undo link that puts it back on the agenda.
@@ -309,7 +363,7 @@ function drop_suite_meeting_page() {
     foreach ($hidden as $item) {
       $entity_key = $item['entity_type'] . '-' . $item['id'];
       $undo_url = url('drop/meeting/unpostpone/' . $entity_key, array(
-        'query' => array('token' => $token),
+        'query' => array('token' => $token) + backdrop_get_destination(),
       ));
       $until = $postponed[$entity_key];
       $output .= '<div class="drop-meeting-item drop-meeting-item--postponed">'
@@ -323,8 +377,6 @@ function drop_suite_meeting_page() {
     }
     $output .= '</div></details>';
   }
-
-  backdrop_add_css(backdrop_get_path('module', 'drop_suite') . '/drop_suite.meeting.css');
 
   return '<div class="drop-meeting-agenda">' . $output . '</div>';
 }
@@ -361,12 +413,13 @@ function _drop_suite_meeting_item_row($item, $token) {
     $due_html = ' <span class="drop-meeting-due">' . t('Due @date', array('@date' => format_date(strtotime($item['due_date']), 'short'))) . '</span>';
   }
 
+  // Come back to the same page, with the Project filter as it was.
   $entity_key = $item['entity_type'] . '-' . $item['id'];
   $remove_url = url('drop/meeting/remove-tag/' . $entity_key, array(
-    'query' => array('token' => $token, 'destination' => 'drop/meeting'),
+    'query' => array('token' => $token) + backdrop_get_destination(),
   ));
   $postpone_url = url('drop/meeting/postpone/' . $entity_key, array(
-    'query' => array('token' => $token, 'destination' => 'drop/meeting'),
+    'query' => array('token' => $token) + backdrop_get_destination(),
   ));
   $actions = '<span class="drop-meeting-actions">'
     . '<a href="' . $postpone_url . '" class="drop-meeting-action drop-meeting-action--postpone" title="' . t('Postpone — hide until next meeting') . '">'
