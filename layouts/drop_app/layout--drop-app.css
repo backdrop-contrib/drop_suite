@@ -317,11 +317,8 @@ html.drop-sidebar-collapsed .layout--drop-app .drop-app-toggle--sidebar .drop-ap
   background: color-mix(in srgb, var(--drop-rail-text, #2b2f36) 12%, transparent);
 }
 
-/* Order in the rail: Website, then the Add menu and bell, then the sections. */
-.drop-app--side .l-rail .drop-nav-website {
-  order: -2;
-}
-
+/* Order in the rail: the Add menu and bell, then the sections in the menu's own
+ * order (the Website link is the last of them, after Settings). */
 .drop-app--side .l-rail .drop-nav-extras {
   order: -1;
   display: flex;
