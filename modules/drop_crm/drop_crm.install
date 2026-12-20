@@ -363,6 +363,125 @@ function drop_crm_schema() {
     ),
   );
 
+  // CSV contact imports: one row per import, one row per spreadsheet row.
+  $schema['crm_import'] = array(
+    'description' => 'One row per CSV contact import (see drop_crm.import.inc).',
+    'fields' => array(
+      'import_id' => array(
+        'description' => 'Primary key.',
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+      ),
+      'uid' => array(
+        'description' => 'The person who ran the import.',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'filename' => array(
+        'description' => 'Name of the uploaded file.',
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'created' => array(
+        'description' => 'Unix timestamp when the import started.',
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'status' => array(
+        'description' => 'running, done or undone.',
+        'type' => 'varchar',
+        'length' => 16,
+        'not null' => TRUE,
+        'default' => 'running',
+      ),
+      'total' => array(
+        'description' => 'Rows in the file (not counting the header row).',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'headers' => array(
+        'description' => 'JSON list of the file\'s column names, for the failed-rows download.',
+        'type' => 'text',
+        'size' => 'medium',
+        'not null' => FALSE,
+      ),
+      'undone' => array(
+        'description' => 'Unix timestamp when the import was undone, or 0.',
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+    ),
+    'primary key' => array('import_id'),
+    'indexes' => array(
+      'created' => array('created'),
+    ),
+  );
+
+  $schema['crm_import_row'] = array(
+    'description' => 'What happened to each spreadsheet row of a CSV contact import.',
+    'fields' => array(
+      'rid' => array(
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+      ),
+      'import_id' => array(
+        'description' => 'crm_import.import_id.',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'line' => array(
+        'description' => 'Row number in the file (the first data row is 2, as in a spreadsheet).',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'result' => array(
+        'description' => 'created, org (an organization created for an employer), skipped or error.',
+        'type' => 'varchar',
+        'length' => 16,
+        'not null' => TRUE,
+        'default' => '',
+      ),
+      'cid' => array(
+        'description' => 'The contact created (0 when none).',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+      ),
+      'message' => array(
+        'description' => 'Why a row was skipped or failed, or a warning on a created row.',
+        'type' => 'text',
+        'size' => 'normal',
+        'not null' => FALSE,
+      ),
+      'data' => array(
+        'description' => 'JSON of the original row, kept for skipped and failed rows.',
+        'type' => 'text',
+        'size' => 'big',
+        'not null' => FALSE,
+      ),
+    ),
+    'primary key' => array('rid'),
+    'indexes' => array(
+      'import_result' => array('import_id', 'result'),
+      'cid' => array('cid'),
+    ),
+  );
+
   return $schema;
 }
 
@@ -2586,4 +2705,25 @@ function drop_crm_update_1043() {
   return $in_use
     ? t('The Clients report is in use on this site, so it stays on.')
     : t('The Clients report is not used on this site, so it is now off; switch it on in the CRM settings if you want it.');
+}
+
+/**
+ * Creates the tables that record CSV contact imports.
+ *
+ * Fresh installs get them from hook_schema(); this is for sites that were
+ * installed before the import existed. Idempotent.
+ */
+function _drop_crm_ensure_import_tables() {
+  foreach (array('crm_import', 'crm_import_row') as $table) {
+    if (!db_table_exists($table)) {
+      db_create_table($table, backdrop_get_schema_unprocessed('drop_crm', $table));
+    }
+  }
+}
+
+/**
+ * Adds the tables for CSV contact imports (Drop CRM, People, Import).
+ */
+function drop_crm_update_1044() {
+  _drop_crm_ensure_import_tables();
 }

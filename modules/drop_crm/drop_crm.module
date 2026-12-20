@@ -601,6 +601,19 @@ function drop_crm_permission() {
 }
 
 /**
+ * Access callback for the CSV import pages.
+ *
+ * Lives here, not in drop_crm.import.inc, so the menu can call it without
+ * loading the import code. Administrators, and anyone with "Import CRM
+ * contacts".
+ *
+ * @return bool
+ */
+function drop_crm_import_access() {
+  return user_access('administer crm') || user_access('import crm contacts');
+}
+
+/**
  * Access callback for crm_contact entities.
  *
  * @param string $op
@@ -1297,6 +1310,39 @@ function drop_crm_menu() {
     'page arguments'   => array('drop_crm_duplicates_merge_form'),
     'access arguments' => array('administer crm'),
     'file'             => 'drop_crm.admin.inc',
+    'type'             => MENU_CALLBACK,
+  );
+
+  // CSV contact import: upload, match columns, preview, import, undo.
+  $items['drop/crm/import'] = array(
+    'title'            => 'Import contacts',
+    'page callback'    => 'drop_crm_import_page',
+    'access callback'  => 'drop_crm_import_access',
+    'file'             => 'drop_crm.import.inc',
+    'type'             => MENU_CALLBACK,
+  );
+  $items['drop/crm/import/%'] = array(
+    'title'            => 'Import results',
+    'page callback'    => 'drop_crm_import_results_page',
+    'page arguments'   => array(3),
+    'access callback'  => 'drop_crm_import_access',
+    'file'             => 'drop_crm.import.inc',
+    'type'             => MENU_CALLBACK,
+  );
+  $items['drop/crm/import/%/not-imported'] = array(
+    'title'            => 'Rows that were not imported',
+    'page callback'    => 'drop_crm_import_not_imported_download',
+    'page arguments'   => array(3),
+    'access callback'  => 'drop_crm_import_access',
+    'file'             => 'drop_crm.import.inc',
+    'type'             => MENU_CALLBACK,
+  );
+  $items['drop/crm/import/%/undo'] = array(
+    'title'            => 'Undo this import',
+    'page callback'    => 'backdrop_get_form',
+    'page arguments'   => array('drop_crm_import_undo_form', 3),
+    'access callback'  => 'drop_crm_import_access',
+    'file'             => 'drop_crm.import.inc',
     'type'             => MENU_CALLBACK,
   );
 
@@ -2306,6 +2352,18 @@ function drop_crm_menu_local_tasks_alter(&$data, $router_item, $root_path) {
     );
   }
 
+  // "Import" as a button next to "Add person" / "Add organization".
+  if (in_array($root_path, array('drop/crm/people', 'drop/crm/organizations'), TRUE)) {
+    $data['actions']['output'][] = array(
+      '#theme' => 'menu_local_action',
+      '#access' => drop_crm_import_access(),
+      '#link' => array(
+        'title' => t('Import'),
+        'href' => 'drop/crm/import',
+      ),
+    );
+  }
+
   // On the main CRM page, strip all local tasks.
   // Operational navigation lives in the Drop Section Navigation block;
   // settings is accessible via the settings dashboard (drop/settings).
@@ -2484,6 +2542,14 @@ function drop_crm_drop_section_links($section) {
     'href'   => 'drop/crm/reports/tag-filter',
     'weight' => 35,
   );
+
+  if (drop_crm_import_access()) {
+    $links['import'] = array(
+      'title'  => t('Import'),
+      'href'   => 'drop/crm/import',
+      'weight' => 45,
+    );
+  }
 
   // Admin-only utility — surfaces duplicate-email contacts for review.
   if (user_access('administer crm')) {
