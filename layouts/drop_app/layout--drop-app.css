@@ -104,9 +104,10 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
-.layout--drop-app .l-column .block > *:not(.block-title) {
-  margin-left: 1.25rem;
-  margin-right: 1.25rem;
+/* The theme may wrap a block's title and content in an inner wrapper, so pad
+ * the content itself rather than the block's direct children. */
+.layout--drop-app .l-column .block-content {
+  padding: 0 1.25rem;
 }
 
 .layout--drop-app .l-column .block-title {
