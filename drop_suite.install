@@ -422,7 +422,7 @@ function _drop_suite_remove_header_main_menu($layout) {
  */
 function _drop_suite_convert_layout_to_app($layout) {
   $changed = FALSE;
-  $regions = array('header', 'rail', 'top', 'content', 'sidebar', 'bottom', 'footer');
+  $regions = array('header', 'rail', 'top', 'summary', 'column_1', 'column_2', 'column_3', 'content', 'sidebar', 'bottom', 'footer');
 
   if ($layout->layout_template !== 'drop_app') {
     $layout->layout_template = 'drop_app';

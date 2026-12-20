@@ -33,7 +33,7 @@ function drop_dashboard_install() {
  *
  * The layout has the standard Drop Suite app chrome (from drop_suite) and
  * the page itself in the content region. Blocks from modules that are on
- * (Tickets: notifications, my tickets, work summary and milestone progress) go above it. Site
+ * go in the summary band and two columns above it. Site
  * Architects add, remove and reorder blocks in the Layout UI. An existing
  * layout is never touched, so it keeps what a Site Architect did to it.
  * Idempotent; called from drop_dashboard_install() and
@@ -49,23 +49,19 @@ function _drop_dashboard_ensure_layout() {
   module_load_install('drop_suite');
   $layout = _drop_suite_setup_app_layout('drop_dashboard', 'Drop Suite dashboard', 'The landing page at /drop. Add, remove and reorder its blocks here.', 'drop');
 
+  // Summary across the top, then two even columns: the person's own work on
+  // the left, the organisation's progress on the right.
   $blocks = array();
   if (module_exists('droptickets')) {
-    $blocks[] = 'droptickets:notifications';
-    $blocks[] = 'droptickets:my_tickets';
-    $blocks[] = 'droptickets:overview_summary';
-    $blocks[] = 'droptickets:milestone_progress';
+    $blocks['droptickets:overview_summary'] = 'summary';
+    $blocks['droptickets:notifications'] = 'column_1';
+    $blocks['droptickets:my_tickets'] = 'column_1';
+    $blocks['droptickets:milestone_progress'] = 'column_2';
   }
-  $uuids = array();
-  foreach ($blocks as $plugin) {
-    $uuid = _drop_suite_ensure_block_in_region($layout, $plugin, 'content');
-    if ($uuid) {
-      $uuids[] = $uuid;
-    }
+  foreach ($blocks as $plugin => $region) {
+    _drop_suite_ensure_block_in_region($layout, $plugin, $region);
   }
-  if ($uuids) {
-    // Above the page itself: the new blocks were appended after it.
-    $layout->positions['content'] = array_merge($uuids, array_values(array_diff($layout->positions['content'], $uuids)));
+  if ($blocks) {
     $layout->save();
   }
   return TRUE;
