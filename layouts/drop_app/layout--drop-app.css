@@ -90,22 +90,42 @@
   min-width: 0;
 }
 
-/* Each block in a column is a card. */
+/* Each block in a column is a card with a coloured title bar. The colour is
+ * a custom property a block can set (--drop-card-color); the default is the
+ * Drop Suite primary colour. */
 .layout--drop-app .l-column .block {
+  --drop-card-color: var(--drop-primary, #1565c0);
   margin: 0;
-  padding: 1rem 1.25rem;
+  padding: 0 0 0.5rem;
+  overflow: hidden;
   border: 1px solid var(--drop-border, #e0e0e0);
   border-radius: 8px;
   background: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
-.layout--drop-app .l-column .block-title {
-  margin: 0 0 0.75rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--drop-border, #e0e0e0);
-  font-size: 1.1rem;
+.layout--drop-app .l-column .block > *:not(.block-title) {
+  margin-left: 1.25rem;
+  margin-right: 1.25rem;
 }
+
+.layout--drop-app .l-column .block-title {
+  margin: 0 0 0.5rem;
+  padding: 0.55rem 1.25rem;
+  background: var(--drop-card-color);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Card colours, one per kind of work (as on the old dashboard). */
+.layout--drop-app .l-column .block-dropbridge-calendar      { --drop-card-color: #2e7d32; }
+.layout--drop-app .l-column .block-droptickets-my-tickets   { --drop-card-color: #00838f; }
+.layout--drop-app .l-column .block-droptickets-notifications { --drop-card-color: #6a1b9a; }
+.layout--drop-app .l-column .block-droptickets-milestone-progress { --drop-card-color: #e65100; }
 
 .layout--drop-app .l-summary .block {
   margin: 0;

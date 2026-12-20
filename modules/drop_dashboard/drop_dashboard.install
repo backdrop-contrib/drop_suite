@@ -50,8 +50,11 @@ function _drop_dashboard_ensure_layout() {
   $layout = _drop_suite_setup_app_layout('drop_dashboard', 'Drop Suite dashboard', 'The landing page at /drop. Add, remove and reorder its blocks here.', 'drop');
 
   // Summary across the top, then two even columns: the person's own work on
-  // the left, the organisation's progress on the right.
+  // the left; the calendar and the organisation's progress on the right.
   $blocks = array();
+  if (module_exists('dropbridge')) {
+    $blocks['dropbridge:calendar'] = 'column_2';
+  }
   if (module_exists('droptickets')) {
     $blocks['droptickets:overview_summary'] = 'summary';
     $blocks['droptickets:notifications'] = 'column_1';
