@@ -287,7 +287,20 @@ The section nav block (placed in the layout) provides sub-page links automatical
 | droptasks   | drop/tasks      | Filter tabs + themed task list         |
 | droptime    | drop/time       | Date nav + timer + daily entry list    |
 | dropgoals   | drop/goals      | Goal cards with completion rates       |
+| drop_dashboard | drop         | Layout of blocks (see Dashboard)       |
 | drop_docs    | drop/docs       | Document list                          |
+
+## Dashboard (the `/drop` landing page)
+
+The dashboard is a layout of blocks, not a page callback. Rules for anything that appears on it:
+
+- **A section is a block, owned by the module whose data it shows** (`hook_block_info()` in that module, for example Drop Tickets' "My tickets"). A module that is off offers no block, so don't add `module_exists()` sections to the dashboard page callback. The page callback (`drop_dashboard_daily_list()`) only keeps the date-based daily list until its sections have blocks.
+- **`/drop` has its own layout, `drop_dashboard`**, seeded with `_drop_suite_setup_app_layout()` (the same chrome as `drop_pages`) in `hook_install()` and an update hook. Site Architects add, remove and reorder blocks in the Layout UI; don't build a settings form for that. The seed only runs when the layout is missing, so a Site Architect's changes are never overwritten, and it only places blocks of modules that are enabled. A layout that matches a `/drop` path by its own path setting wins over `drop_pages` (`drop_suite_layout_load_by_router_item_alter()`).
+- **Same arrangement for everyone, own content for each person.** Personal blocks ("My …") show only the viewer's work. Summary and progress blocks count only what the viewer may see: every query uses the `drop_ticket_access` tag, or the module's own access check.
+- **Personal means assigned or created, never everyone's.** A block that says "my" must filter by the viewer (assignee, or creator where there is no assignee, as Drop CRM activities).
+- **Blocks that have nothing to say stay empty** (return `array()` from `hook_block_view()`), like Notifications; blocks that are a list say so in a line when empty ("Nothing is assigned to you right now."), because an empty box looks broken.
+- **Each block has a "show N" setting where it is a list, and links to the full list when there are more.** Default 10; 0 shows all.
+- **Style blocks with the module's own CSS and the shared custom properties** (`--drop-border`, `--drop-text-muted`, `--drop-danger`), never with another module's class names, since the block can be placed without that module's page.
 
 ## Page Width
 
