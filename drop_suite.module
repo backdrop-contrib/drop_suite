@@ -24,7 +24,7 @@
  *   - separator_after: (bool) Draw a divider after the link.
  *   - visible: (bool) FALSE to hide the link at runtime.
  *
- * On Drop Suite pages this nav replaces the site's main menu; its first item,
+ * On Drop Suite pages this nav replaces the site's main menu; its last item,
  * "Website", leads back to the rest of the site.
  */
 
@@ -2121,18 +2121,20 @@ function drop_suite_drop_help_guide_info() {
  * Implements hook_drop_nav_links().
  */
 function drop_suite_drop_nav_links() {
-  // Drop Suite pages replace the site's main menu with this nav, so the first
-  // item leads back to the rest of the site. Not shown when the front page is
-  // itself a Drop Suite page (a site used only as a work tool); Site
-  // Architects can also hide or rename it at drop/settings/navigation.
+  // Drop Suite pages replace the site's main menu with this nav, so one item
+  // leads back to the rest of the site. It sits last, after Settings: people
+  // rarely want to leave Drop Suite, and at the top it was too easy to click
+  // by mistake. Not shown when the front page is itself a Drop Suite page (a
+  // site used only as a work tool); Site Architects can also hide, rename or
+  // move it at drop/settings/navigation.
   $front = (string) config_get('system.core', 'site_frontpage');
   return array(
     array(
       'title'           => t('Website'),
       'path'            => '<front>',
-      'weight'          => -100,
+      'weight'          => 110,
       'icon'            => 'arrow-left',
-      'separator_after' => TRUE,
+      'separator'       => TRUE,
       'visible'         => $front !== 'drop' && strpos($front, 'drop/') !== 0,
     ),
     array(

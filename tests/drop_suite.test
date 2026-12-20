@@ -171,8 +171,13 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
     $this->backdropLogin($admin);
     $this->backdropGet('drop/projects');
     $this->assertNoRaw('block-system-main-menu', 'Main menu is not shown on a Drop Suite page.');
-    $links = $this->xpath('//nav[contains(@class, "drop-nav")]/a[1]');
-    $this->assertTrue(!empty($links) && trim(strip_tags($links[0]->asXML())) === 'Website', 'The first nav link is Website.');
+    $links = $this->xpath('//nav[contains(@class, "drop-nav")]/a[contains(@class, "drop-nav-website")]');
+    $this->assertTrue(!empty($links) && trim(strip_tags($links[0]->asXML())) === 'Website', 'The nav has a Website link.');
+    $first = $this->xpath('//nav[contains(@class, "drop-nav")]/a[1]');
+    $this->assertTrue(!empty($first) && trim(strip_tags($first[0]->asXML())) !== 'Website', 'Website is not the first nav link.');
+    $all = $this->xpath('//nav[contains(@class, "drop-nav")]/a[not(contains(@class, "drop-nav-customize"))]');
+    $last = end($all);
+    $this->assertTrue(trim(strip_tags($last->asXML())) === 'Website', 'Website is the last nav link, before Customize menu.');
 
     config_set('system.core', 'site_frontpage', 'drop/projects');
     $this->backdropGet('drop/projects');
