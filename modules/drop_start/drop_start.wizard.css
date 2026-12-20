@@ -36,6 +36,29 @@
   margin: 0;
 }
 
+/* The wizard's link buttons ("Start setup", "Begin setup", "Resume setup").
+   Some themes (Seven, for one) style only input.button-primary and
+   button.button-primary; a link gets the grey a.button text on the dark
+   primary hover background and can't be read. Give the links their own
+   colours so every theme shows white on the primary colour. */
+.drop-start-progress-block a.button-primary,
+.drop-start-overview a.button-primary {
+  color: #fff;
+  background-color: var(--drop-primary, #1565c0);
+  border-color: var(--drop-primary, #1565c0);
+}
+
+.drop-start-progress-block a.button-primary:hover,
+.drop-start-progress-block a.button-primary:focus,
+.drop-start-overview a.button-primary:hover,
+.drop-start-overview a.button-primary:focus {
+  color: #fff;
+  background-color: var(--drop-primary, #1565c0);
+  border-color: var(--drop-primary, #1565c0);
+  filter: brightness(0.85);
+  text-decoration: none;
+}
+
 .drop-start-progress-jump {
   color: #7a6d2e;
   font-size: 0.9em;
