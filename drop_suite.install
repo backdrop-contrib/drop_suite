@@ -166,16 +166,42 @@ function _drop_suite_setup_default_layout() {
  * up front.
  */
 function _drop_suite_setup_drop_pages_layout() {
-  $layout = layout_load('drop_pages');
+  _drop_suite_setup_app_layout('drop_pages', 'Drop Suite pages', 'Layout used for all /drop/* paths. Selected via drop_suite_layout_load_by_router_item_alter().', NULL);
+}
+
+/**
+ * Creates or updates a Drop Suite app layout with the standard chrome.
+ *
+ * Does the work for drop_pages and for layouts that give one /drop page its
+ * own block arrangement (the drop_dashboard layout on /drop). The chrome is
+ * the Drop Suite nav in the rail, section nav, tabs, messages, title and the
+ * main content block. Idempotent: a layout a Site Architect changed keeps
+ * their blocks.
+ *
+ * @param string $name
+ *   Layout machine name.
+ * @param string $title
+ *   Layout label, used when the layout is created.
+ * @param string $description
+ *   Layout description, used when the layout is created.
+ * @param string|null $path
+ *   The path the layout applies to, or NULL when
+ *   drop_suite_layout_load_by_router_item_alter() picks it.
+ *
+ * @return Layout
+ *   The saved layout.
+ */
+function _drop_suite_setup_app_layout($name, $title, $description, $path) {
+  $layout = layout_load($name);
   if (!$layout) {
-    // Seed a fresh layout. path is NULL because the alter hook picks it.
+    // Seed a fresh layout.
     $layout = new Layout(array(
-      'name'            => 'drop_pages',
-      'title'           => 'Drop Suite pages',
-      'description'     => 'Layout used for all /drop/* paths. Selected via drop_suite_layout_load_by_router_item_alter().',
+      'name'            => $name,
+      'title'           => $title,
+      'description'     => $description,
       'module'          => 'drop_suite',
       'layout_template' => 'drop_suite',
-      'path'            => NULL,
+      'path'            => $path,
       'weight'          => -10,
       'settings'        => array(
         'title'         => '',
@@ -248,6 +274,7 @@ function _drop_suite_setup_drop_pages_layout() {
   // Intentionally no message — layout setup is a mechanical implementation
   // detail admins don't need to acknowledge. The wizard prompt from
   // drop_start_install() is the useful post-install pointer.
+  return $layout;
 }
 
 /**

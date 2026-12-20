@@ -354,6 +354,10 @@ function _drop_suite_home_nav_redirect() {
  * site falls through to the regular default layout. Enumerating 300+
  * concrete router paths in a layout's additional_paths is impractical;
  * this hook is the cleaner alternative.
+ *
+ * A layout that already matches the path by its own path setting (such as
+ * the drop_dashboard layout on /drop, or one a Site Architect made) is left
+ * in charge: drop_pages is only added behind the stock default layouts.
  */
 function drop_suite_layout_load_by_router_item_alter(&$layouts, $router_item) {
   $path = isset($router_item['path']) ? $router_item['path'] : '';
@@ -363,6 +367,11 @@ function drop_suite_layout_load_by_router_item_alter(&$layouts, $router_item) {
   // /admin/* paths use admin_default; leave them alone.
   if (path_is_admin($path)) {
     return;
+  }
+  foreach (array_keys($layouts) as $name) {
+    if (!in_array($name, array('default', 'admin_default', 'drop_pages'), TRUE)) {
+      return;
+    }
   }
   $drop_pages = layout_load('drop_pages');
   if (!$drop_pages || !empty($drop_pages->disabled)) {

@@ -24,4 +24,58 @@ function drop_dashboard_install() {
   if (function_exists('drop_suite_grant_admin_permissions')) {
     drop_suite_grant_admin_permissions('drop_dashboard');
   }
+
+  _drop_dashboard_ensure_layout();
+}
+
+/**
+ * Creates the drop_dashboard layout, the arrangement of blocks at /drop.
+ *
+ * The layout has the standard Drop Suite app chrome (from drop_suite) and
+ * the page itself in the content region. Blocks from modules that are on
+ * (the Tickets work summary and milestone progress) go above it. Site
+ * Architects add, remove and reorder blocks in the Layout UI. An existing
+ * layout is never touched, so it keeps what a Site Architect did to it.
+ * Idempotent; called from drop_dashboard_install() and
+ * drop_dashboard_update_1000().
+ *
+ * @return bool
+ *   TRUE if the layout was created.
+ */
+function _drop_dashboard_ensure_layout() {
+  if (layout_load('drop_dashboard')) {
+    return FALSE;
+  }
+  module_load_install('drop_suite');
+  $layout = _drop_suite_setup_app_layout('drop_dashboard', 'Drop Suite dashboard', 'The landing page at /drop. Add, remove and reorder its blocks here.', 'drop');
+
+  $blocks = array();
+  if (module_exists('droptickets')) {
+    $blocks[] = 'droptickets:overview_summary';
+    $blocks[] = 'droptickets:milestone_progress';
+  }
+  $uuids = array();
+  foreach ($blocks as $plugin) {
+    $uuid = _drop_suite_ensure_block_in_region($layout, $plugin, 'content');
+    if ($uuid) {
+      $uuids[] = $uuid;
+    }
+  }
+  if ($uuids) {
+    // Above the page itself: the new blocks were appended after it.
+    $layout->positions['content'] = array_merge($uuids, array_values(array_diff($layout->positions['content'], $uuids)));
+    $layout->save();
+  }
+  return TRUE;
+}
+
+/**
+ * Creates the dashboard layout on existing sites.
+ */
+function drop_dashboard_update_1000() {
+  if (_drop_dashboard_ensure_layout()) {
+    layout_reset_caches();
+    return t('Created the Drop Suite dashboard layout for /drop.');
+  }
+  return t('The Drop Suite dashboard layout already exists.');
 }
