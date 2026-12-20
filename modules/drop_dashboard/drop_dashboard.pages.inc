@@ -352,7 +352,7 @@ function _drop_dashboard_render_recent_updates($viewer) {
     }
     $u = $updates[$id];
     $author = user_load($u->uid);
-    $name   = $author ? format_username($author) : t('Someone');
+    $name   = $author ? user_format_name($author) : t('Someone');
     $time   = format_date($u->created, 'custom', 'M j, g:i a');
 
     $plain = trim(strip_tags($u->body));

@@ -424,7 +424,7 @@ function drop_files_file_view_page($file) {
   }
 
   $account = user_load($file->uid);
-  $uploader = $account ? check_plain(format_username($account)) : t('Unknown');
+  $uploader = $account ? check_plain(user_format_name($account)) : t('Unknown');
 
   $download_url = file_create_url($file->uri);
   $file_type = drop_files_human_type($file->filemime, $file->filename);

@@ -811,7 +811,7 @@ function _drop_suite_nav_links() {
   if (empty($links)) {
     return array();
   }
-  uasort($links, 'drupal_sort_weight');
+  backdrop_sort($links, array('weight' => SORT_NUMERIC, 'title' => SORT_STRING));
   return $links;
 }
 
@@ -943,7 +943,7 @@ function _drop_suite_section_nav_links() {
     return $links;
   }
 
-  uasort($links, 'drupal_sort_weight');
+  backdrop_sort($links, array('weight' => SORT_NUMERIC, 'title' => SORT_STRING));
   return $links;
 }
 
