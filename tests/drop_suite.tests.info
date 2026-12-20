@@ -45,3 +45,9 @@ name = Drop Suite config ownership
 description = Every config file shipped by Drop Suite modules is claimed through hook_config_info(), so config sync accepts it.
 group = Drop Suite
 file = drop_suite.test
+
+[DropSuiteMeetingTagTest]
+name = Drop Suite Meeting tag
+description = A fresh install has the Meeting tag in Drop Tags, and running the helper again adds no second one.
+group = Drop Suite
+file = drop_suite.test
