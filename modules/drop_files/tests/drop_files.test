@@ -298,3 +298,98 @@ class DropFilesLinkTest extends BackdropWebTestCase {
   }
 
 }
+
+/**
+ * Project assignment and the library's project and kind filters.
+ */
+class DropFilesProjectTest extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp('drop_files');
+  }
+
+  /**
+   * Creates a project.
+   */
+  protected function createProject($name) {
+    $project = entity_create('drop_project', array('name' => $name));
+    $project->save();
+    return $project;
+  }
+
+  /**
+   * Items get a project from the forms and the filters find them.
+   */
+  public function testProjects() {
+    $alpha = $this->createProject('Alpha');
+    $beta = $this->createProject('Beta');
+
+    $editor = $this->backdropCreateUser(array('access drop_files', 'upload drop_files'));
+    $this->backdropLogin($editor);
+
+    // A link added from a list filtered to Alpha starts in Alpha.
+    $this->backdropGet('drop/files/link/add', array('query' => array('pid' => $alpha->pid)));
+    $this->assertOptionSelected('edit-pid', $alpha->pid, 'The project of the filtered list is preselected.');
+    $this->backdropPost(NULL, array(
+      'url' => 'https://docs.google.com/document/d/alpha/edit',
+      'title' => 'Alpha brief',
+    ), t('Add link'));
+    $lid = db_query("SELECT lid FROM {drop_file_link} WHERE title = 'Alpha brief'")->fetchField();
+    $this->assertEqual(drop_files_get_item_projects('drop_file_link', $lid), array($alpha->pid), 'The link is in Alpha.');
+
+    // A link for everyone.
+    $this->backdropPost('drop/files/link/add', array(
+      'url' => 'https://www.example.com/handbook',
+      'title' => 'Staff handbook',
+    ), t('Add link'));
+    $everyone = db_query("SELECT lid FROM {drop_file_link} WHERE title = 'Staff handbook'")->fetchField();
+    $this->assertFalse(drop_files_get_item_projects('drop_file_link', $everyone), 'A link left as Everyone has no project.');
+
+    // An uploaded file in Beta.
+    $file = file_save_data('beta notes', 'public://beta-notes.txt');
+    file_usage_add($file, 'drop_files', 'library', 1);
+    $this->backdropPost('drop/files/' . $file->fid . '/edit', array('pid' => $beta->pid), t('Save'));
+    $this->assertEqual(drop_files_get_item_projects('file', $file->fid), array($beta->pid), 'The file is in Beta.');
+
+    // The list shows projects, and the filters narrow it.
+    $this->backdropGet('drop/files');
+    $this->assertText('Alpha brief');
+    $this->assertText('Staff handbook');
+    $this->assertText('beta-notes.txt');
+
+    $this->backdropGet('drop/files', array('query' => array('pid' => $alpha->pid)));
+    $this->assertText('Alpha brief', 'The Alpha filter finds the Alpha link.');
+    $this->assertNoText('Staff handbook', 'The Alpha filter leaves out items for everyone.');
+    $this->assertNoText('beta-notes.txt', 'The Alpha filter leaves out Beta items.');
+
+    $this->backdropGet('drop/files', array('query' => array('pid' => 'none')));
+    $this->assertText('Staff handbook', 'The Everyone filter finds items without a project.');
+    $this->assertNoText('Alpha brief', 'The Everyone filter leaves out project items.');
+
+    $this->backdropGet('drop/files', array('query' => array('kind' => 'file')));
+    $this->assertText('beta-notes.txt', 'The Files filter finds uploads.');
+    $this->assertNoText('Alpha brief', 'The Files filter leaves out links.');
+
+    $this->backdropGet('drop/files', array('query' => array('kind' => 'link')));
+    $this->assertText('Alpha brief', 'The Links filter finds links.');
+    $this->assertNoText('beta-notes.txt', 'The Links filter leaves out uploads.');
+
+    // An item in several projects keeps them when the form is saved unchanged.
+    drop_files_set_item_projects('file', $file->fid, array($beta->pid, $alpha->pid));
+    $this->backdropPost('drop/files/' . $file->fid . '/edit', array(), t('Save'));
+    $kept = drop_files_get_item_projects('file', $file->fid);
+    sort($kept);
+    $expected = array($alpha->pid, $beta->pid);
+    sort($expected);
+    $this->assertEqual($kept, $expected, 'Saving the form unchanged keeps several projects.');
+
+    // Moving it to Everyone clears its projects.
+    $this->backdropPost('drop/files/' . $file->fid . '/edit', array('pid' => 0), t('Save'));
+    $this->assertFalse(drop_files_get_item_projects('file', $file->fid), 'Everyone clears the projects.');
+
+    // Deleting a project makes its items for everyone.
+    $alpha->delete();
+    $this->assertFalse(drop_files_get_item_projects('drop_file_link', $lid), 'Items of a deleted project are for everyone.');
+  }
+
+}

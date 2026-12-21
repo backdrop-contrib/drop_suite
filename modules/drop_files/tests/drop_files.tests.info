@@ -9,3 +9,9 @@ name = Library links
 description = Tests links to documents kept elsewhere: adding, listing with files, tags, editing and deleting.
 group = Drop Files
 file = drop_files.test
+
+[DropFilesProjectTest]
+name = Library projects and filters
+description = Tests project assignment on files and links, and the project and kind filters.
+group = Drop Files
+file = drop_files.test

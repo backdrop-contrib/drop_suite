@@ -247,6 +247,217 @@ function drop_files_delete_item_data($item_type, $item_id) {
 }
 
 /**
+ * Returns the projects of several library items at once.
+ *
+ * @param object[] $items
+ *   Rows with item_type and item_id.
+ *
+ * @return array
+ *   Lists of project IDs keyed by "item_type:item_id". Items for everyone
+ *   are left out.
+ */
+function drop_files_get_items_projects(array $items) {
+  $ids = array();
+  foreach ($items as $item) {
+    $ids[$item->item_type][] = (int) $item->item_id;
+  }
+  $projects = array();
+  if (!$ids) {
+    return $projects;
+  }
+  $query = db_select('drop_files_project', 'dp')
+    ->fields('dp', array('item_type', 'item_id', 'pid'));
+  $or = db_or();
+  foreach ($ids as $type => $list) {
+    $or->condition(db_and()->condition('dp.item_type', $type)->condition('dp.item_id', $list, 'IN'));
+  }
+  $query->condition($or);
+  foreach ($query->execute() as $row) {
+    $projects[$row->item_type . ':' . $row->item_id][] = (int) $row->pid;
+  }
+  return $projects;
+}
+
+/**
+ * Returns the projects of one library item.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ *
+ * @return int[]
+ *   Project IDs; empty when the item is for everyone.
+ */
+function drop_files_get_item_projects($item_type, $item_id) {
+  $projects = drop_files_get_items_projects(array((object) array('item_type' => $item_type, 'item_id' => $item_id)));
+  $key = $item_type . ':' . (int) $item_id;
+  return isset($projects[$key]) ? $projects[$key] : array();
+}
+
+/**
+ * Sets the projects of a library item, replacing any it had.
+ *
+ * Storage allows several projects per item; the forms offer one for now.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ * @param int[] $pids
+ *   Project IDs; empty makes the item for everyone.
+ */
+function drop_files_set_item_projects($item_type, $item_id, array $pids) {
+  $transaction = db_transaction();
+  db_delete('drop_files_project')
+    ->condition('item_type', $item_type)
+    ->condition('item_id', (int) $item_id)
+    ->execute();
+  foreach (array_unique(array_filter(array_map('intval', $pids))) as $pid) {
+    db_insert('drop_files_project')
+      ->fields(array('item_type' => $item_type, 'item_id' => (int) $item_id, 'pid' => $pid))
+      ->execute();
+  }
+}
+
+/**
+ * Returns project names by ID, inactive projects included.
+ *
+ * @param int[] $pids
+ *   Project IDs.
+ *
+ * @return array
+ *   Names keyed by project ID.
+ */
+function drop_files_project_names(array $pids) {
+  $pids = array_unique(array_filter(array_map('intval', $pids)));
+  if (!$pids || !db_table_exists('drop_project')) {
+    return array();
+  }
+  return db_select('drop_project', 'p')
+    ->fields('p', array('pid', 'name'))
+    ->condition('p.pid', $pids, 'IN')
+    ->execute()
+    ->fetchAllKeyed();
+}
+
+/**
+ * Builds the Project select for the upload, edit and link forms.
+ *
+ * Drop Teams and other modules can change its options with a form alter; the
+ * element is always $form['pid'].
+ *
+ * @param int $default
+ *   The selected project ID, or 0 for everyone.
+ *
+ * @return array|null
+ *   A form element, or NULL when the site has no projects.
+ */
+function drop_files_project_element($default = 0) {
+  $options = drop_suite_project_options();
+  // Keep an inactive or hidden project the item already has.
+  if ($default && !isset($options[$default])) {
+    $names = drop_files_project_names(array($default));
+    if ($names) {
+      $options[$default] = $names[$default];
+    }
+  }
+  if (!$options) {
+    return NULL;
+  }
+  return array(
+    '#type' => 'select',
+    '#title' => t('Project'),
+    '#options' => $options,
+    '#empty_option' => t('— Everyone —'),
+    '#empty_value' => 0,
+    '#default_value' => $default,
+    '#description' => t('Leave as Everyone for files the whole organisation should see in New files.'),
+    '#select2' => drop_suite_select2('wide'),
+    '#weight' => -5,
+  );
+}
+
+/**
+ * Adds the Project select to a library form.
+ *
+ * @param array $form
+ *   The form.
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The item's ID, or 0 for a new item.
+ * @param int $default
+ *   The project for a new item.
+ */
+function drop_files_add_project_element(array &$form, $item_type, $item_id, $default = 0) {
+  $current = $item_id ? drop_files_get_item_projects($item_type, $item_id) : array();
+  $element = drop_files_project_element($current ? reset($current) : $default);
+  if ($element) {
+    $form['pid'] = $element;
+    $form['#drop_files_projects'] = $current;
+  }
+}
+
+/**
+ * Saves the Project select of a library form.
+ *
+ * An item in several projects (possible in storage, not yet in the forms)
+ * keeps all of them unless the select was changed.
+ *
+ * @param array $form
+ *   The form.
+ * @param array $form_state
+ *   The form state.
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The item's ID.
+ */
+function drop_files_save_project_element(array $form, array $form_state, $item_type, $item_id) {
+  if (!isset($form['pid'])) {
+    return;
+  }
+  $pid = (int) $form_state['values']['pid'];
+  $current = isset($form['#drop_files_projects']) ? $form['#drop_files_projects'] : array();
+  if (count($current) > 1 && $pid === (int) reset($current)) {
+    return;
+  }
+  drop_files_set_item_projects($item_type, $item_id, $pid ? array($pid) : array());
+}
+
+/**
+ * Reads a project ID from a request value, if the person may choose it.
+ *
+ * @param mixed $value
+ *   A submitted value.
+ *
+ * @return int
+ *   A project ID from drop_suite_project_options(), or 0.
+ */
+function drop_files_valid_project($value) {
+  $pid = (int) $value;
+  if ($pid <= 0) {
+    return 0;
+  }
+  $options = drop_suite_project_options();
+  return isset($options[$pid]) ? $pid : 0;
+}
+
+/**
+ * Implements hook_entity_delete().
+ *
+ * Items in a deleted project become items for everyone.
+ */
+function drop_files_entity_delete($entity) {
+  if ($entity->entityType() === 'drop_project' && db_table_exists('drop_files_project')) {
+    db_delete('drop_files_project')
+      ->condition('pid', (int) $entity->id())
+      ->execute();
+  }
+}
+
+/**
  * Implements hook_file_delete().
  */
 function drop_files_file_delete($file) {
@@ -517,6 +728,9 @@ function drop_files_menu_local_tasks_alter(&$data, $router_item, $root_path) {
   if (!user_access('upload drop_files')) {
     return;
   }
+  // While the list is filtered to a project, new items go to that project.
+  $pid = ($path === 'drop/files' && isset($_GET['pid'])) ? drop_files_valid_project($_GET['pid']) : 0;
+  $query = $pid ? array('pid' => $pid) : array();
   $data['actions']['output'][] = array(
     '#theme' => 'menu_local_action',
     '#link' => array(
@@ -524,6 +738,7 @@ function drop_files_menu_local_tasks_alter(&$data, $router_item, $root_path) {
       'href' => 'drop/files/upload',
       'localized_options' => array(
         'attributes' => array('id' => 'drop-files-upload-toggle'),
+        'query' => $query,
       ),
     ),
   );
@@ -535,6 +750,7 @@ function drop_files_menu_local_tasks_alter(&$data, $router_item, $root_path) {
         'href' => 'drop/files/link/add',
         'localized_options' => array(
           'attributes' => array('class' => array('button-secondary')),
+          'query' => $query,
         ),
       ),
     );
