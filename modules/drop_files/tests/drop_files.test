@@ -162,3 +162,139 @@ class DropFilesPrivateTest extends BackdropWebTestCase {
   }
 
 }
+
+/**
+ * Links in the file library (Google Docs and other web addresses).
+ */
+class DropFilesLinkTest extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp('drop_files');
+  }
+
+  /**
+   * Addresses are recognized by their shape, without fetching anything.
+   */
+  public function testLinkInfo() {
+    $cases = array(
+      'https://docs.google.com/document/d/abc/edit' => 'doc',
+      'https://docs.google.com/a/example.com/spreadsheets/d/abc/edit' => 'sheet',
+      'https://docs.google.com/presentation/d/abc' => 'slides',
+      'https://drive.google.com/drive/folders/abc' => 'folder',
+      'https://drive.google.com/file/d/abc/view' => 'file',
+      'https://www.example.com/report' => 'link',
+    );
+    foreach ($cases as $url => $type) {
+      $info = drop_files_link_info($url);
+      $this->assertEqual($info['type'], $type, format_string('@url is a @type.', array('@url' => $url, '@type' => $type)));
+    }
+    $info = drop_files_link_info('https://www.example.com/report');
+    $this->assertEqual($info['label'], 'example.com', 'A plain link is labelled with its host name.');
+    $this->assertFalse($info['google'], 'A plain link is not a Google document.');
+  }
+
+  /**
+   * Update 1102 adds the tables and the Tags field on links to a site.
+   */
+  public function testUpdate1102() {
+    module_load_install('drop_files');
+    foreach (array_keys(_drop_files_schema_1102()) as $table) {
+      db_drop_table($table);
+    }
+    $instance = field_info_instance('drop_file_link', 'field_file_tags', 'drop_file_link');
+    field_delete_instance($instance, FALSE);
+    field_info_cache_clear();
+
+    drop_files_update_1102();
+    foreach (array_keys(_drop_files_schema_1102()) as $table) {
+      $this->assertTrue(db_table_exists($table), format_string('The update created @table.', array('@table' => $table)));
+    }
+    $this->assertTrue(field_info_instance('drop_file_link', 'field_file_tags', 'drop_file_link'), 'The update gave links the Tags field.');
+    // Running it again changes nothing and does not fail.
+    drop_files_update_1102();
+    $this->assertTrue(field_info_instance('file', 'field_file_tags', 'document'), 'File tags are still in place.');
+  }
+
+  /**
+   * A link is added, listed with uploaded files, edited and deleted.
+   */
+  public function testLinkLifecycle() {
+    $file = file_save_data('shared notes', 'public://notes.txt');
+    file_usage_add($file, 'drop_files', 'library', 1);
+
+    $editor = $this->backdropCreateUser(array('access drop_files', 'upload drop_files'));
+    $this->backdropLogin($editor);
+
+    // Only web addresses are accepted.
+    $this->backdropPost('drop/files/link/add', array(
+      'url' => 'javascript:alert(1)',
+      'title' => 'Bad link',
+    ), t('Add link'));
+    $this->assertFalse(db_query('SELECT COUNT(*) FROM {drop_file_link}')->fetchField(), 'A script address is refused.');
+
+    $url = 'https://docs.google.com/document/d/abc123/edit';
+    $this->backdropPost('drop/files/link/add', array(
+      'url' => $url,
+      'title' => 'Budget plan',
+      'tags' => 'finance',
+    ), t('Add link'));
+    $link = db_query('SELECT * FROM {drop_file_link}')->fetchObject();
+    $this->assertTrue($link, 'The link was saved.');
+    if (!$link) {
+      return;
+    }
+    $this->assertEqual($link->kind, 'doc', 'The link is recognized as a Google Doc.');
+    $this->assertEqual($link->uid, $editor->uid, 'The link records who added it.');
+
+    // Listed with the uploaded file, opening in a new tab.
+    $this->backdropGet('drop/files');
+    $this->assertText('Budget plan', 'The link is listed.');
+    $this->assertText('notes.txt', 'The uploaded file is listed too.');
+    $this->assertText('Google Doc', 'The link shows its kind.');
+    $anchors = $this->xpath('//a[@href=:url and @target="_blank" and contains(@rel, "noopener")]', array(':url' => $url));
+    $this->assertTrue($anchors, 'The link opens its address in a new tab.');
+
+    // The tag filter finds the link and leaves the untagged file out.
+    $tid = db_query("SELECT tid FROM {taxonomy_term_data} WHERE name = 'finance'")->fetchField();
+    $this->backdropGet('drop/files', array('query' => array('tag' => $tid)));
+    $this->assertText('Budget plan', 'The tag filter finds the link.');
+    $this->assertNoText('notes.txt', 'The tag filter leaves out the untagged file.');
+
+    // Search covers both kinds.
+    $this->backdropGet('drop/files', array('query' => array('search' => 'budget')));
+    $this->assertText('Budget plan', 'Search finds the link.');
+    $this->assertNoText('notes.txt', 'Search leaves out files that do not match.');
+
+    // Edit.
+    $this->backdropPost('drop/files/link/' . $link->lid . '/edit', array(
+      'title' => 'Budget plan 2027',
+      'url' => 'https://drive.google.com/drive/folders/xyz',
+    ), t('Save'));
+    $kind = db_query('SELECT kind FROM {drop_file_link} WHERE lid = :lid', array(':lid' => $link->lid))->fetchField();
+    $this->assertEqual($kind, 'folder', 'A changed address changes the kind.');
+
+    // The entity path sends people on to the address (not followed here).
+    $this->maximumRedirects = 0;
+    $this->backdropGet('drop/files/link/' . $link->lid);
+    $this->assertResponse(302);
+    $this->maximumRedirects = 5;
+
+    // People who can only view the library cannot change links.
+    $reader = $this->backdropCreateUser(array('access drop_files'));
+    $this->backdropLogin($reader);
+    $this->backdropGet('drop/files');
+    $this->assertText('Budget plan 2027', 'Readers see links.');
+    $this->backdropGet('drop/files/link/' . $link->lid . '/edit');
+    $this->assertResponse(403, 'Readers cannot edit links.');
+
+    // Delete removes the link and its project and pin rows.
+    db_insert('drop_files_pin')->fields(array('uid' => $editor->uid, 'item_type' => 'drop_file_link', 'item_id' => $link->lid, 'created' => REQUEST_TIME))->execute();
+    db_insert('drop_files_project')->fields(array('item_type' => 'drop_file_link', 'item_id' => $link->lid, 'pid' => 1))->execute();
+    $this->backdropLogin($editor);
+    $this->backdropPost('drop/files/link/' . $link->lid . '/delete', array(), t('Delete'));
+    $this->assertFalse(db_query('SELECT COUNT(*) FROM {drop_file_link}')->fetchField(), 'The link was deleted.');
+    $this->assertFalse(db_query("SELECT COUNT(*) FROM {drop_files_pin} WHERE item_type = 'drop_file_link'")->fetchField(), 'Its pins were removed.');
+    $this->assertFalse(db_query("SELECT COUNT(*) FROM {drop_files_project} WHERE item_type = 'drop_file_link'")->fetchField(), 'Its projects were removed.');
+  }
+
+}

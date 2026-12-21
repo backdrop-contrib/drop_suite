@@ -59,6 +59,201 @@ function drop_files_permission() {
 }
 
 /**
+ * Implements hook_autoload_info().
+ */
+function drop_files_autoload_info() {
+  return array(
+    'DropFileLink' => 'drop_files.entity.inc',
+    'DropFileLinkController' => 'drop_files.entity.inc',
+  );
+}
+
+/**
+ * Implements hook_entity_info().
+ */
+function drop_files_entity_info() {
+  $info['drop_file_link'] = array(
+    'label' => t('File library link'),
+    'plural label' => t('File library links'),
+    'description' => t('A link in the file library to a document kept elsewhere, such as a Google Doc.'),
+    'entity class' => 'DropFileLink',
+    'controller class' => 'DropFileLinkController',
+    'base table' => 'drop_file_link',
+    'fieldable' => TRUE,
+    'entity keys' => array(
+      'id' => 'lid',
+      'label' => 'title',
+    ),
+    'uri callback' => 'entity_class_uri',
+    'access callback' => 'drop_files_link_access',
+    'module' => 'drop_files',
+    'bundles' => array(
+      'drop_file_link' => array(
+        'label' => t('Link'),
+      ),
+    ),
+  );
+  return $info;
+}
+
+/**
+ * Loads a library link; menu wildcard loader for %drop_file_link.
+ *
+ * @param int $lid
+ *   The link ID.
+ *
+ * @return DropFileLink|false
+ *   The link, or FALSE when there is none.
+ */
+function drop_file_link_load($lid) {
+  $links = entity_load('drop_file_link', array((int) $lid));
+  return $links ? reset($links) : FALSE;
+}
+
+/**
+ * Access callback for library links.
+ *
+ * @param string $op
+ *   'view', 'create', 'update' or 'delete'.
+ * @param DropFileLink|null $link
+ *   The link, if any.
+ * @param object|null $account
+ *   The person; defaults to the current person.
+ *
+ * @return bool
+ *   TRUE when the person may do this.
+ */
+function drop_files_link_access($op, $link = NULL, $account = NULL) {
+  global $user;
+  if (!$account) {
+    $account = $user;
+  }
+  if (user_access('upload drop_files', $account)) {
+    return TRUE;
+  }
+  return $op === 'view' && user_access('access drop_files', $account);
+}
+
+/**
+ * Works out what kind of document a web address points to.
+ *
+ * Recognizes Google Docs, Sheets, Slides, Forms, Drawings, and Drive files
+ * and folders from the shape of the address; every other address is a plain
+ * link labelled with its host name. Nothing is fetched: private Google
+ * documents can't be read without a sign-in, so the title is whatever the
+ * person typed. Same rules as droptickets_document_info().
+ *
+ * @param string $url
+ *   A web address.
+ *
+ * @return array
+ *   An array with the keys:
+ *   - type: doc, sheet, slides, form, drawing, folder, file or link.
+ *   - label: Human readable kind, e.g. "Google Doc", or the host name.
+ *   - icon: A core icon name for icon().
+ *   - google: TRUE for Google documents and Drive items.
+ */
+function drop_files_link_info($url) {
+  $parts = parse_url(trim((string) $url));
+  $host = !empty($parts['host']) ? strtolower($parts['host']) : '';
+  $path = !empty($parts['path']) ? $parts['path'] : '';
+
+  if ($host === 'docs.google.com') {
+    // The first path segment names the kind: /document/d/ID, /spreadsheets/...
+    $known = array(
+      'document' => array('doc', t('Google Doc'), 'file-doc'),
+      'spreadsheets' => array('sheet', t('Google Sheet'), 'file-xls'),
+      'presentation' => array('slides', t('Google Slides'), 'file-ppt'),
+      'forms' => array('form', t('Google Form'), 'clipboard-text'),
+      'drawings' => array('drawing', t('Google Drawing'), 'file'),
+    );
+    // Documents in a Workspace account look like /a/example.com/document/...
+    $path = preg_replace('#^/a/[^/]+#', '', $path);
+    $segments = explode('/', ltrim($path, '/'));
+    if (isset($known[$segments[0]])) {
+      list($type, $label, $icon) = $known[$segments[0]];
+      return array('type' => $type, 'label' => (string) $label, 'icon' => $icon, 'google' => TRUE);
+    }
+  }
+  elseif ($host === 'drive.google.com') {
+    if (strpos($path, '/folders/') !== FALSE) {
+      return array('type' => 'folder', 'label' => (string) t('Google Drive folder'), 'icon' => 'folder', 'google' => TRUE);
+    }
+    return array('type' => 'file', 'label' => (string) t('Google Drive file'), 'icon' => 'google-drive-logo', 'google' => TRUE);
+  }
+
+  return array(
+    'type' => 'link',
+    'label' => $host !== '' ? preg_replace('/^www\./', '', $host) : (string) t('Link'),
+    'icon' => 'link-simple',
+    'google' => FALSE,
+  );
+}
+
+/**
+ * Returns the icon for a library link: the kind of document, with a small
+ * Google mark for Google documents.
+ *
+ * @param string $url
+ *   The link's web address.
+ * @param int $size
+ *   The icon size in pixels.
+ *
+ * @return string
+ *   HTML for the icon.
+ */
+function drop_files_link_icon($url, $size = 40) {
+  $info = drop_files_link_info($url);
+  $html = '<span class="drop-files-link-icon drop-files-link-icon--' . check_plain($info['type']) . ($info['google'] ? ' drop-files-link-icon--google' : '') . '" title="' . check_plain($info['label']) . '">';
+  $html .= icon($info['icon'], array('attributes' => array('width' => $size, 'height' => $size)));
+  if ($info['google'] && $info['icon'] !== 'google-drive-logo') {
+    $badge = max(12, (int) round($size * 0.45));
+    $html .= '<span class="drop-files-link-icon__badge">' . icon('google-logo', array('attributes' => array('width' => $badge, 'height' => $badge))) . '</span>';
+  }
+  $html .= '</span>';
+  return $html;
+}
+
+/**
+ * Returns the "opens outside the site" mark shown after a link's title.
+ *
+ * @return string
+ *   HTML for the mark, with text for screen readers.
+ */
+function drop_files_external_mark() {
+  return '<span class="drop-files-external" title="' . t('Opens outside this site, in a new tab') . '">'
+    . icon('arrow-square-out', array('attributes' => array('width' => 14, 'height' => 14)))
+    . '<span class="element-invisible">' . t('(opens outside this site, in a new tab)') . '</span>'
+    . '</span>';
+}
+
+/**
+ * Removes a library item's project assignments and pins.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ */
+function drop_files_delete_item_data($item_type, $item_id) {
+  foreach (array('drop_files_project', 'drop_files_pin') as $table) {
+    if (db_table_exists($table)) {
+      db_delete($table)
+        ->condition('item_type', $item_type)
+        ->condition('item_id', (int) $item_id)
+        ->execute();
+    }
+  }
+}
+
+/**
+ * Implements hook_file_delete().
+ */
+function drop_files_file_delete($file) {
+  drop_files_delete_item_data('file', $file->fid);
+}
+
+/**
  * Implements hook_menu().
  */
 function drop_files_menu() {
@@ -115,6 +310,45 @@ function drop_files_menu() {
     'page arguments' => array('drop_files_delete_form', 2),
     'access callback' => 'drop_files_library_file_access',
     'access arguments' => array(2),
+    'file' => 'drop_files.pages.inc',
+  );
+
+  $items['drop/files/link/add'] = array(
+    'title' => 'Add link',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('drop_files_link_form'),
+    'access callback' => 'user_access',
+    'access arguments' => array('upload drop_files'),
+    'file' => 'drop_files.pages.inc',
+  );
+
+  // Links open their address; this path is only a fallback so the entity has
+  // a URI. It sends people on to the address.
+  $items['drop/files/link/%drop_file_link'] = array(
+    'title callback' => 'entity_label',
+    'title arguments' => array('drop_file_link', 3),
+    'page callback' => 'drop_files_link_redirect',
+    'page arguments' => array(3),
+    'access callback' => 'user_access',
+    'access arguments' => array('access drop_files'),
+    'file' => 'drop_files.pages.inc',
+  );
+
+  $items['drop/files/link/%drop_file_link/edit'] = array(
+    'title' => 'Edit link',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('drop_files_link_form', 3),
+    'access callback' => 'user_access',
+    'access arguments' => array('upload drop_files'),
+    'file' => 'drop_files.pages.inc',
+  );
+
+  $items['drop/files/link/%drop_file_link/delete'] = array(
+    'title' => 'Delete link',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('drop_files_link_delete_form', 3),
+    'access callback' => 'user_access',
+    'access arguments' => array('upload drop_files'),
     'file' => 'drop_files.pages.inc',
   );
 
@@ -267,8 +501,8 @@ function drop_files_drop_section_links($section) {
 /**
  * Implements hook_menu_local_tasks_alter().
  *
- * Adds an "Upload files" action to the file pages; Drop Suite shows it as a
- * button on the right of the section nav. On the file list it opens the
+ * Adds "Upload files" and "Add link" actions to the file pages; Drop Suite
+ * shows them as buttons on the right of the section nav. On the file list it opens the
  * drag-and-drop zone (drop_files.js); elsewhere, or without JavaScript, it
  * goes to the upload page.
  */
@@ -293,6 +527,18 @@ function drop_files_menu_local_tasks_alter(&$data, $router_item, $root_path) {
       ),
     ),
   );
+  if ($path !== 'drop/files/link/add') {
+    $data['actions']['output'][] = array(
+      '#theme' => 'menu_local_action',
+      '#link' => array(
+        'title' => t('Add link'),
+        'href' => 'drop/files/link/add',
+        'localized_options' => array(
+          'attributes' => array('class' => array('button-secondary')),
+        ),
+      ),
+    );
+  }
 }
 
 /**
@@ -348,27 +594,42 @@ function drop_files_save_file_tags($fid, array $tag_names) {
   if (!$file) {
     return;
   }
+  $file->field_file_tags[LANGUAGE_NONE] = drop_files_tag_items($tag_names);
+  file_save($file);
+}
 
-  // Clear existing tags.
-  $file->field_file_tags[LANGUAGE_NONE] = array();
+/**
+ * Splits a comma-separated tag string into names.
+ *
+ * @param string $string
+ *   Tags as typed, e.g. "budget, 2027".
+ *
+ * @return string[]
+ *   Trimmed, non-empty tag names.
+ */
+function drop_files_split_tags($string) {
+  return array_values(array_filter(array_map('trim', explode(',', (string) $string)), 'strlen'));
+}
 
-  if (empty($tag_names)) {
-    file_save($file);
-    return;
+/**
+ * Turns tag names into field_file_tags items, creating missing terms.
+ *
+ * @param string[] $tag_names
+ *   Tag names.
+ *
+ * @return array
+ *   Field items, each array('tid' => ...).
+ */
+function drop_files_tag_items(array $tag_names) {
+  $items = array();
+  if (!$tag_names || !taxonomy_vocabulary_load('file_tags')) {
+    return $items;
   }
-
-  // Load the file_tags vocabulary.
-  $vocab = taxonomy_vocabulary_load('file_tags');
-  if (!$vocab) {
-    return;
-  }
-
   foreach ($tag_names as $name) {
     $name = trim($name);
-    if (empty($name)) {
+    if ($name === '') {
       continue;
     }
-
     // Find existing term or create a new one.
     $terms = taxonomy_term_load_multiple_by_name($name, 'file_tags');
     if (!empty($terms)) {
@@ -381,11 +642,151 @@ function drop_files_save_file_tags($fid, array $tag_names) {
       ));
       taxonomy_term_save($term);
     }
-
-    $file->field_file_tags[LANGUAGE_NONE][] = array('tid' => $term->tid);
+    $items[] = array('tid' => $term->tid);
   }
+  return $items;
+}
 
-  file_save($file);
+/**
+ * Builds the query for library items: uploaded files and links together.
+ *
+ * Each row has the same columns whatever its kind, so lists, blocks, filters
+ * and the pager work on one alias, "items":
+ * - item_type: 'file' or 'drop_file_link' (the entity type).
+ * - item_id: the file ID or link ID.
+ * - title: the file name or the link title.
+ * - created: when it was uploaded or added.
+ * - uid: who uploaded or added it.
+ * - filemime, filesize, uri: for files; empty for links.
+ * - url: for links; empty for files.
+ *
+ * @return SelectQuery
+ *   A query on the items, with no order or range yet.
+ */
+function drop_files_library_query() {
+  // Every column is an expression, so both halves of the UNION list them in
+  // the same order (Backdrop puts plain fields before expressions).
+  $files = db_select('file_managed', 'f');
+  $files->innerJoin('file_usage', 'fu', 'fu.fid = f.fid AND fu.module = :mod AND fu.type = :type', array(':mod' => 'drop_files', ':type' => 'library'));
+  $files->condition('f.status', FILE_STATUS_PERMANENT);
+  $files->addExpression("'file'", 'item_type');
+  $files->addExpression('f.fid', 'item_id');
+  $files->addExpression('f.filename', 'title');
+  $files->addExpression('f.timestamp', 'created');
+  $files->addExpression('f.uid', 'uid');
+  $files->addExpression('f.filemime', 'filemime');
+  $files->addExpression('f.filesize', 'filesize');
+  $files->addExpression('f.uri', 'uri');
+  $files->addExpression("''", 'url');
+
+  $links = db_select('drop_file_link', 'dl');
+  $links->addExpression("'drop_file_link'", 'item_type');
+  $links->addExpression('dl.lid', 'item_id');
+  $links->addExpression('dl.title', 'title');
+  $links->addExpression('dl.created', 'created');
+  $links->addExpression('dl.uid', 'uid');
+  $links->addExpression("''", 'filemime');
+  $links->addExpression('0', 'filesize');
+  $links->addExpression("''", 'uri');
+  $links->addExpression('dl.url', 'url');
+
+  $files->union($links, 'ALL');
+
+  $query = db_select($files, 'items');
+  $query->fields('items');
+  $query->addTag('drop_files_items');
+  return $query;
+}
+
+/**
+ * Loads the tag names of several library items at once.
+ *
+ * @param object[] $items
+ *   Rows with item_type and item_id, as drop_files_library_query() returns.
+ *
+ * @return array
+ *   Lists of tag names keyed by "item_type:item_id".
+ */
+function drop_files_get_item_tags(array $items) {
+  $ids = array();
+  foreach ($items as $item) {
+    $ids[$item->item_type][] = (int) $item->item_id;
+  }
+  $tags = array();
+  if (!$ids || !db_table_exists('field_data_field_file_tags')) {
+    return $tags;
+  }
+  $query = db_select('field_data_field_file_tags', 'ft');
+  $query->innerJoin('taxonomy_term_data', 'td', 'td.tid = ft.field_file_tags_tid');
+  $query->fields('ft', array('entity_type', 'entity_id'));
+  $query->addField('td', 'name');
+  $or = db_or();
+  foreach ($ids as $type => $list) {
+    $or->condition(db_and()->condition('ft.entity_type', $type)->condition('ft.entity_id', $list, 'IN'));
+  }
+  $query->condition($or);
+  $query->orderBy('ft.delta');
+  foreach ($query->execute() as $row) {
+    $tags[$row->entity_type . ':' . $row->entity_id][] = $row->name;
+  }
+  return $tags;
+}
+
+/**
+ * Describes how to open a library item.
+ *
+ * @param object $item
+ *   A row from drop_files_library_query().
+ *
+ * @return array
+ *   An array with the keys:
+ *   - url: Where the item opens (the file, or the link's address).
+ *   - attributes: Attributes for the link (new tab, and for addresses
+ *     outside the site, no referrer).
+ *   - mark: HTML to show after the title ("opens outside the site" for
+ *     links), or an empty string.
+ */
+function drop_files_item_open_link($item) {
+  if ($item->item_type === 'drop_file_link') {
+    return array(
+      'url' => $item->url,
+      'attributes' => array('target' => '_blank', 'rel' => 'noopener noreferrer'),
+      'mark' => drop_files_external_mark(),
+    );
+  }
+  return array(
+    'url' => file_create_url($item->uri),
+    'attributes' => array('target' => '_blank'),
+    'mark' => '',
+  );
+}
+
+/**
+ * Returns the action links for a library item.
+ *
+ * @param object $item
+ *   A row from drop_files_library_query().
+ *
+ * @return string[]
+ *   HTML links.
+ */
+function drop_files_item_action_links($item) {
+  $can_edit = user_access('upload drop_files');
+  $links = array();
+  if ($item->item_type === 'drop_file_link') {
+    if ($can_edit) {
+      $links[] = l(t('Edit'), 'drop/files/link/' . $item->item_id . '/edit');
+      $links[] = l(t('Delete'), 'drop/files/link/' . $item->item_id . '/delete');
+    }
+    return $links;
+  }
+  $links[] = l(t('Details'), 'drop/files/' . $item->item_id . '/view');
+  if ($can_edit) {
+    $links[] = l(t('Edit'), 'drop/files/' . $item->item_id . '/edit');
+    $links[] = l(t('Replace'), 'drop/files/' . $item->item_id . '/replace');
+    $links[] = l(t('Delete'), 'drop/files/' . $item->item_id . '/delete');
+  }
+  return $links;
 }
 
 /**
@@ -395,7 +796,7 @@ function drop_files_save_file_tags($fid, array $tag_names) {
  * generated thumbnail. Falls back to a Phosphor icon.
  *
  * @param object $file
- *   A file object with uri and filemime properties.
+ *   A file object with uri and filemime properties, or a library item row.
  * @param int $size
  *   The icon size in pixels (used for fallback icons).
  *
@@ -411,7 +812,9 @@ function drop_files_file_thumbnail($file, $size = 40, $image_style = 'thumbnail'
 
   // PDF files: check for generated thumbnail.
   if ($file->filemime === 'application/pdf' && file_stream_wrapper_valid_scheme('private')) {
-    $thumb_uri = drop_files_pdf_thumbnail_uri($file->fid);
+    // Library item rows (drop_files_library_query()) carry the ID as item_id.
+    $fid = isset($file->fid) ? $file->fid : $file->item_id;
+    $thumb_uri = drop_files_pdf_thumbnail_uri($fid);
     if (file_exists($thumb_uri)) {
       $url = file_create_url($thumb_uri);
       return '<img src="' . check_url($url) . '" alt="" class="drop-files-thumb" style="max-width:' . $size . 'px">';

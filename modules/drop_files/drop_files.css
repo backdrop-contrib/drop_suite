@@ -305,3 +305,50 @@
   margin-right: 0.3rem;
   color: var(--drop-text-secondary, #555);
 }
+
+/* Links to documents kept elsewhere (Google Docs, Drive, other sites). */
+.drop-files-link-icon {
+  position: relative;
+  display: inline-flex;
+  color: var(--drop-text-secondary, #555);
+  line-height: 0;
+}
+.drop-files-link-icon--doc { color: #4285f4; }
+.drop-files-link-icon--sheet { color: #0f9d58; }
+.drop-files-link-icon--slides { color: #f4b400; }
+.drop-files-link-icon--form { color: #7248b9; }
+.drop-files-link-icon--folder,
+.drop-files-link-icon--file { color: #5f6368; }
+.drop-files-link-icon__badge {
+  position: absolute;
+  right: -0.2em;
+  bottom: -0.2em;
+  display: inline-flex;
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--drop-bg, #fff);
+  color: #4285f4;
+  line-height: 0;
+}
+.drop-files-grid-card-thumb .drop-files-link-icon svg {
+  max-height: none;
+}
+.drop-files-external {
+  display: inline-flex;
+  margin-left: 0.25em;
+  vertical-align: -0.1em;
+  color: var(--drop-text-secondary, #777);
+}
+.drop-files-grid-card--link .drop-files-grid-card-name {
+  display: inline-block;
+  max-width: calc(100% - 1.25rem);
+  vertical-align: middle;
+}
+.drop-files-kind {
+  color: var(--drop-text-secondary, #777);
+  font-size: 0.9em;
+}
+.drop-files-form-intro {
+  margin-top: 0;
+  color: var(--drop-text-secondary, #555);
+}

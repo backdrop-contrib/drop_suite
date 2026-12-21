@@ -10,7 +10,136 @@
 function drop_files_schema() {
   // The drop_files_tags join table was removed in update 1100 in favor of the
   // Field API field_file_tags taxonomy reference field.
-  return array();
+  return _drop_files_schema_1102();
+}
+
+/**
+ * Schema for links, project assignments and pins (added in update 1102).
+ *
+ * A library item is an uploaded file or a link, named by its entity type
+ * ('file' or 'drop_file_link') and ID, so one table of project assignments
+ * and one of pins cover both kinds. Kept in its own function so the update
+ * hook creates exactly these tables even after the schema grows.
+ *
+ * @return array
+ *   Schema definitions keyed by table name.
+ */
+function _drop_files_schema_1102() {
+  $item_type = array(
+    'type' => 'varchar',
+    'length' => 32,
+    'not null' => TRUE,
+    'default' => '',
+    'description' => "The item's entity type: file or drop_file_link.",
+  );
+  $item_id = array(
+    'type' => 'int',
+    'unsigned' => TRUE,
+    'not null' => TRUE,
+    'default' => 0,
+    'description' => 'The file ID or link ID.',
+  );
+
+  $schema['drop_file_link'] = array(
+    'description' => 'Links in the file library to documents kept elsewhere (Google Docs, Drive folders and other web addresses).',
+    'fields' => array(
+      'lid' => array(
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'description' => 'Primary key: link ID.',
+      ),
+      'uid' => array(
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'The person who added the link.',
+      ),
+      'title' => array(
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'The title shown in the library.',
+      ),
+      'url' => array(
+        'type' => 'text',
+        'not null' => TRUE,
+        'description' => 'The web address.',
+      ),
+      'kind' => array(
+        'type' => 'varchar',
+        'length' => 32,
+        'not null' => TRUE,
+        'default' => 'link',
+        'description' => 'What the address points to: doc, sheet, slides, form, drawing, folder, file or link.',
+      ),
+      'created' => array(
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When the link was added.',
+      ),
+      'changed' => array(
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When the link was last changed.',
+      ),
+    ),
+    'primary key' => array('lid'),
+    'indexes' => array(
+      'created' => array('created'),
+      'uid' => array('uid'),
+    ),
+  );
+
+  $schema['drop_files_project'] = array(
+    'description' => 'Projects a library item belongs to. No rows means the item is for everyone.',
+    'fields' => array(
+      'item_type' => $item_type,
+      'item_id' => $item_id,
+      'pid' => array(
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'The {drop_project}.pid.',
+      ),
+    ),
+    'primary key' => array('item_type', 'item_id', 'pid'),
+    'indexes' => array(
+      'pid' => array('pid'),
+    ),
+  );
+
+  $schema['drop_files_pin'] = array(
+    'description' => 'Library items each person has pinned to their dashboard.',
+    'fields' => array(
+      'uid' => array(
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'The person who pinned the item.',
+      ),
+      'item_type' => $item_type,
+      'item_id' => $item_id,
+      'created' => array(
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When the item was pinned.',
+      ),
+    ),
+    'primary key' => array('uid', 'item_type', 'item_id'),
+    'indexes' => array(
+      'item' => array('item_type', 'item_id'),
+    ),
+  );
+
+  return $schema;
 }
 
 /**
@@ -36,7 +165,7 @@ function drop_files_install() {
 }
 
 /**
- * Create the field_file_tags field and attach to document/image file types.
+ * Create the field_file_tags field and attach it to file types and links.
  *
  * Safe to call multiple times; skips creation if field/instances exist.
  */
@@ -59,20 +188,25 @@ function _drop_files_ensure_file_tags_field() {
     field_create_field($field);
   }
 
-  // Attach instances to document and image file types.
-  $bundles = array('document', 'image');
-  foreach ($bundles as $bundle) {
-    if (!field_info_instance('file', 'field_file_tags', $bundle)) {
-      $instance = array(
-        'field_name' => 'field_file_tags',
-        'entity_type' => 'file',
-        'bundle' => $bundle,
-        'label' => t('Tags'),
-        'widget' => array(
-          'type' => 'taxonomy_autocomplete',
-        ),
-      );
-      field_create_instance($instance);
+  // Attach instances to document and image file types, and to library links.
+  $bundles = array(
+    'file' => array('document', 'image'),
+    'drop_file_link' => array('drop_file_link'),
+  );
+  foreach ($bundles as $entity_type => $names) {
+    foreach ($names as $bundle) {
+      if (!field_info_instance($entity_type, 'field_file_tags', $bundle)) {
+        $instance = array(
+          'field_name' => 'field_file_tags',
+          'entity_type' => $entity_type,
+          'bundle' => $bundle,
+          'label' => t('Tags'),
+          'widget' => array(
+            'type' => 'taxonomy_autocomplete',
+          ),
+        );
+        field_create_instance($instance);
+      }
     }
   }
 }
@@ -333,4 +467,21 @@ function _drop_files_finish_move(array $pending) {
   }
   state_del('drop_files_pending_cleanup');
   drop_files_generate_pdf_thumbnail($file);
+}
+
+/**
+ * Adds links, project assignments and pins to the file library.
+ */
+function drop_files_update_1102() {
+  foreach (_drop_files_schema_1102() as $table => $schema) {
+    if (!db_table_exists($table)) {
+      db_create_table($table, $schema);
+    }
+  }
+  // The link entity type is new: let the Field API see it before giving it
+  // the Tags field.
+  entity_info_cache_clear();
+  field_info_cache_clear();
+  _drop_files_ensure_file_tags_field();
+  return t('Added links, project assignments and pins to the file library.');
 }
