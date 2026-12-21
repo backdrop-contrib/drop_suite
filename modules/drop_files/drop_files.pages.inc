@@ -29,7 +29,7 @@ function drop_files_library_page() {
 
   // The "Upload files" action (drop_files_menu_local_tasks_alter()) opens
   // this drag-and-drop zone; without JavaScript it goes to the upload page.
-  if (user_access('upload drop_files')) {
+  if (user_access('upload drop_files') && drop_files_upload_directory()) {
     // Drag-and-drop upload zone (hidden by default, toggled via JS).
     $config = config('drop_files.settings');
     $extensions = $config->get('allowed_extensions');
@@ -237,7 +237,10 @@ function drop_files_upload_form($form, &$form_state) {
 
   $config = config('drop_files.settings');
   $extensions = $config->get('allowed_extensions');
-  $upload_dir = 'public://' . $config->get('upload_directory');
+  $upload_dir = drop_files_upload_directory();
+  if (!$upload_dir) {
+    return array('#markup' => t('Private file storage is unavailable. Contact a site administrator.'));
+  }
 
   $form['file'] = array(
     '#type' => 'managed_file',
@@ -272,11 +275,20 @@ function drop_files_upload_form($form, &$form_state) {
 }
 
 /**
+ * Accepts only a new upload from this account and the configured directory.
+ */
+function _drop_files_valid_upload($file) {
+  $directory = drop_files_upload_directory();
+  return $directory && $file && !$file->status && $file->uid == $GLOBALS['user']->uid &&
+    backdrop_dirname($file->uri) === $directory;
+}
+
+/**
  * Submit handler: save uploaded file to the library.
  */
 function drop_files_upload_form_submit($form, &$form_state) {
   $file = file_load($form_state['values']['file']);
-  if (!$file) {
+  if (!_drop_files_valid_upload($file)) {
     backdrop_set_message(t('File upload failed.'), 'error');
     return;
   }
@@ -526,7 +538,14 @@ function drop_files_replace_form($form, &$form_state, $file) {
 
   $config = config('drop_files.settings');
   $extensions = $config->get('allowed_extensions');
-  $upload_dir = 'public://' . $config->get('upload_directory');
+  $upload_dir = drop_files_upload_directory();
+  if (!$upload_dir) {
+    return array('#markup' => t('Private file storage is unavailable. Contact a site administrator.'));
+  }
+
+  if (file_uri_scheme($file->uri) !== 'private') {
+    return array('#markup' => t('Run the Drop Files database update before replacing this file.'));
+  }
 
   $form['new_file'] = array(
     '#type' => 'managed_file',
@@ -558,14 +577,20 @@ function drop_files_replace_form($form, &$form_state, $file) {
 function drop_files_replace_form_submit($form, &$form_state) {
   $old_file = $form['#file'];
   $new_file = file_load($form_state['values']['new_file']);
-  if (!$new_file) {
+  if (!_drop_files_valid_upload($new_file) || file_uri_scheme($old_file->uri) !== 'private') {
     backdrop_set_message(t('File upload failed.'), 'error');
     return;
   }
 
   // Copy new file content over the old file's URI.
   $old_uri = $old_file->uri;
-  file_unmanaged_copy($new_file->uri, $old_uri, FILE_EXISTS_REPLACE);
+  if (!file_unmanaged_copy($new_file->uri, $old_uri, FILE_EXISTS_REPLACE)) {
+    backdrop_set_message(t('File replacement failed.'), 'error');
+    return;
+  }
+  if (module_exists('image')) {
+    image_path_flush($old_uri);
+  }
 
   // Update old file's metadata.
   $old_file->filesize = filesize(backdrop_realpath($old_uri));
@@ -578,7 +603,7 @@ function drop_files_replace_form_submit($form, &$form_state) {
 
   // Regenerate PDF thumbnail if the replacement is a PDF.
   $thumb_uri = drop_files_pdf_thumbnail_uri($old_file->fid);
-  if (file_exists($thumb_uri)) {
+  if (file_stream_wrapper_valid_scheme('private') && file_exists($thumb_uri)) {
     file_unmanaged_delete($thumb_uri);
   }
   drop_files_generate_pdf_thumbnail($old_file);
@@ -599,7 +624,7 @@ function drop_files_delete_form($form, &$form_state, $file) {
     $form,
     t('Delete %name?', array('%name' => $file->filename)),
     'drop/files',
-    t('This will permanently delete the file. This action cannot be undone.'),
+    t('This removes the file from the library. Files still in use elsewhere are kept.'),
     t('Delete'),
     t('Cancel')
   );
@@ -616,14 +641,16 @@ function drop_files_delete_form_submit($form, &$form_state) {
 
   // Remove PDF thumbnail if it exists.
   $thumb_uri = drop_files_pdf_thumbnail_uri($file->fid);
-  if (file_exists($thumb_uri)) {
+  if (file_stream_wrapper_valid_scheme('private') && file_exists($thumb_uri)) {
     file_unmanaged_delete($thumb_uri);
   }
 
-  // Delete the file.
-  file_delete($file->fid);
+  // Keep the managed file while tickets or other entities still use it.
+  if (!file_usage_list($file)) {
+    file_delete($file->fid);
+  }
 
-  backdrop_set_message(t('File %name has been deleted.', array('%name' => $file->filename)));
+  backdrop_set_message(t('File %name has been removed from the library.', array('%name' => $file->filename)));
   $form_state['redirect'] = 'drop/files';
 }
 
@@ -681,7 +708,7 @@ function drop_files_settings_form($form, &$form_state) {
   $form['uploads']['upload_directory'] = array(
     '#type' => 'textfield',
     '#title' => t('Upload directory'),
-    '#description' => t('Subdirectory within the public files directory. Do not include a leading slash.'),
+    '#description' => t('Subdirectory within the private files directory, for example drop_files.'),
     '#default_value' => $config->get('upload_directory'),
   );
 
@@ -692,6 +719,15 @@ function drop_files_settings_form($form, &$form_state) {
   );
 
   return $form;
+}
+
+/**
+ * Validates the library directory setting.
+ */
+function drop_files_settings_form_validate($form, &$form_state) {
+  if (!drop_files_valid_directory($form_state['values']['upload_directory'])) {
+    form_set_error('upload_directory', t('Enter a relative upload directory such as drop_files.'));
+  }
 }
 
 /**
@@ -784,8 +820,11 @@ function drop_files_ajax_upload() {
   $_FILES['files']['error']['file'] = $upload['error'];
   $_FILES['files']['size']['file'] = $upload['size'];
 
-  $upload_dir = 'public://' . $config->get('upload_directory');
-  file_prepare_directory($upload_dir, FILE_CREATE_DIRECTORY);
+  $upload_dir = drop_files_upload_directory();
+  if (!$upload_dir) {
+    backdrop_json_output(array('error' => t('Private file storage is unavailable. Contact a site administrator.')));
+    backdrop_exit();
+  }
 
   $file = file_save_upload('file', array(
     'file_validate_extensions' => array($allowed),

@@ -87,7 +87,7 @@ function drop_files_menu() {
     'page callback' => 'drop_files_file_view_page',
     'page arguments' => array(2),
     'access callback' => 'drop_files_library_file_access',
-    'access arguments' => array(2),
+    'access arguments' => array(2, 'view'),
     'file' => 'drop_files.pages.inc',
   );
 
@@ -149,33 +149,83 @@ function drop_files_menu() {
 }
 
 /**
- * Access callback for library file operations.
- *
- * Checks that the current user has the 'upload drop_files' permission and
- * that the file belongs to the drop_files library (tracked via file_usage).
- *
- * @param object $file
- *   The file object loaded from the menu wildcard.
- *
- * @return bool
- *   TRUE if the user has access, FALSE otherwise.
+ * Validates a relative directory before joining it to the private scheme.
  */
-function drop_files_library_file_access($file) {
-  if (!user_access('upload drop_files')) {
+function drop_files_valid_directory($directory) {
+  if (!is_string($directory) || trim($directory) === '' || strpbrk($directory, ":\\\0") !== FALSE) {
     return FALSE;
   }
+  $parts = explode('/', $directory);
+  return !array_intersect($parts, array('', '.', '..')) &&
+    !in_array($parts[0], array('styles', 'drop_files_thumbs'), TRUE);
+}
 
-  // Verify the file is in the drop_files library.
-  $usage = db_select('file_usage', 'fu')
+/**
+ * Returns a writable private destination or FALSE. Never use the site default.
+ */
+function drop_files_upload_directory() {
+  $directory = config_get('drop_files.settings', 'upload_directory');
+  if (!config_get('system.core', 'file_private_path') ||
+    !file_stream_wrapper_valid_scheme('private') || !drop_files_valid_directory($directory)) {
+    return FALSE;
+  }
+  $uri = 'private://' . $directory;
+  return file_prepare_directory($uri, FILE_CREATE_DIRECTORY) ? $uri : FALSE;
+}
+
+/**
+ * Checks library membership independently of other uses of the same file.
+ */
+function drop_files_is_library_file($fid) {
+  return (bool) db_select('file_usage', 'fu')
     ->fields('fu', array('fid'))
-    ->condition('fu.fid', $file->fid)
+    ->condition('fu.fid', $fid)
     ->condition('fu.module', 'drop_files')
     ->condition('fu.type', 'library')
     ->range(0, 1)
     ->execute()
     ->fetchField();
+}
 
-  return !empty($usage);
+/**
+ * Access callback for file details and management pages.
+ */
+function drop_files_library_file_access($file, $op = 'manage') {
+  $allowed = user_access('upload drop_files') || ($op === 'view' && user_access('access drop_files'));
+  return $allowed && drop_files_is_library_file($file->fid);
+}
+
+/**
+ * Implements hook_file_access().
+ *
+ * Core checks this grant before checking independent entity references, so
+ * ticket viewers can still download files attached to accessible tickets.
+ */
+function drop_files_file_access($op, $file, $account) {
+  if (in_array($op, array('view', 'download'), TRUE) && $file instanceof File &&
+    !empty($file->fid) && file_uri_scheme($file->uri) === 'private' && drop_files_is_library_file($file->fid)) {
+    return $account->uid && (user_access('access drop_files', $account) || user_access('upload drop_files', $account))
+      ? FILE_ACCESS_ALLOW : FILE_ACCESS_DENY;
+  }
+  return FILE_ACCESS_IGNORE;
+}
+
+/**
+ * Implements hook_file_download() for generated, unmanaged PDF previews.
+ */
+function drop_files_file_download($uri) {
+  if (preg_match('@^private://drop_files_thumbs/([1-9][0-9]*)\.png$@D', $uri, $matches)) {
+    $file = file_load($matches[1]);
+    if (!$file || file_uri_scheme($file->uri) !== 'private' || $file->filemime !== 'application/pdf' ||
+      !drop_files_is_library_file($file->fid) || !file_access('view', $file)) {
+      return -1;
+    }
+    return array(
+      'Content-Type' => 'image/png',
+      'Content-Length' => filesize($uri),
+      'Cache-Control' => 'private',
+    );
+  }
 }
 
 /**
@@ -360,7 +410,7 @@ function drop_files_file_thumbnail($file, $size = 40, $image_style = 'thumbnail'
   }
 
   // PDF files: check for generated thumbnail.
-  if ($file->filemime === 'application/pdf') {
+  if ($file->filemime === 'application/pdf' && file_stream_wrapper_valid_scheme('private')) {
     $thumb_uri = drop_files_pdf_thumbnail_uri($file->fid);
     if (file_exists($thumb_uri)) {
       $url = file_create_url($thumb_uri);
@@ -380,10 +430,10 @@ function drop_files_file_thumbnail($file, $size = 40, $image_style = 'thumbnail'
  *   The file ID.
  *
  * @return string
- *   A stream wrapper URI like public://drop_files_thumbs/123.png.
+ *   A stream wrapper URI like private://drop_files_thumbs/123.png.
  */
 function drop_files_pdf_thumbnail_uri($fid) {
-  return 'public://drop_files_thumbs/' . $fid . '.png';
+  return 'private://drop_files_thumbs/' . $fid . '.png';
 }
 
 /**
@@ -398,7 +448,7 @@ function drop_files_pdf_thumbnail_uri($fid) {
  *   TRUE if the thumbnail was generated, FALSE otherwise.
  */
 function drop_files_generate_pdf_thumbnail($file) {
-  if ($file->filemime !== 'application/pdf') {
+  if ($file->filemime !== 'application/pdf' || !config_get('system.core', 'file_private_path')) {
     return FALSE;
   }
 
@@ -416,8 +466,10 @@ function drop_files_generate_pdf_thumbnail($file) {
     return FALSE;
   }
 
-  $thumb_dir = 'public://drop_files_thumbs';
-  file_prepare_directory($thumb_dir, FILE_CREATE_DIRECTORY);
+  $thumb_dir = 'private://drop_files_thumbs';
+  if (!file_prepare_directory($thumb_dir, FILE_CREATE_DIRECTORY)) {
+    return FALSE;
+  }
   $dest_dir = backdrop_realpath($thumb_dir);
   if (!$dest_dir || !is_writable($dest_dir)) {
     watchdog('drop_files', 'PDF thumbnail directory not writable: @dir', array(
@@ -548,6 +600,9 @@ function drop_files_file_icon($filemime) {
  * existing files from the Drop Files library to attach to a ticket.
  */
 function drop_files_form_droptickets_ticket_form_alter(&$form, &$form_state) {
+  if (!user_access('access drop_files')) {
+    return;
+  }
   // Place in the main column, just after field_ticket_files (weight 20).
   $form['layout']['main']['library_files'] = array(
     '#type' => 'textfield',
@@ -569,6 +624,9 @@ function drop_files_form_droptickets_ticket_form_alter(&$form, &$form_state) {
  * just-saved ticket, appends the library files, and re-saves.
  */
 function drop_files_ticket_library_submit($form, &$form_state) {
+  if (!user_access('access drop_files')) {
+    return;
+  }
   $raw = trim($form_state['values']['library_files']);
   if (empty($raw)) {
     return;
@@ -615,7 +673,7 @@ function drop_files_ticket_library_submit($form, &$form_state) {
       continue;
     }
     $file = file_load($fid);
-    if (!$file) {
+    if (!$file || !drop_files_is_library_file($fid)) {
       continue;
     }
 
