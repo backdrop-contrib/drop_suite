@@ -314,7 +314,7 @@ function drop_suite_project_view($project) {
       $tlabel       = droptickets_ticket_label($ticket, $project);
       $type_label   = isset($type_options[$ticket->type]) ? $type_options[$ticket->type] : $ticket->type;
       $status_label = isset($status_options[$ticket->status]) ? $status_options[$ticket->status] : $ticket->status;
-      $assignee     = (isset($assignees[$ticket->assignee_uid]) && $ticket->assignee_uid)
+      $assignee     = (!empty($ticket->assignee_uid) && isset($assignees[$ticket->assignee_uid]))
         ? check_plain($assignees[$ticket->assignee_uid]->name) : '—';
       $priority_class = 'drop-priority-' . drop_suite_priority_class($ticket->priority);
 
