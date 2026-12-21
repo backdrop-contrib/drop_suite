@@ -1,0 +1,164 @@
+<?php
+/**
+ * @file
+ * Private Drop Files storage and upgrade coverage.
+ */
+
+class DropFilesPrivateTest extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp('drop_files', 'image');
+    require_once BACKDROP_ROOT . '/core/includes/update.inc';
+    module_load_install('drop_files');
+    module_load_include('inc', 'drop_files', 'drop_files.pages');
+  }
+
+  /**
+   * The upload form saves a private file and preserves its ID on replacement.
+   */
+  public function testUpload() {
+    $this->backdropLogin($this->backdropCreateUser(array('upload drop_files', 'access drop_files')));
+    $files = $this->backdropGetTestFiles('text');
+    $this->backdropPost('drop/files/upload', array('files[file]' => backdrop_realpath($files[0]->uri)), t('Upload'));
+    $fid = db_query("SELECT fid FROM {file_usage} WHERE module = 'drop_files' AND type = 'library'")->fetchField();
+    $this->assertTrue($fid, 'The upload was registered with the library.');
+    if (!$fid) {
+      return;
+    }
+    $file = file_load($fid);
+    $this->assertEqual(backdrop_dirname($file->uri), 'private://drop_files');
+    $this->backdropPost('drop/files/' . $fid . '/replace', array('files[new_file]' => backdrop_realpath($files[1]->uri)), t('Replace'));
+    $this->assertEqual(file_get_contents($file->uri), file_get_contents($files[1]->uri), 'The new bytes are available at the original private URI.');
+  }
+
+  /**
+   * Only library readers can download an unshared file or its PDF preview.
+   */
+  public function testDownload() {
+    $file = file_save_data('private document', drop_files_upload_directory() . '/document.pdf');
+    file_usage_add($file, 'drop_files', 'library', 1);
+    $thumb = drop_files_pdf_thumbnail_uri($file->fid);
+    $dir = backdrop_dirname($thumb);
+    file_prepare_directory($dir, FILE_CREATE_DIRECTORY);
+    file_unmanaged_save_data('private preview', $thumb);
+    $png = file_get_contents(BACKDROP_ROOT . '/core/modules/simpletest/files/image-1.png');
+    $image = file_save_data($png, drop_files_upload_directory() . '/photo.png');
+    file_usage_add($image, 'drop_files', 'library', 1);
+    $preview = image_style_path('thumbnail', $image->uri);
+    $dir = backdrop_dirname($preview);
+    file_prepare_directory($dir, FILE_CREATE_DIRECTORY);
+    file_unmanaged_save_data($png, $preview);
+    $protected = array($file->uri, $thumb, $image->uri, $preview);
+    $unrelated = file_save_data('other private data', 'private://unrelated.txt');
+    $reader = $this->backdropCreateUser(array('access drop_files'));
+    $outsider = $this->backdropCreateUser();
+    foreach ($protected as $uri) {
+      $this->backdropGet(file_create_url($uri));
+      $this->assertResponse(403);
+    }
+    $this->backdropLogin($outsider);
+    foreach ($protected as $uri) {
+      $this->backdropGet(file_create_url($uri));
+      $this->assertResponse(403);
+    }
+    $this->backdropLogin($reader);
+    $this->backdropGet('drop/files/' . $file->fid . '/view');
+    $this->assertResponse(200);
+    $this->backdropGet('drop/files/' . $file->fid . '/replace');
+    $this->assertResponse(403);
+    foreach ($protected as $uri) {
+      $this->backdropGet(file_create_url($uri));
+      $this->assertResponse(200);
+      $this->assertRaw(file_get_contents($uri));
+    }
+    $this->backdropGet(file_create_url($unrelated->uri));
+    $this->assertResponse(403);
+  }
+
+  /**
+   * Migrates by usage even after a directory change and preserves other files.
+   */
+  public function testUpgrade() {
+    $file = file_save_data('original', 'public://report.txt');
+    file_usage_add($file, 'drop_files', 'library', 1);
+    file_usage_add($file, 'other', 'reference', 23);
+    $unrelated = file_save_data('unrelated', 'public://other.txt');
+    $existing = file_save_data('keep me', drop_files_upload_directory() . '/report.txt');
+    $thumb = 'public://drop_files_thumbs/' . $file->fid . '.png';
+    $derivative = image_style_path('thumbnail', $file->uri);
+    foreach (array($thumb, $derivative) as $uri) {
+      $dir = backdrop_dirname($uri);
+      file_prepare_directory($dir, FILE_CREATE_DIRECTORY);
+      file_unmanaged_save_data('preview', $uri);
+    }
+    $sandbox = array();
+    drop_files_update_1101($sandbox);
+    $moved = file_load($file->fid);
+    $this->assertEqual(file_uri_scheme($moved->uri), 'private');
+    $this->assertEqual(file_get_contents($moved->uri), 'original');
+    $this->assertEqual($moved->filename, $file->filename);
+    $this->assertEqual(file_get_contents($existing->uri), 'keep me');
+    $this->assertEqual(file_get_contents($unrelated->uri), 'unrelated');
+    $this->assertTrue(isset(file_usage_list($moved)['other']['reference'][23]));
+    foreach (array($thumb, $derivative, $file->uri) as $uri) {
+      $this->assertFalse(file_exists($uri), 'Removed public copy ' . $uri);
+    }
+    $sandbox = array();
+    drop_files_update_1101($sandbox);
+    $this->assertEqual($sandbox['done'], 0);
+  }
+
+  /**
+   * Cleanup can resume after a commit without deleting a reused public path.
+   */
+  public function testResumeCleanup() {
+    $file = file_save_data('original', drop_files_upload_directory() . '/report.txt');
+    file_usage_add($file, 'drop_files', 'library', 1);
+    $source = file_unmanaged_save_data('changed!', 'public://report.txt');
+    state_set('drop_files_pending_cleanup', array(
+      'fid' => $file->fid,
+      'source' => $source,
+      'destination' => $file->uri,
+    ));
+    $sandbox = array();
+    try {
+      drop_files_update_1101($sandbox);
+      $this->fail('Cleanup must stop when the public copy differs.');
+    }
+    catch (BackdropUpdateException $e) {
+      $this->assertEqual(file_get_contents($source), 'changed!');
+      $this->assertTrue(state_get('drop_files_pending_cleanup'));
+    }
+    file_unmanaged_save_data('original', $source, FILE_EXISTS_REPLACE);
+    drop_files_update_1101($sandbox);
+    $this->assertFalse(file_exists($source));
+    $this->assertFalse(state_get('drop_files_pending_cleanup'));
+    $this->assertEqual(file_get_contents($file->uri), 'original');
+  }
+
+  /**
+   * Missing private storage must never fall back to public uploads.
+   */
+  public function testUnavailableStorage() {
+    foreach (array('../other', '/root', 'public://files', 'styles/test', 'drop_files_thumbs') as $invalid) {
+      $this->assertFalse(drop_files_valid_directory($invalid));
+    }
+    config_set('system.core', 'file_private_path', '');
+    $this->assertFalse(drop_files_upload_directory());
+    $state = array();
+    $form = drop_files_upload_form(array(), $state);
+    $this->assertFalse(isset($form['file']));
+    $file = file_save_data('original', 'public://legacy.txt');
+    file_usage_add($file, 'drop_files', 'library', 1);
+    $sandbox = array();
+    try {
+      drop_files_update_1101($sandbox);
+      $this->fail('Updates must stop when private storage is unavailable.');
+    }
+    catch (BackdropUpdateException $e) {
+      $this->assertEqual(file_load($file->fid)->uri, $file->uri);
+      $this->assertEqual(file_get_contents($file->uri), 'original');
+    }
+  }
+
+}

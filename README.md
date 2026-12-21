@@ -41,6 +41,12 @@ The project also ships the **Drop Suite layout** (bundled inside the parent modu
 
 Backdrop core's **Book** module is required by Drop Docs (already in core, just needs enabling). **Taxonomy** is required by Drop Files (also core).
 
+### Drop Files storage
+
+Configure a writable private files directory outside the web root before using Drop Files. Uploads and replacements stop if private storage is unavailable. Library readers can download files and previews. People who can view a ticket can also download library files attached to it.
+
+Before upgrading, back up the database and files. Run database updates to move existing library files to private storage. Update 1101 keeps file IDs and references and removes the old public copies and previews. If it stops, correct the reported issue and rerun updates. Some files may remain public until the update finishes. Replace manually pasted public URLs with current library links and purge cached public copies from any CDN.
+
 ## Permissions
 
 Drop Suite ships a **Colleague** role (machine name `team_member`) on fresh install with day-to-day perms (no admin-tier capabilities), so new sites get a sensible default for non-administrator accounts. ("Team" means a project's team in Drop Teams.)

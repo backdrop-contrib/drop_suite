@@ -1,0 +1,5 @@
+[DropFilesPrivateTest]
+name = Private library storage
+description = Tests library upload, download permissions, previews and upgrades.
+group = Drop Files
+file = drop_files.test

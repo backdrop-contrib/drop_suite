@@ -31,6 +31,7 @@ function drop_files_install() {
   // Create the field_file_tags taxonomy reference field and instances.
   _drop_files_ensure_file_tags_field();
 
+  drop_files_upload_directory();
   drop_suite_grant_admin_permissions('drop_files');
 }
 
@@ -143,6 +144,14 @@ function drop_files_requirements($phase) {
   $requirements = array();
 
   if ($phase === 'runtime') {
+    if (!drop_files_upload_directory()) {
+      $requirements['drop_files_private'] = array(
+        'title' => t('Drop Files storage'),
+        'value' => t('Private uploads unavailable'),
+        'description' => t('Configure a writable private files directory outside the web root and check the Drop Files upload directory.'),
+        'severity' => REQUIREMENT_ERROR,
+      );
+    }
     // Check for ImageMagick (used for PDF thumbnail generation).
     // shell_exec() returns NULL when the binary is not found — coerce to
     // string so trim() doesn't trigger a PHP 8.1+ deprecation notice.
@@ -217,4 +226,111 @@ function drop_files_requirements($phase) {
  */
 function drop_files_uninstall() {
   // Nothing extra needed. Schema-defined tables are dropped automatically.
+}
+
+/**
+ * Moves existing library files and their previews out of public storage.
+ */
+function drop_files_update_1101(&$sandbox) {
+  $directory = drop_files_upload_directory();
+  // Finish cleanup even if a previous run stopped after saving the new URI.
+  $pending = state_get('drop_files_pending_cleanup');
+  if ($pending) {
+    _drop_files_finish_move($pending);
+  }
+
+  $query = db_select('file_managed', 'f');
+  $query->innerJoin('file_usage', 'u', 'u.fid = f.fid');
+  $query->fields('f', array('fid'))
+    ->distinct()
+    ->condition('u.module', 'drop_files')
+    ->condition('u.type', 'library')
+    ->condition('f.uri', 'public://%', 'LIKE')
+    ->orderBy('f.fid');
+
+  if (!isset($sandbox['total'])) {
+    $sandbox['total'] = $query->countQuery()->execute()->fetchField();
+    $sandbox['done'] = 0;
+  }
+  $ids = $query->range(0, 10)->execute()->fetchCol();
+  if ($ids && !$directory) {
+    throw new BackdropUpdateException(t('Configure writable private storage and a valid Drop Files upload directory, then rerun updates. Existing library files are still public.'));
+  }
+  foreach ($ids as $fid) {
+    _drop_files_move_to_private(file_load($fid), $directory);
+    $sandbox['done']++;
+  }
+  $sandbox['#finished'] = count($ids) < 10 ? 1 : min(0.99, $sandbox['done'] / max(1, $sandbox['total']));
+  if ($sandbox['#finished'] == 1) {
+    return t('Moved @count library files to private storage. Replace any manually pasted public links with links from the library.', array('@count' => $sandbox['done']));
+  }
+}
+
+/**
+ * Copies before updating the managed URI so failed writes leave a usable file.
+ */
+function _drop_files_move_to_private($file, $directory) {
+  $source = $file->uri;
+  if (!is_file($source) || !is_readable($source)) {
+    throw new BackdropUpdateException(t('Restore the missing or unreadable library file @uri and rerun updates.', array('@uri' => $source)));
+  }
+
+  $destination = file_unmanaged_copy($source, $directory . '/' . backdrop_basename($source), FILE_EXISTS_RENAME);
+  if (!$destination || filesize($destination) !== filesize($source)) {
+    if ($destination) {
+      file_unmanaged_delete($destination);
+    }
+    throw new BackdropUpdateException(t('Could not copy @uri to private storage. Check available space and permissions, then rerun updates.', array('@uri' => $source)));
+  }
+
+  // Commit the recovery information with the URI, before removing public data.
+  $pending = array('fid' => $file->fid, 'source' => $source, 'destination' => $destination);
+  $transaction = db_transaction();
+  try {
+    $moved = clone $file;
+    $moved->uri = $destination;
+    $moved->keepTimestamp = TRUE;
+    $moved->save();
+    state_set('drop_files_pending_cleanup', $pending);
+  }
+  catch (Exception $exception) {
+    $transaction->rollback();
+    file_unmanaged_delete($destination);
+    throw $exception;
+  }
+  unset($transaction);
+  _drop_files_finish_move($pending);
+}
+
+/**
+ * Removes old copies only after confirming the private record and file.
+ */
+function _drop_files_finish_move(array $pending) {
+  $file = file_load($pending['fid']);
+  $source = $pending['source'];
+  if (!$file || $file->uri !== $pending['destination'] || !is_file($file->uri) ||
+    file_load_multiple(array(), array('uri' => $source))) {
+    throw new BackdropUpdateException(t('Check the library migration for @source before retrying. The original path may still be in use.', array('@source' => $source)));
+  }
+
+  // On a retry the original path may have been reused for another upload.
+  if (is_file($source)) {
+    $digest = hash_file('sha256', $source);
+    if (!$digest || $digest !== hash_file('sha256', $file->uri)) {
+      throw new BackdropUpdateException(t('The public and private copies of @source differ. Check both files before retrying.', array('@source' => $source)));
+    }
+  }
+  $paths = array('public://drop_files_thumbs/' . $file->fid . '.png', $source);
+  if (module_exists('image')) {
+    foreach (image_styles() as $style) {
+      $paths[] = image_style_path($style['name'], $source);
+    }
+  }
+  foreach ($paths as $path) {
+    if (is_file($path) && !file_unmanaged_delete($path)) {
+      throw new BackdropUpdateException(t('Could not remove public copy @uri. Check permissions and rerun updates.', array('@uri' => $path)));
+    }
+  }
+  state_del('drop_files_pending_cleanup');
+  drop_files_generate_pdf_thumbnail($file);
 }
