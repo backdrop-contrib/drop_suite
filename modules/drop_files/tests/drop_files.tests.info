@@ -15,3 +15,9 @@ name = Library projects and filters
 description = Tests project assignment on files and links, and the project and kind filters.
 group = Drop Files
 file = drop_files.test
+
+[DropFilesPinTest]
+name = Pins and My files
+description = Tests pinning files and links, the My files block, its dashboard placement and the help items.
+group = Drop Files
+file = drop_files.test

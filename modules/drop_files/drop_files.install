@@ -162,6 +162,53 @@ function drop_files_install() {
 
   drop_files_upload_directory();
   drop_suite_grant_admin_permissions('drop_files');
+  _drop_files_ensure_dashboard_blocks();
+}
+
+/**
+ * Places the Drop Files blocks on the dashboard layout (/drop).
+ *
+ * Only when Drop Dashboard's layout exists and has the columns; a block
+ * already there (or moved by a Site Architect) is left alone. Idempotent;
+ * called from drop_files_install() and drop_files_update_1103(). Drop
+ * Dashboard places them itself when its layout is created later.
+ *
+ * @return bool
+ *   TRUE if a block was added.
+ */
+function _drop_files_ensure_dashboard_blocks() {
+  if (!module_exists('drop_dashboard') || !module_exists('layout')) {
+    return FALSE;
+  }
+  $layout = layout_load('drop_dashboard');
+  if (!$layout) {
+    return FALSE;
+  }
+  module_load_install('drop_suite');
+  $template = layout_get_layout_template_info($layout->layout_template, FALSE, $layout->layout_template_type);
+  $added = FALSE;
+  foreach (_drop_files_dashboard_blocks() as $plugin => $region) {
+    if (isset($template['regions'][$region]) && _drop_suite_ensure_block_in_region($layout, $plugin, $region)) {
+      $added = TRUE;
+    }
+  }
+  if ($added) {
+    $layout->save();
+    layout_reset_caches();
+  }
+  return $added;
+}
+
+/**
+ * Lists the Drop Files dashboard blocks and their regions.
+ *
+ * @return array
+ *   Regions keyed by block plugin ("module:delta").
+ */
+function _drop_files_dashboard_blocks() {
+  return array(
+    'drop_files:pinned' => 'column_1',
+  );
 }
 
 /**
@@ -484,4 +531,14 @@ function drop_files_update_1102() {
   field_info_cache_clear();
   _drop_files_ensure_file_tags_field();
   return t('Added links, project assignments and pins to the file library.');
+}
+
+/**
+ * Adds the "My files" block to the dashboard.
+ */
+function drop_files_update_1103() {
+  if (_drop_files_ensure_dashboard_blocks()) {
+    return t('Added the My files block to the dashboard.');
+  }
+  return t('The dashboard already has the Drop Files blocks, or there is no dashboard layout.');
 }

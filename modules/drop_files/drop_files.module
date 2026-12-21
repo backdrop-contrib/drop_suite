@@ -372,7 +372,6 @@ function drop_files_project_element($default = 0) {
     '#empty_option' => t('— Everyone —'),
     '#empty_value' => 0,
     '#default_value' => $default,
-    '#description' => t('Leave as Everyone for files the whole organisation should see in New files.'),
     '#select2' => drop_suite_select2('wide'),
     '#weight' => -5,
   );
@@ -442,6 +441,366 @@ function drop_files_valid_project($value) {
   }
   $options = drop_suite_project_options();
   return isset($options[$pid]) ? $pid : 0;
+}
+
+/**
+ * Tells which of several library items a person has pinned.
+ *
+ * @param object[] $items
+ *   Rows with item_type and item_id.
+ * @param int|null $uid
+ *   The person; defaults to the current person.
+ *
+ * @return array
+ *   TRUE values keyed by "item_type:item_id" for pinned items.
+ */
+function drop_files_get_items_pinned(array $items, $uid = NULL) {
+  if ($uid === NULL) {
+    $uid = $GLOBALS['user']->uid;
+  }
+  $ids = array();
+  foreach ($items as $item) {
+    $ids[$item->item_type][] = (int) $item->item_id;
+  }
+  $pinned = array();
+  if (!$ids || !$uid) {
+    return $pinned;
+  }
+  $query = db_select('drop_files_pin', 'pin')
+    ->fields('pin', array('item_type', 'item_id'))
+    ->condition('pin.uid', (int) $uid);
+  $or = db_or();
+  foreach ($ids as $type => $list) {
+    $or->condition(db_and()->condition('pin.item_type', $type)->condition('pin.item_id', $list, 'IN'));
+  }
+  $query->condition($or);
+  foreach ($query->execute() as $row) {
+    $pinned[$row->item_type . ':' . $row->item_id] = TRUE;
+  }
+  return $pinned;
+}
+
+/**
+ * Pins or unpins a library item for a person.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ * @param bool $pin
+ *   TRUE to pin, FALSE to unpin.
+ * @param int|null $uid
+ *   The person; defaults to the current person.
+ */
+function drop_files_set_pinned($item_type, $item_id, $pin, $uid = NULL) {
+  if ($uid === NULL) {
+    $uid = $GLOBALS['user']->uid;
+  }
+  if (!$uid) {
+    return;
+  }
+  if ($pin) {
+    // insertFields() before key(): key() adds the key columns to the insert,
+    // and a later insertFields() would replace them.
+    db_merge('drop_files_pin')
+      ->insertFields(array('created' => REQUEST_TIME))
+      ->key(array('uid' => (int) $uid, 'item_type' => $item_type, 'item_id' => (int) $item_id))
+      ->execute();
+  }
+  else {
+    db_delete('drop_files_pin')
+      ->condition('uid', (int) $uid)
+      ->condition('item_type', $item_type)
+      ->condition('item_id', (int) $item_id)
+      ->execute();
+  }
+}
+
+/**
+ * Tells whether a library item exists and is in the library.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ *
+ * @return bool
+ *   TRUE for a library file or an existing link.
+ */
+function drop_files_item_exists($item_type, $item_id) {
+  if ($item_type === 'file') {
+    return drop_files_is_library_file($item_id);
+  }
+  if ($item_type === 'drop_file_link') {
+    return (bool) drop_file_link_load($item_id);
+  }
+  return FALSE;
+}
+
+/**
+ * Returns the pin button for a library item.
+ *
+ * Without JavaScript it is a link that pins or unpins and comes back; with
+ * JavaScript (drop_files.pin.js) it switches in place.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ * @param bool $pinned
+ *   Whether the person has pinned it.
+ *
+ * @return string
+ *   HTML for the button; empty for people who are not signed in.
+ */
+function drop_files_pin_button($item_type, $item_id, $pinned) {
+  if (!$GLOBALS['user']->uid) {
+    return '';
+  }
+  drop_files_pin_attach();
+  $short = $item_type === 'file' ? 'file' : 'link';
+  $label = $pinned ? t('Unpin from my dashboard') : t('Pin to my dashboard');
+  $classes = array('drop-files-pin');
+  if ($pinned) {
+    $classes[] = 'is-pinned';
+  }
+  return l(
+    drop_files_pin_icon($pinned) . '<span class="element-invisible">' . $label . '</span>',
+    'drop/files/pin/' . $short . '/' . (int) $item_id,
+    array(
+      'html' => TRUE,
+      'query' => array('token' => backdrop_get_token('drop_files_pin')) + backdrop_get_destination(),
+      'attributes' => array(
+        'class' => $classes,
+        'title' => $label,
+        'role' => 'button',
+        'aria-pressed' => $pinned ? 'true' : 'false',
+        'data-drop-files-item' => $short . '-' . (int) $item_id,
+      ),
+    )
+  );
+}
+
+/**
+ * Returns the pin icon.
+ *
+ * @param bool $pinned
+ *   Whether the item is pinned (a filled pin) or not (an outline).
+ *
+ * @return string
+ *   HTML for the icon.
+ */
+function drop_files_pin_icon($pinned) {
+  return icon($pinned ? 'push-pin-fill' : 'push-pin', array('attributes' => array('width' => 18, 'height' => 18)));
+}
+
+/**
+ * Adds the pin button's JavaScript and CSS to the page, once.
+ */
+function drop_files_pin_attach() {
+  $done = &backdrop_static(__FUNCTION__);
+  if ($done) {
+    return;
+  }
+  $done = TRUE;
+  $path = backdrop_get_path('module', 'drop_files');
+  backdrop_add_css($path . '/drop_files.css');
+  backdrop_add_js($path . '/drop_files.pin.js');
+  backdrop_add_js(array(
+    'dropFilesPin' => array(
+      'pinLabel' => t('Pin to my dashboard'),
+      'unpinLabel' => t('Unpin from my dashboard'),
+      'pinIcon' => drop_files_pin_icon(FALSE),
+      'unpinIcon' => drop_files_pin_icon(TRUE),
+    ),
+  ), 'setting');
+}
+
+/**
+ * Page callback: pins or unpins a library item for the current person.
+ *
+ * Answers JavaScript requests (?js=1) with JSON, and others by going back to
+ * the page they came from.
+ *
+ * @param string $short
+ *   'file' or 'link'.
+ * @param string $id
+ *   The file ID or link ID.
+ */
+function drop_files_pin_toggle($short, $id) {
+  $item_type = $short === 'file' ? 'file' : ($short === 'link' ? 'drop_file_link' : '');
+  $item_id = (int) $id;
+  $js = !empty($_GET['js']);
+  if (!$item_type || $item_id <= 0 || !$GLOBALS['user']->uid || empty($_GET['token']) || !backdrop_valid_token($_GET['token'], 'drop_files_pin')) {
+    if ($js) {
+      backdrop_add_http_header('Status', '403 Forbidden');
+      backdrop_json_output(array('error' => t('Reload the page and try again.')));
+      backdrop_exit();
+    }
+    return MENU_ACCESS_DENIED;
+  }
+  if (!drop_files_item_exists($item_type, $item_id)) {
+    if ($js) {
+      backdrop_add_http_header('Status', '404 Not Found');
+      backdrop_json_output(array('error' => t('This item is no longer in the library.')));
+      backdrop_exit();
+    }
+    return MENU_NOT_FOUND;
+  }
+  $key = $item_type . ':' . $item_id;
+  $pinned = drop_files_get_items_pinned(array((object) array('item_type' => $item_type, 'item_id' => $item_id)));
+  $pin = empty($pinned[$key]);
+  drop_files_set_pinned($item_type, $item_id, $pin);
+  if ($js) {
+    backdrop_json_output(array('pinned' => $pin));
+    backdrop_exit();
+  }
+  backdrop_set_message($pin ? t('Pinned to your dashboard.') : t('Unpinned from your dashboard.'));
+  backdrop_goto('drop/files');
+}
+
+/**
+ * Implements hook_block_info().
+ */
+function drop_files_block_info() {
+  $blocks['pinned'] = array(
+    'info' => t('Files: my pinned files'),
+    'description' => t('Files and links the person viewing the page has pinned, newest pin first.'),
+  );
+  return $blocks;
+}
+
+/**
+ * Implements hook_block_configure().
+ */
+function drop_files_block_configure($delta = '', $settings = array()) {
+  $form = array();
+  if ($delta === 'pinned') {
+    $form['limit'] = array(
+      '#type' => 'number',
+      '#title' => t('Items to show'),
+      '#description' => t('The block links to the full list when there are more. 0 shows them all.'),
+      '#min' => 0,
+      '#max' => 100,
+      '#default_value' => isset($settings['limit']) ? (int) $settings['limit'] : 10,
+    );
+  }
+  return $form;
+}
+
+/**
+ * Implements hook_block_view().
+ */
+function drop_files_block_view($delta = '', $settings = array()) {
+  if (!user_access('access drop_files') || !$GLOBALS['user']->uid) {
+    return array();
+  }
+  $limit = isset($settings['limit']) ? (int) $settings['limit'] : 10;
+  if ($delta === 'pinned') {
+    return array(
+      'subject' => t('My @files', array('@files' => backdrop_strtolower(drop_files_display_name()))),
+      'content' => drop_files_pinned_block($limit),
+    );
+  }
+  return array();
+}
+
+/**
+ * Builds the "My files" block: the viewer's pinned files and links.
+ *
+ * @param int $limit
+ *   The most items to list; 0 for all.
+ *
+ * @return array
+ *   Render array.
+ */
+function drop_files_pinned_block($limit = 10) {
+  $query = drop_files_library_query();
+  $query->innerJoin('drop_files_pin', 'pin', 'pin.item_type = items.item_type AND pin.item_id = items.item_id AND pin.uid = :uid', array(':uid' => $GLOBALS['user']->uid));
+  $query->orderBy('pin.created', 'DESC');
+  $query->orderBy('items.created', 'DESC');
+  // One more than shown tells whether to link to the full list.
+  if ($limit) {
+    $query->range(0, $limit + 1);
+  }
+  $items = $query->execute()->fetchAll();
+  $has_more = $limit && count($items) > $limit;
+  if ($has_more) {
+    array_pop($items);
+  }
+
+  $empty = t('Nothing pinned yet. Use the pin on a file or link in the library to keep it here.');
+  $build = drop_files_item_list($items, $empty, TRUE);
+  if ($has_more) {
+    $build['#suffix'] = '<p class="drop-files-block-more">' . l(t('All my pinned items'), 'drop/files', array('query' => array('pinned' => 1))) . '</p>';
+  }
+  return $build;
+}
+
+/**
+ * Builds a compact list of library items for a dashboard block.
+ *
+ * @param object[] $items
+ *   Rows from drop_files_library_query().
+ * @param string $empty
+ *   Text shown when there are no items.
+ * @param bool $pinned
+ *   TRUE when every item is pinned by the viewer (My files): the pin then
+ *   unpins, and an unpinned row leaves the list.
+ * @param bool $show_author
+ *   TRUE to show who added each item.
+ *
+ * @return array
+ *   Render array.
+ */
+function drop_files_item_list(array $items, $empty, $pinned = FALSE, $show_author = FALSE) {
+  $path = backdrop_get_path('module', 'drop_files');
+  $build = array(
+    '#attached' => array('css' => array($path . '/drop_files.css')),
+  );
+  if (!$items) {
+    $build['#markup'] = '<p class="drop-files-block-empty">' . $empty . '</p>';
+    return $build;
+  }
+  $pins = $pinned ? array() : drop_files_get_items_pinned($items);
+  $authors = array();
+  if ($show_author) {
+    $uids = array();
+    foreach ($items as $item) {
+      $uids[] = $item->uid;
+    }
+    $authors = user_load_multiple(array_unique($uids));
+  }
+
+  $html = '<ul class="drop-files-mini-list' . ($pinned ? ' drop-files-mini-list--pinned' : '') . '" data-empty="' . check_plain($empty) . '">';
+  foreach ($items as $item) {
+    $key = $item->item_type . ':' . $item->item_id;
+    $open = drop_files_item_open_link($item);
+    if ($item->item_type === 'drop_file_link') {
+      $icon = drop_files_link_icon($item->url, 20);
+      $info = drop_files_link_info($item->url);
+      $meta = array(check_plain($info['label']));
+    }
+    else {
+      $icon = drop_files_file_thumbnail($item, 20);
+      $meta = array(format_size($item->filesize));
+    }
+    if ($show_author) {
+      $name = isset($authors[$item->uid]) ? user_format_name($authors[$item->uid]) : t('Someone');
+      $meta[] = t('@name, @date', array('@name' => $name, '@date' => format_date($item->created, 'custom', 'M j')));
+    }
+    $html .= '<li class="drop-files-mini-item">';
+    $html .= '<span class="drop-files-mini-icon">' . $icon . '</span>';
+    $html .= '<span class="drop-files-mini-body">';
+    $html .= '<a href="' . check_url($open['url']) . '"' . backdrop_attributes($open['attributes'] + array('class' => array('drop-files-mini-title'))) . '>' . check_plain($item->title) . '</a>' . $open['mark'];
+    $html .= '<span class="drop-files-mini-meta">' . implode(' · ', $meta) . '</span>';
+    $html .= '</span>';
+    $html .= drop_files_pin_button($item->item_type, $item->item_id, $pinned || !empty($pins[$key]));
+    $html .= '</li>';
+  }
+  $html .= '</ul>';
+  $build['#markup'] = $html;
+  return $build;
 }
 
 /**
@@ -561,6 +920,16 @@ function drop_files_menu() {
     'access callback' => 'user_access',
     'access arguments' => array('upload drop_files'),
     'file' => 'drop_files.pages.inc',
+  );
+
+  // Pin or unpin a file (drop/files/pin/file/FID) or link
+  // (drop/files/pin/link/LID). Needs the drop_files_pin token.
+  $items['drop/files/pin/%/%'] = array(
+    'page callback' => 'drop_files_pin_toggle',
+    'page arguments' => array(3, 4),
+    'access callback' => 'user_access',
+    'access arguments' => array('access drop_files'),
+    'type' => MENU_CALLBACK,
   );
 
   // AJAX upload endpoint for drag-and-drop.
@@ -755,6 +1124,16 @@ function drop_files_menu_local_tasks_alter(&$data, $router_item, $root_path) {
       ),
     );
   }
+}
+
+/**
+ * Implements hook_drop_help_info().
+ *
+ * Help for the optional Drop Help module. See drop_files.help.inc.
+ */
+function drop_files_drop_help_info() {
+  module_load_include('inc', 'drop_files', 'drop_files.help');
+  return _drop_files_help_items();
 }
 
 /**

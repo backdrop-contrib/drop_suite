@@ -393,3 +393,144 @@ class DropFilesProjectTest extends BackdropWebTestCase {
   }
 
 }
+
+/**
+ * Pins, the My files block and its place on the dashboard.
+ */
+class DropFilesPinTest extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp('drop_files', 'drop_dashboard');
+  }
+
+  /**
+   * People pin and unpin items; pins are private and fill My files.
+   */
+  public function testPins() {
+    $file = file_save_data('agenda', 'public://agenda.txt');
+    file_usage_add($file, 'drop_files', 'library', 1);
+    $link = entity_create('drop_file_link', array('title' => 'Board pack', 'url' => 'https://docs.google.com/presentation/d/x'));
+    $link->save();
+
+    $ann = $this->backdropCreateUser(array('access drop_files', 'access drop_dashboard'));
+    $bob = $this->backdropCreateUser(array('access drop_files', 'access drop_dashboard'));
+    $this->backdropLogin($ann);
+
+    // Pin both from the library (plain links, no JavaScript).
+    $this->backdropGet('drop/files');
+    $pins = $this->xpath('//a[contains(@class, "drop-files-pin") and @aria-pressed="false"]');
+    $this->assertEqual(count($pins), 4, 'Each item has a pin in the list and the grid.');
+    $this->backdropGet($this->pinHref(0));
+    $this->assertText(t('Pinned to your dashboard.'));
+    // The first unpinned pin is now the other item.
+    $this->backdropGet($this->pinHref(0));
+    $count = db_query('SELECT COUNT(*) FROM {drop_files_pin} WHERE uid = :uid', array(':uid' => $ann->uid))->fetchField();
+    $this->assertEqual($count, 2, 'Both items are pinned.');
+
+    // A request without the token changes nothing.
+    $this->backdropGet('drop/files/pin/file/' . $file->fid);
+    $this->assertResponse(403, 'Pinning needs the token.');
+
+    // The JavaScript request answers with JSON and unpins.
+    $token = $this->pinToken();
+    $json = $this->backdropGet('drop/files/pin/link/' . $link->lid, array('query' => array('token' => $token, 'js' => 1)));
+    $data = json_decode($json, TRUE);
+    $this->assertIdentical($data['pinned'], FALSE, 'The JSON answer says the link is unpinned.');
+
+    // My files on the dashboard lists the pinned file only.
+    $this->backdropGet('drop');
+    $this->assertText('My files', 'My files is on the dashboard.');
+    $this->assertText('agenda.txt', 'My files lists the pinned file.');
+    $this->assertNoText('Board pack', 'My files leaves out the unpinned link.');
+
+    // The filtered library shows only pinned items.
+    $this->backdropGet('drop/files', array('query' => array('pinned' => 1)));
+    $this->assertText('agenda.txt');
+    $this->assertNoText('Board pack');
+    $this->assertText(t('Pinned by me'), 'The pinned filter shows as a badge.');
+
+    // Pins are private.
+    $this->backdropLogin($bob);
+    $this->backdropGet('drop/files', array('query' => array('pinned' => 1)));
+    $this->assertNoText('agenda.txt', 'Another person does not see these pins.');
+
+    // An unknown item is not found.
+    $token = $this->pinToken();
+    $this->backdropGet('drop/files/pin/link/999', array('query' => array('token' => $token)));
+    $this->assertResponse(404);
+
+    // Deleting the file from the library removes its pins.
+    $admin = $this->backdropCreateUser(array('access drop_files', 'upload drop_files'));
+    $this->backdropLogin($admin);
+    $this->backdropPost('drop/files/' . $file->fid . '/delete', array(), t('Delete'));
+    $this->assertFalse(db_query("SELECT COUNT(*) FROM {drop_files_pin} WHERE item_type = 'file'")->fetchField(), 'Pins of a deleted file are removed.');
+  }
+
+  /**
+   * My files is on the dashboard, once, and the help items are declared.
+   */
+  public function testDashboardAndHelp() {
+    $layout = layout_load('drop_dashboard');
+    $this->assertTrue($layout, 'The dashboard layout exists.');
+    $found = 0;
+    foreach ($layout->content as $block) {
+      if ($block->plugin === 'drop_files:pinned') {
+        $found++;
+      }
+    }
+    $this->assertEqual($found, 1, 'My files is on the dashboard once.');
+
+    // Running the update again adds nothing.
+    module_load_install('drop_files');
+    drop_files_update_1103();
+    $layout = layout_load('drop_dashboard');
+    $found = 0;
+    foreach ($layout->content as $block) {
+      if ($block->plugin === 'drop_files:pinned') {
+        $found++;
+      }
+    }
+    $this->assertEqual($found, 1, 'The update does not add My files twice.');
+
+    $items = module_invoke('drop_files', 'drop_help_info');
+    $this->assertTrue(isset($items['drop_files.library']) && isset($items['drop_files.project']), 'Help items are declared.');
+
+    // With Drop Help on, the library has its panel and the forms their "?".
+    module_enable(array('drop_help'));
+    $this->resetAll();
+    $editor = $this->backdropCreateUser(array('access drop_files', 'upload drop_files'));
+    $this->backdropLogin($editor);
+    $this->backdropGet('drop/files');
+    $this->assertText('Use the pin on any item', 'The library shows its help panel.');
+    entity_create('drop_project', array('name' => 'Alpha'))->save();
+    $this->backdropGet('drop/files/link/add');
+    $this->assertText('Nothing is copied', 'The link form shows its help panel.');
+    $this->assertRaw('drop-help-icon', 'The link form has "?" icons.');
+  }
+
+
+  /**
+   * Returns the address of an unpinned pin button on the library page.
+   *
+   * @param int $index
+   *   Which unpinned button, counting from 0.
+   */
+  protected function pinHref($index) {
+    $this->backdropGet('drop/files');
+    $hrefs = $this->xpath('//a[contains(@class, "drop-files-pin") and @aria-pressed="false"]/@href');
+    return isset($hrefs[$index]) ? $this->getAbsoluteUrl(htmlspecialchars_decode((string) $hrefs[$index])) : '';
+  }
+
+  /**
+   * Returns the pin token printed on the library page for this session.
+   */
+  protected function pinToken() {
+    $this->backdropGet('drop/files');
+    $hrefs = $this->xpath('//a[contains(@class, "drop-files-pin")]/@href');
+    if ($hrefs && preg_match('/token=([^&]+)/', (string) $hrefs[0], $m)) {
+      return urldecode($m[1]);
+    }
+    return '';
+  }
+
+}

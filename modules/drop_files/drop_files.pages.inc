@@ -85,6 +85,7 @@ function drop_files_library_page() {
     $project_filter = '';
   }
   $kind_filter = isset($_GET['kind']) && in_array($_GET['kind'], array('file', 'link'), TRUE) ? $_GET['kind'] : '';
+  $pinned_filter = !empty($_GET['pinned']) && $GLOBALS['user']->uid;
 
   // Build tag options for filter select.
   $vocabulary = taxonomy_vocabulary_load('file_tags');
@@ -125,6 +126,12 @@ function drop_files_library_page() {
   $filter_form .= '</select>';
   $filter_form .= '<input type="search" name="search" placeholder="' . t('Search files and links...') . '" value="' . check_plain($search) . '">';
   $filter_form .= '<button type="submit">' . t('Filter') . '</button>';
+  if ($pinned_filter) {
+    $filter_form .= '<input type="hidden" name="pinned" value="1">';
+    $clear = backdrop_get_query_parameters(NULL, array('q', 'pinned', 'page'));
+    $filter_form .= '<span class="drop-files-filter-badge">' . t('Pinned by me')
+      . ' ' . l('×', 'drop/files', array('query' => $clear, 'attributes' => array('title' => t('Show all items'), 'aria-label' => t('Show all items')))) . '</span>';
+  }
   $filter_form .= '</form>';
 
   // View toggle buttons.
@@ -167,6 +174,10 @@ function drop_files_library_page() {
     $query->condition('items.item_type', $kind_filter === 'file' ? 'file' : 'drop_file_link');
   }
 
+  if ($pinned_filter) {
+    $query->innerJoin('drop_files_pin', 'pin', 'pin.item_type = items.item_type AND pin.item_id = items.item_id AND pin.uid = :uid', array(':uid' => $GLOBALS['user']->uid));
+  }
+
   $query->orderBy('items.created', 'DESC');
   $query->orderBy('items.item_id', 'DESC');
   $query = $query->extend('PagerDefault')->limit(25);
@@ -175,7 +186,7 @@ function drop_files_library_page() {
 
   if (empty($results)) {
     $output['empty'] = array(
-      '#markup' => '<p class="drop-files-empty">' . t('No files or links found.') . '</p>',
+      '#markup' => '<p class="drop-files-empty">' . ($pinned_filter ? t('You have not pinned anything that matches. Use the pin on a file or link to keep it on your dashboard.') : t('No files or links found.')) . '</p>',
     );
     return $output;
   }
@@ -198,6 +209,7 @@ function drop_files_library_page() {
     $all_pids = array_merge($all_pids, $pids);
   }
   $project_names = drop_files_project_names($all_pids);
+  $pins = drop_files_get_items_pinned($results);
   $rows = array();
   $grid_cards = '';
   foreach ($results as $item) {
@@ -216,6 +228,7 @@ function drop_files_library_page() {
     $project_html = $names ? implode(', ', $names) : '<span class="drop-files-kind">' . t('Everyone') . '</span>';
 
     $actions = implode(' ', drop_files_item_action_links($item));
+    $pin = drop_files_pin_button($item->item_type, $item->item_id, !empty($pins[$key]));
     $open = drop_files_item_open_link($item);
     if ($item->item_type === 'drop_file_link') {
       $thumb = drop_files_link_icon($item->url, 32);
@@ -243,7 +256,7 @@ function drop_files_library_page() {
         $project_html,
         $type,
         format_date($item->created, 'short'),
-        array('data' => $actions, 'class' => array('drop-files-actions-cell')),
+        array('data' => $pin . ' ' . $actions, 'class' => array('drop-files-actions-cell')),
       ),
       'class' => array('drop-files-row--' . ($item->item_type === 'file' ? 'file' : 'link')),
     );
@@ -258,7 +271,7 @@ function drop_files_library_page() {
       . check_plain($item->title) . '</a>' . $open['mark'];
     $grid_cards .= '<span class="drop-files-grid-card-size">' . $size . ($names ? ' · ' . implode(', ', $names) : '') . '</span>';
     $grid_cards .= '</div>';
-    $grid_cards .= '<div class="drop-files-grid-card-actions">' . $actions . '</div>';
+    $grid_cards .= '<div class="drop-files-grid-card-actions">' . $pin . ' ' . $actions . '</div>';
     $grid_cards .= '</div>';
   }
 
@@ -561,6 +574,8 @@ function drop_files_file_view_page($file) {
   }
 
   $html .= '<div class="drop-files-detail-actions">';
+  $pinned = drop_files_get_items_pinned(array((object) array('item_type' => 'file', 'item_id' => $file->fid)));
+  $html .= drop_files_pin_button('file', $file->fid, !empty($pinned['file:' . $file->fid]));
   $html .= '<a href="' . check_url($download_url) . '" target="_blank" class="drop-files-open-link">'
     . icon('eye', array('attributes' => array('width' => 16, 'height' => 16)))
     . ' ' . t('Open') . '</a>';
