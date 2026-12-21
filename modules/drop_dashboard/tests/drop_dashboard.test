@@ -1,0 +1,136 @@
+<?php
+/**
+ * @file
+ * Tests for Drop Dashboard bulletins.
+ */
+
+class DropDashboardBulletinsTest extends BackdropWebTestCase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setUp() {
+    parent::setUp('drop_dashboard', 'search');
+  }
+
+  /**
+   * Checks the shared section action and guards against duplicate links.
+   */
+  protected function assertBulletinAction() {
+    $links = $this->xpath('//a[normalize-space(text())="Add bulletin"]');
+    $this->assertEqual(count($links), 1, 'One Add bulletin action is displayed.');
+    $this->assertTrue($this->xpath('//nav[contains(@class, "drop-snav")]//a[contains(@class, "drop-snav__action-btn") and normalize-space(text())="Add bulletin"]'), 'Add bulletin uses the section navigation button.');
+  }
+
+  /**
+   * Checks publishing permissions and the two bulletin listings.
+   */
+  public function testBulletinListings() {
+    $viewer = $this->backdropCreateUser(array('access content', 'access drop_dashboard', 'view bulletins'));
+    $poster = $this->backdropCreateUser(array('access content', 'access drop_dashboard', 'view bulletins', 'post bulletins'));
+    $visitor = $this->backdropCreateUser(array('access content', 'access drop_dashboard'));
+
+    $this->backdropLogin($poster);
+    $this->backdropGet('drop');
+    $this->assertBulletinAction();
+    $this->clickLink('Add bulletin');
+    $this->assertResponse(200);
+    $this->assertNoFieldByName('bulletin_audience_type');
+    $this->assertNoFieldByName('bulletin_send_email');
+    $this->backdropPost(NULL, array(
+      'title' => 'Bulletin from the form',
+      'body[und][0][value]' => 'The full bulletin text.',
+      'body[und][0][summary]' => 'The short summary.',
+    ), t('Add bulletin'));
+    $posted = $this->backdropGetNodeByTitle('Bulletin from the form');
+    $this->assertTrue($posted, 'Submitting the Add bulletin form creates a node.');
+    $this->backdropGet('drop/bulletins');
+    $this->assertBulletinAction();
+    $posted->created = REQUEST_TIME - 3600;
+    $posted->save();
+
+    $this->backdropLogin($viewer);
+    $this->backdropGet('drop');
+    $this->assertText('The short summary.');
+    $this->assertText('Read more');
+    $this->assertNoLink('See all bulletins');
+    $this->assertLinkByHref('drop/bulletins');
+    $this->assertNoLink('Add bulletin');
+    for ($i = 1; $i <= 5; $i++) {
+      $this->backdropCreateNode(array(
+        'type' => 'drop_bulletin',
+        'title' => 'Later bulletin ' . $i,
+        'uid' => $poster->uid,
+        'created' => REQUEST_TIME + $i,
+      ));
+    }
+    $this->backdropGet('drop');
+    $this->assertLink('See all bulletins');
+    $this->assertText('Later bulletin 5');
+    $this->assertNoText('Bulletin from the form');
+    $this->clickLink('See all bulletins');
+    $this->assertResponse(200);
+    $this->assertText('Bulletin from the form');
+    $this->backdropGet('drop/bulletins', array('query' => array('title' => 'from the form')));
+    $this->assertText('Bulletin from the form');
+    $this->assertNoText('Later bulletin 5');
+
+    $this->backdropLogin($visitor);
+    $this->backdropGet('drop/bulletins');
+    $this->assertResponse(403);
+    $this->backdropGet('node/' . $posted->nid);
+    $this->assertResponse(403);
+    $this->backdropGet('drop/bulletins/add');
+    $this->assertResponse(403);
+  }
+
+  /**
+   * Protects the add route when code is present but its update is pending.
+   */
+  public function testAddRouteWithoutBulletinType() {
+    $poster = $this->backdropCreateUser(array('access content', 'post bulletins'));
+    config('node.type.drop_bulletin')->delete();
+    node_type_cache_reset();
+
+    $this->backdropLogin($poster);
+    $this->backdropGet('drop/bulletins/add');
+    $this->assertResponse(403);
+  }
+
+  /**
+   * Checks first publication, mail recipients, and core search indexing.
+   */
+  public function testBulletinDeliveryAndSearch() {
+    $viewer = $this->backdropCreateUser(array('access content', 'view bulletins'));
+    $other = $this->backdropCreateUser(array('access content'));
+    config_set('system.core', 'site_mail', 'site@example.com');
+    config_set('drop_dashboard.bulletins', 'email_enabled', TRUE);
+
+    $node = $this->backdropCreateNode(array(
+      'type' => 'drop_bulletin',
+      'title' => 'Bulletin with mail',
+      'status' => NODE_NOT_PUBLISHED,
+      'bulletin_delivery' => array('send_email' => 1),
+    ));
+    $queue = BackdropQueue::get('drop_bulletin_expand', TRUE);
+    $this->assertEqual($queue->numberOfItems(), 0, 'A draft does not queue delivery.');
+
+    $node->status = NODE_PUBLISHED;
+    $node->save();
+    $node->title = 'Edited bulletin with mail';
+    $node->save();
+    $this->assertEqual($queue->numberOfItems(), 1, 'Publishing and then editing creates one delivery job.');
+
+    backdrop_cron_run();
+    $messages = state_get('test_email_collector', array());
+    $recipients = array_column($messages, 'to');
+    $this->assertEqual(count(array_keys($recipients, $viewer->mail)), 1, 'An eligible colleague receives one notification.');
+    $this->assertFalse(in_array($other->mail, $recipients), 'Accounts without bulletin access do not receive notifications.');
+
+    node_update_index();
+    $indexed = db_query('SELECT 1 FROM {search_dataset} WHERE type = :type AND sid = :nid',
+      array(':type' => 'node', ':nid' => $node->nid))->fetchField();
+    $this->assertFalse($indexed, 'Core search does not index the bulletin.');
+  }
+
+}

@@ -1,0 +1,108 @@
+{
+  "_config_name": "views.view.drop_bulletins",
+  "name": "drop_bulletins",
+  "description": "Published bulletins visible to the current viewer.",
+  "module": "drop_dashboard",
+  "tag": "Drop Suite",
+  "disabled": false,
+  "base_table": "node",
+  "human_name": "Bulletins",
+  "core": "1.x",
+  "display": {
+    "default": {
+      "display_title": "Default",
+      "display_plugin": "default",
+      "display_options": {
+        "title": "Bulletins",
+        "access": {
+          "type": "perm",
+          "perm": "view bulletins"
+        },
+        "cache": {
+          "type": "none"
+        },
+        "query": {
+          "type": "views_query"
+        },
+        "pager": {
+          "type": "full",
+          "options": {
+            "items_per_page": 20
+          }
+        },
+        "style_plugin": "default",
+        "row_plugin": "node",
+        "row_options": {
+          "view_mode": "drop_bulletin_card"
+        },
+        "empty": {
+          "area": {
+            "id": "area",
+            "table": "views",
+            "field": "area",
+            "empty": true,
+            "content": "No bulletins to display.",
+            "format": "plain_text"
+          }
+        },
+        "sorts": {
+          "created": {
+            "id": "created",
+            "table": "node",
+            "field": "created",
+            "order": "DESC"
+          },
+          "nid": {
+            "id": "nid",
+            "table": "node",
+            "field": "nid",
+            "order": "DESC"
+          }
+        },
+        "filters": {
+          "status": {
+            "id": "status",
+            "table": "node",
+            "field": "status",
+            "value": "1",
+            "group": 1
+          },
+          "type": {
+            "id": "type",
+            "table": "node",
+            "field": "type",
+            "value": {
+              "drop_bulletin": "drop_bulletin"
+            },
+            "group": 1
+          },
+          "title": {
+            "id": "title",
+            "table": "node",
+            "field": "title",
+            "operator": "contains",
+            "group": 1,
+            "exposed": true,
+            "expose": {
+              "operator_id": "title_op",
+              "label": "Title",
+              "use_operator": false,
+              "operator": "title_op",
+              "identifier": "title",
+              "required": false,
+              "remember": false,
+              "multiple": false
+            }
+          }
+        }
+      }
+    },
+    "page": {
+      "display_title": "History",
+      "display_plugin": "page",
+      "display_options": {
+        "path": "drop/bulletins"
+      }
+    }
+  }
+}

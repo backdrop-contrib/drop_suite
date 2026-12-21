@@ -25,6 +25,7 @@ function drop_dashboard_install() {
     drop_suite_grant_admin_permissions('drop_dashboard');
   }
 
+  _drop_dashboard_ensure_bulletins();
   _drop_dashboard_ensure_layout();
 }
 
@@ -53,7 +54,7 @@ function _drop_dashboard_ensure_layout() {
   // notifications, then tasks and activities, then the calendar and the
   // organisation's progress. A column with no blocks drops out. Order within
   // a region follows this list.
-  $blocks = array();
+  $blocks = array('drop_dashboard:bulletins' => 'column_3');
   if (module_exists('droptickets')) {
     $blocks['droptickets:overview_summary'] = 'summary';
     $blocks['droptickets:notifications'] = 'column_1';
@@ -89,4 +90,113 @@ function drop_dashboard_update_1000() {
     return t('Created the Drop Suite dashboard layout for /drop.');
   }
   return t('The Drop Suite dashboard layout already exists.');
+}
+
+/**
+ * Implements hook_schema().
+ */
+function drop_dashboard_schema() {
+  $id = array('type' => 'int', 'unsigned' => TRUE, 'not null' => TRUE);
+  return array(
+    'drop_bulletin_publication' => array(
+      'description' => 'Tracks which bulletins have first been published.',
+      'fields' => array(
+        'nid' => $id,
+        'published' => array('type' => 'int', 'size' => 'tiny', 'not null' => TRUE, 'default' => 0),
+        'send_email' => array('type' => 'int', 'size' => 'tiny', 'not null' => TRUE, 'default' => 0),
+        'send_slack' => array('type' => 'int', 'size' => 'tiny', 'not null' => TRUE, 'default' => 0),
+      ),
+      'primary key' => array('nid'),
+    ),
+    'drop_bulletin_reaction' => array(
+      'description' => 'Reactions to bulletins.',
+      'fields' => array(
+        'nid' => $id,
+        'uid' => $id,
+        'emoji' => array('type' => 'varchar', 'length' => 16, 'not null' => TRUE),
+      ),
+      'primary key' => array('nid', 'uid', 'emoji'),
+      'indexes' => array('uid' => array('uid')),
+    ),
+  );
+}
+
+/**
+ * Creates the bulletin content type, audience field and history view.
+ */
+function _drop_dashboard_ensure_bulletins() {
+  if (!node_type_get_type('drop_bulletin')) {
+    node_type_save(array(
+      'type' => 'drop_bulletin',
+      'name' => 'Bulletin',
+      'description' => 'An update for everyone or selected project teams.',
+      'module' => 'drop_dashboard',
+      'locked' => TRUE,
+      'is_new' => TRUE,
+      'settings' => array(
+        'status_default' => NODE_PUBLISHED,
+        'promote_enabled' => FALSE,
+        'promote_default' => FALSE,
+        'sticky_enabled' => FALSE,
+        'sticky_default' => FALSE,
+        'revision_default' => TRUE,
+        'comment_default' => 0,
+        'node_permissions' => FALSE,
+      ),
+    ));
+  }
+  node_add_body_field(node_type_get_type('drop_bulletin'));
+  if (!field_info_field('drop_bulletin_projects')) {
+    field_create_field(array(
+      'field_name' => 'drop_bulletin_projects',
+      'type' => 'entityreference',
+      'cardinality' => FIELD_CARDINALITY_UNLIMITED,
+      'entity_types' => array('node'),
+      'settings' => array('target_type' => 'drop_project'),
+    ));
+  }
+  if (!field_info_instance('node', 'drop_bulletin_projects', 'drop_bulletin')) {
+    field_create_instance(array(
+      'field_name' => 'drop_bulletin_projects',
+      'entity_type' => 'node',
+      'bundle' => 'drop_bulletin',
+      'label' => 'Audience',
+      'widget' => array('type' => 'options_select'),
+      'display' => array('default' => array('type' => 'hidden')),
+    ));
+  }
+
+  if (user_role_load('team_member')) {
+    user_role_grant_permissions('team_member', array('view bulletins'));
+  }
+  if (user_role_load('team_leader')) {
+    user_role_grant_permissions('team_leader', array('post bulletins', 'view bulletins'));
+  }
+  drop_dashboard_bulletin_exclude_search();
+  config_install_default_config('drop_dashboard');
+}
+
+/**
+ * Adds Bulletins to existing sites.
+ */
+function drop_dashboard_update_1001() {
+  if ((!module_exists('entityreference') || !module_exists('views')) &&
+    !module_enable(array('entityreference', 'views'))) {
+    throw new BackdropUpdateException(t('Enable Entity Reference and Views before updating Drop Dashboard.'));
+  }
+  foreach (drop_dashboard_schema() as $table => $schema) {
+    if (!db_table_exists($table)) {
+      db_create_table($table, $schema);
+    }
+  }
+  _drop_dashboard_ensure_bulletins();
+  _drop_dashboard_ensure_layout();
+  $layout = layout_load('drop_dashboard');
+  module_load_install('drop_suite');
+  $template = $layout ? layout_get_layout_template_info($layout->layout_template, FALSE, $layout->layout_template_type) : array();
+  if (isset($template['regions']['column_3']) && _drop_suite_ensure_block_in_region($layout, 'drop_dashboard:bulletins', 'column_3')) {
+    $layout->save();
+  }
+  layout_reset_caches();
+  return t('Added Bulletins and the bulletin history view.');
 }

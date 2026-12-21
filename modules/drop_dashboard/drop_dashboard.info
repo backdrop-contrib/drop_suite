@@ -3,5 +3,7 @@ description = The landing page at /drop: a layout of blocks from Drop Tickets, D
 type = module
 backdrop = 1.x
 dependencies[] = drop_suite
+dependencies[] = entityreference
+dependencies[] = views
 version = 1.x-1.0-dev
 package = Drop Suite

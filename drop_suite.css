@@ -813,6 +813,11 @@ ul.action-links li a:focus {
   gap: 0.5rem;
 }
 
+.drop-snav--right-actions .drop-snav__extras {
+  margin-right: 0;
+  justify-content: flex-end;
+}
+
 .drop-snav__action-btn {
   display: inline-flex;
   align-items: center;

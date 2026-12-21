@@ -45,6 +45,9 @@
                 var label = info.count > 0 ? char + ' ' + info.count : char;
                 $b.text(label);
                 $b.toggleClass('is-active', !!info.user_reacted);
+                if ($b.is('[aria-pressed]')) {
+                  $b.attr('aria-pressed', info.user_reacted ? 'true' : 'false');
+                }
                 $b.toggleClass('react-btn--empty', info.count === 0);
                 var title = info.names && info.names.length
                   ? char + ' ' + info.names.join(' · ')
