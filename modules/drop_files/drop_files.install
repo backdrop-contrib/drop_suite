@@ -170,8 +170,9 @@ function drop_files_install() {
  *
  * Only when Drop Dashboard's layout exists and has the columns; a block
  * already there (or moved by a Site Architect) is left alone. Idempotent;
- * called from drop_files_install() and drop_files_update_1103(). Drop
- * Dashboard places them itself when its layout is created later.
+ * called from drop_files_install(), drop_files_update_1103() and
+ * drop_files_update_1104(). Drop Dashboard places them itself when its
+ * layout is created later.
  *
  * @return bool
  *   TRUE if a block was added.
@@ -208,6 +209,7 @@ function _drop_files_ensure_dashboard_blocks() {
 function _drop_files_dashboard_blocks() {
   return array(
     'drop_files:pinned' => 'column_1',
+    'drop_files:new' => 'column_3',
   );
 }
 
@@ -539,6 +541,16 @@ function drop_files_update_1102() {
 function drop_files_update_1103() {
   if (_drop_files_ensure_dashboard_blocks()) {
     return t('Added the My files block to the dashboard.');
+  }
+  return t('The dashboard already has the Drop Files blocks, or there is no dashboard layout.');
+}
+
+/**
+ * Adds the "New files" block to the dashboard.
+ */
+function drop_files_update_1104() {
+  if (_drop_files_ensure_dashboard_blocks()) {
+    return t('Added the New files block to the dashboard.');
   }
   return t('The dashboard already has the Drop Files blocks, or there is no dashboard layout.');
 }

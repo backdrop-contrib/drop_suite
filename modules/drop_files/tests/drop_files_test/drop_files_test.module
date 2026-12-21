@@ -1,0 +1,14 @@
+<?php
+/**
+ * @file
+ * Test helper for Drop Files.
+ */
+
+/**
+ * Implements hook_drop_files_hidden_projects().
+ *
+ * Hides the project IDs stored in the state value drop_files_test_hidden.
+ */
+function drop_files_test_drop_files_hidden_projects($account) {
+  return state_get('drop_files_test_hidden', array());
+}

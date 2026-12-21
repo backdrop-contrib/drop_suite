@@ -21,3 +21,9 @@ name = Pins and My files
 description = Tests pinning files and links, the My files block, its dashboard placement and the help items.
 group = Drop Files
 file = drop_files.test
+
+[DropFilesNewTest]
+name = New files block
+description = Tests the New files block: how far back it looks, its limit, and leaving out items in hidden projects.
+group = Drop Files
+file = drop_files.test

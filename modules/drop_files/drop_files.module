@@ -667,6 +667,10 @@ function drop_files_block_info() {
     'info' => t('Files: my pinned files'),
     'description' => t('Files and links the person viewing the page has pinned, newest pin first.'),
   );
+  $blocks['new'] = array(
+    'info' => t('Files: new files'),
+    'description' => t('Files and links added recently, for everyone or in projects the person viewing the page works on.'),
+  );
   return $blocks;
 }
 
@@ -683,6 +687,24 @@ function drop_files_block_configure($delta = '', $settings = array()) {
       '#min' => 0,
       '#max' => 100,
       '#default_value' => isset($settings['limit']) ? (int) $settings['limit'] : 10,
+    );
+  }
+  if ($delta === 'new') {
+    $form['limit'] = array(
+      '#type' => 'number',
+      '#title' => t('Items to show'),
+      '#description' => t('The block links to the library when there are more. 0 shows them all.'),
+      '#min' => 0,
+      '#max' => 100,
+      '#default_value' => isset($settings['limit']) ? (int) $settings['limit'] : 10,
+    );
+    $form['days'] = array(
+      '#type' => 'number',
+      '#title' => t('Days to look back'),
+      '#description' => t('Files and links added in this many days count as new.'),
+      '#min' => 1,
+      '#max' => 365,
+      '#default_value' => isset($settings['days']) ? (int) $settings['days'] : 14,
     );
   }
   return $form;
@@ -702,7 +724,101 @@ function drop_files_block_view($delta = '', $settings = array()) {
       'content' => drop_files_pinned_block($limit),
     );
   }
+  if ($delta === 'new') {
+    $days = isset($settings['days']) ? max(1, (int) $settings['days']) : 14;
+    return array(
+      'subject' => t('New @files', array('@files' => backdrop_strtolower(drop_files_display_name()))),
+      'content' => drop_files_new_block($limit, $days),
+    );
+  }
   return array();
+}
+
+/**
+ * Builds the "New files" block: files and links added recently.
+ *
+ * Items for everyone are always listed. An item with projects is left out
+ * only when all of its projects are hidden from the viewer by
+ * hook_drop_files_hidden_projects() (Drop Teams hides other teams'
+ * projects). The library itself still lists everything.
+ *
+ * @param int $limit
+ *   The most items to list; 0 for all.
+ * @param int $days
+ *   How many days back an item counts as new.
+ *
+ * @return array
+ *   Render array.
+ */
+function drop_files_new_block($limit = 10, $days = 14) {
+  $query = drop_files_library_query();
+  $query->condition('items.created', REQUEST_TIME - $days * 86400, '>=');
+  drop_files_limit_to_visible_projects($query, $GLOBALS['user']);
+  $query->orderBy('items.created', 'DESC');
+  $query->orderBy('items.item_id', 'DESC');
+  if ($limit) {
+    $query->range(0, $limit + 1);
+  }
+  $items = $query->execute()->fetchAll();
+  $has_more = $limit && count($items) > $limit;
+  if ($has_more) {
+    array_pop($items);
+  }
+
+  $empty = format_plural($days, 'Nothing new in the last day.', 'Nothing new in the last @count days.');
+  $build = drop_files_item_list($items, $empty, FALSE, TRUE);
+  if ($items) {
+    $build['#suffix'] = '<p class="drop-files-block-more">' . l(t('See all @files', array('@files' => backdrop_strtolower(drop_files_display_name()))), 'drop/files') . '</p>';
+  }
+  return $build;
+}
+
+/**
+ * Returns the project IDs whose items a person's feeds leave out.
+ *
+ * @param object $account
+ *   The person.
+ *
+ * @return int[]
+ *   Project IDs from every hook_drop_files_hidden_projects().
+ */
+function drop_files_hidden_projects($account) {
+  $hidden = array();
+  foreach (module_implements('drop_files_hidden_projects') as $module) {
+    $result = module_invoke($module, 'drop_files_hidden_projects', $account);
+    if (is_array($result)) {
+      $hidden = array_merge($hidden, $result);
+    }
+  }
+  return array_values(array_unique(array_filter(array_map('intval', $hidden))));
+}
+
+/**
+ * Leaves out of a library item query the items a person has no project for.
+ *
+ * Keeps items for everyone (no projects) and items with at least one project
+ * that is not hidden from the person.
+ *
+ * @param SelectQueryInterface $query
+ *   A query from drop_files_library_query().
+ * @param object $account
+ *   The person.
+ */
+function drop_files_limit_to_visible_projects(SelectQueryInterface $query, $account) {
+  $hidden = drop_files_hidden_projects($account);
+  if (!$hidden) {
+    return;
+  }
+  $any = db_select('drop_files_project', 'dfp_any');
+  $any->addExpression('1');
+  $any->where('dfp_any.item_type = items.item_type AND dfp_any.item_id = items.item_id');
+
+  $visible = db_select('drop_files_project', 'dfp_visible');
+  $visible->addExpression('1');
+  $visible->where('dfp_visible.item_type = items.item_type AND dfp_visible.item_id = items.item_id');
+  $visible->condition('dfp_visible.pid', $hidden, 'NOT IN');
+
+  $query->condition(db_or()->notExists($any)->exists($visible));
 }
 
 /**

@@ -440,8 +440,12 @@ class DropFilesPinTest extends BackdropWebTestCase {
     // My files on the dashboard lists the pinned file only.
     $this->backdropGet('drop');
     $this->assertText('My files', 'My files is on the dashboard.');
-    $this->assertText('agenda.txt', 'My files lists the pinned file.');
-    $this->assertNoText('Board pack', 'My files leaves out the unpinned link.');
+    $mine = $this->xpath('//*[contains(@class, "block-drop-files-pinned")]//a[contains(@class, "drop-files-mini-title")]');
+    $titles = array();
+    foreach ($mine as $anchor) {
+      $titles[] = (string) $anchor;
+    }
+    $this->assertEqual($titles, array('agenda.txt'), 'My files lists the pinned file and leaves out the unpinned link.');
 
     // The filtered library shows only pinned items.
     $this->backdropGet('drop/files', array('query' => array('pinned' => 1)));
@@ -531,6 +535,101 @@ class DropFilesPinTest extends BackdropWebTestCase {
       return urldecode($m[1]);
     }
     return '';
+  }
+
+}
+
+/**
+ * The New files block.
+ */
+class DropFilesNewTest extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp('drop_files', 'drop_dashboard', 'drop_files_test');
+  }
+
+  /**
+   * Adds a link created some days ago, in the given projects.
+   */
+  protected function addLink($title, $days_ago, array $pids = array(), $uid = 1) {
+    $link = entity_create('drop_file_link', array('title' => $title, 'url' => 'https://www.example.com/' . rawurlencode($title), 'uid' => $uid));
+    $link->save();
+    db_update('drop_file_link')
+      ->fields(array('created' => REQUEST_TIME - $days_ago * 86400))
+      ->condition('lid', $link->lid)
+      ->execute();
+    drop_files_set_item_projects('drop_file_link', $link->lid, $pids);
+    return $link;
+  }
+
+  /**
+   * Recent items show; old ones and items only in hidden projects don't.
+   */
+  public function testNewFiles() {
+    $alpha = entity_create('drop_project', array('name' => 'Alpha'));
+    $alpha->save();
+    $beta = entity_create('drop_project', array('name' => 'Beta'));
+    $beta->save();
+
+    $person = $this->backdropCreateUser(array('access drop_files', 'access drop_dashboard'));
+    $this->addLink('Old minutes', 20);
+    $this->addLink('Everyone handbook', 1, array(), $person->uid);
+    $this->addLink('Alpha brief', 2, array($alpha->pid));
+    $this->addLink('Beta brief', 2, array($beta->pid));
+    $this->addLink('Joint brief', 3, array($alpha->pid, $beta->pid));
+    $file = file_save_data('report', 'public://annual-report.txt');
+    file_usage_add($file, 'drop_files', 'library', 1);
+
+    $this->backdropLogin($person);
+    $this->backdropGet('drop');
+    $this->assertText('New files', 'New files is on the dashboard.');
+    foreach (array('Everyone handbook', 'Alpha brief', 'Beta brief', 'Joint brief', 'annual-report.txt') as $title) {
+      $this->assertText($title, format_string('@title is new.', array('@title' => $title)));
+    }
+    $this->assertNoText('Old minutes', 'Items older than 14 days are left out.');
+    $this->assertText(format_username($person), 'New files shows who added an item, including the viewer.');
+
+    // Hide Alpha: items only in Alpha go, items also in Beta stay.
+    state_set('drop_files_test_hidden', array($alpha->pid));
+    $this->backdropGet('drop');
+    $this->assertNoText('Alpha brief', 'An item only in a hidden project is left out.');
+    $this->assertText('Joint brief', 'An item also in a visible project stays.');
+    $this->assertText('Beta brief');
+    $this->assertText('Everyone handbook', 'Items for everyone always stay.');
+
+    // The library still lists everything.
+    $this->backdropGet('drop/files');
+    $this->assertText('Alpha brief', 'The library is not limited.');
+
+    // Limit and days, straight from the builder.
+    state_set('drop_files_test_hidden', array());
+    $build = drop_files_new_block(2, 14);
+    $html = backdrop_render($build);
+    $this->assertEqual(substr_count($html, 'drop-files-mini-item'), 2, 'The block lists no more than its limit.');
+    $build = drop_files_new_block(0, 30);
+    $html = backdrop_render($build);
+    $this->assertTrue(strpos($html, 'Old minutes') !== FALSE, 'A longer look-back finds older items.');
+    db_delete('drop_file_link')->execute();
+    file_usage_delete($file, 'drop_files', 'library');
+    $build = drop_files_new_block(10, 14);
+    $html = backdrop_render($build);
+    $this->assertTrue(strpos($html, 'Nothing new in the last 14 days.') !== FALSE, 'An empty block says so.');
+  }
+
+  /**
+   * New files is placed once, in the organisation column.
+   */
+  public function testPlacement() {
+    module_load_install('drop_files');
+    drop_files_update_1104();
+    $layout = layout_load('drop_dashboard');
+    $regions = array();
+    foreach ($layout->content as $block) {
+      if ($block->plugin === 'drop_files:new') {
+        $regions[] = $layout->getBlockPosition($block->uuid);
+      }
+    }
+    $this->assertEqual(count($regions), 1, 'New files is on the dashboard once.');
   }
 
 }
