@@ -1,5 +1,5 @@
 name = Drop Files
-description = Team file sharing library for the Drop Suite.
+description = Shared file library for the Drop Suite.
 package = Drop Suite
 backdrop = 1.x
 type = module

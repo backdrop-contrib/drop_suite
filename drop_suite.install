@@ -104,7 +104,7 @@ function drop_suite_install() {
   // Create a "Drop Suite" link in the primary navigation menu. It points to
   // the front door, drop, which everyone with access to Drop Suite can open
   // (drop/settings is for Site Architects only, so the link would be hidden
-  // from the team).
+  // from everyone else).
   $item = array(
     'link_title' => 'Drop Suite',
     'link_path'  => 'drop',
@@ -1266,4 +1266,37 @@ function _drop_suite_ensure_meeting_tag() {
     ));
     taxonomy_term_save($term);
   }
+}
+
+/**
+ * Rename "Team" wording: Colleague role label, Directory page.
+ *
+ * "Team" now means a project's team (Drop Teams). The Team Member role is
+ * relabelled Colleague, only if it still has the old default label; its
+ * machine name team_member stays. Drop Suite nav overrides saved for the old
+ * drop/team path (a renamed, hidden or moved Team entry) move to the new
+ * drop/directory path. Fresh installs get the new label from the role's
+ * config file.
+ */
+function drop_suite_update_1217() {
+  $messages = array();
+
+  $role = user_role_load('team_member');
+  if ($role && $role->label === 'Team Member') {
+    $role->label = 'Colleague';
+    user_role_save($role);
+    $messages[] = t('Renamed the Team Member role to Colleague.');
+  }
+
+  $config = config('drop_suite.navigation');
+  $overrides = $config->get('overrides');
+  if (is_array($overrides) && isset($overrides['drop/team']) && !isset($overrides['drop/directory'])) {
+    $overrides['drop/directory'] = $overrides['drop/team'];
+    unset($overrides['drop/team']);
+    $config->set('overrides', $overrides);
+    $config->save();
+    $messages[] = t('Moved the menu settings for Team to Directory.');
+  }
+
+  return $messages ? implode(' ', $messages) : t('Nothing to rename.');
 }

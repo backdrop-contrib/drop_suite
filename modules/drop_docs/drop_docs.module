@@ -1,7 +1,7 @@
 <?php
 /**
  * @file
- * Drop Docs — internal team documentation and wiki for the Drop Suite.
+ * Drop Docs — internal documentation and wiki for the Drop Suite.
  *
  * Provides a 'doc' content type that is book-enabled. Navigation, ordering,
  * and parent/child relationships are handled by the core Book module. Doc

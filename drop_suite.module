@@ -309,7 +309,7 @@ function _drop_suite_is_narrow_page($path) {
     '#^drop/files/\d+/edit$#',
     '#^drop/files/\d+/replace$#',
     '#^drop/files/\d+/delete$#',
-    // Team updates feed and forms.
+    // Updates feed and forms (DropUpdates).
     '#^drop/updates$#',
     '#^drop/updates/add$#',
     '#^drop/updates/\d+/edit$#',
@@ -486,7 +486,7 @@ function _drop_suite_report_pin_action_item($path) {
  *
  * Injects the report pin/unpin button into the Page Local Actions list on
  * report pages (replacing the deprecated drop_pin_action block), and
- * "Add person" on the Team page.
+ * "Add colleague" on the Directory page.
  */
 function drop_suite_menu_local_tasks_alter(&$data, $router_item, $root_path) {
   $item = _drop_suite_report_pin_action_item(current_path());
@@ -494,15 +494,15 @@ function drop_suite_menu_local_tasks_alter(&$data, $router_item, $root_path) {
     $data['actions']['output'][] = $item;
   }
 
-  // Team page: add a team member (a user account), then come back. Not
+  // Directory page: add a colleague (a user account), then come back. Not
   // "person": that is a CRM contact.
-  if ($root_path === 'drop/team' && user_access('administer users')) {
+  if ($root_path === 'drop/directory' && user_access('administer users')) {
     $data['actions']['output'][] = array(
       '#theme' => 'menu_local_action',
       '#link' => array(
-        'title' => t('Add team member'),
+        'title' => t('Add colleague'),
         'href' => 'admin/people/create',
-        'localized_options' => array('query' => array('destination' => 'drop/team')),
+        'localized_options' => array('query' => array('destination' => 'drop/directory')),
       ),
     );
   }
@@ -1776,12 +1776,20 @@ function drop_suite_menu() {
     'file'             => 'drop_suite.admin.inc',
   );
 
-  // --- Team ---
-  $items['drop/team'] = array(
-    'title'            => 'Team',
-    'page callback'    => 'drop_suite_team_page',
+  // --- Directory (everyone with Drop Suite access) ---
+  // "Team" means a project's team (Drop Teams), so the page for everyone is
+  // the Directory. The old drop/team path redirects, for bookmarks.
+  $items['drop/directory'] = array(
+    'title'            => 'Directory',
+    'page callback'    => 'drop_suite_directory_page',
     'access arguments' => array('access drop team'),
     'type'             => MENU_NORMAL_ITEM,
+  );
+  $items['drop/team'] = array(
+    'title'            => 'Directory',
+    'page callback'    => 'drop_suite_directory_redirect',
+    'access arguments' => array('access drop team'),
+    'type'             => MENU_CALLBACK,
   );
 
   // Settings dashboard.
@@ -2081,8 +2089,8 @@ function drop_suite_permission() {
       'restrict access' => TRUE,
     ),
     'access drop team' => array(
-      'title'       => t('Access team directory'),
-      'description' => t('View the team directory showing team members and last online time.'),
+      'title'       => t('Access the Directory'),
+      'description' => t('View the Directory: everyone with Drop Suite access and when they were last online.'),
     ),
     'administer drop suite modules' => array(
       'title'       => t('Administer Drop Suite modules'),
@@ -2167,8 +2175,8 @@ function drop_suite_drop_nav_links() {
       'icon'       => 'users-three',
     ),
     array(
-      'title'      => t('Team'),
-      'path'       => 'drop/team',
+      'title'      => t('Directory'),
+      'path'       => 'drop/directory',
       'permission' => 'access drop team',
       'weight'     => 90,
       'icon'       => 'users',
@@ -2437,14 +2445,22 @@ function drop_suite_platform_options() {
 }
 
 /**
- * Page callback: Team directory.
- *
- * Displays all active team members with their last-seen time.
+ * Page callback: redirects the old drop/team path to the Directory.
  */
-function drop_suite_team_page() {
-  backdrop_set_title(t('Team'));
+function drop_suite_directory_redirect() {
+  backdrop_goto('drop/directory', array(), 301);
+}
 
-  // "Add person" is a local action (drop_suite_menu_local_tasks_alter()).
+/**
+ * Page callback: the Directory.
+ *
+ * Displays everyone with Drop Suite access (active accounts) with their
+ * last-seen time.
+ */
+function drop_suite_directory_page() {
+  backdrop_set_title(t('Directory'));
+
+  // "Add colleague" is a local action (drop_suite_menu_local_tasks_alter()).
   $build = array();
 
   $uids = db_select('users', 'u')
@@ -2511,7 +2527,7 @@ function drop_suite_team_page() {
     '#theme'  => 'table',
     '#header' => array(t('Name'), t('Roles'), t('Last online'), t('Links')),
     '#rows'   => $rows,
-    '#attributes' => array('class' => array('drop-team-table')),
+    '#attributes' => array('class' => array('drop-directory-table')),
   );
 
   return $build;
@@ -3239,9 +3255,9 @@ function drop_suite_drop_quick_add_links() {
       'weight' => 40,
     ),
     array(
-      'title'      => t('Team member'),
+      'title'      => t('Colleague'),
       'path'       => 'admin/people/create',
-      'query'      => array('destination' => 'drop/team'),
+      'query'      => array('destination' => 'drop/directory'),
       'icon'       => 'user-plus',
       'permission' => 'administer users',
       'weight'     => 100,

@@ -8,14 +8,14 @@ Drop Suite ships as a single contrib project containing a parent module and a cu
 
 | Module | Description | Path | Dependencies |
 |---|---|---|---|
-| **Drop Suite** | Parent module. Shared CSS, project entity, primary nav, settings dashboard, team directory, meeting agenda. Required by everything else. | `drop/`, `drop/team`, `drop/settings`, `drop/projects`, `drop/meeting` | entity_plus |
+| **Drop Suite** | Parent module. Shared CSS, project entity, primary nav, settings dashboard, Directory, meeting agenda. Required by everything else. | `drop/`, `drop/directory`, `drop/settings`, `drop/projects`, `drop/meeting` | entity_plus |
 | **Drop Dashboard** | Daily landing page at `/drop` — a unified to-do list aggregating items from other Drop modules via `module_exists()` checks. | `drop` | drop_suite |
 | **Drop Start** | Sample content generation and onboarding wizard for fresh installs. | — | drop_suite |
 | **Drop CRM** | Lightweight CRM with contacts (people, organizations, households), activities, and contact methods. Full Views integration. | `drop/crm` | drop_suite, entity_plus, entity_ui, entityreference |
 | **Drop CRM User** *(submodule)* | Bridges Backdrop user accounts to Drop CRM contacts. Optional auto-create on user registration. | — | drop_crm |
 | **Drop CRM Membership** *(submodule, deprecated)* | Older membership tracking built into Drop CRM. Kept for now but no longer developed: use Drop Membership Entity for new sites. | `drop/crm/memberships` | drop_crm |
-| **Drop Docs** | Hierarchical team wiki/documentation built on Backdrop's Book module. | `drop/docs` | drop_suite, book |
-| **Drop Files** | Team file sharing library with tag-based organization. | `drop/files` | drop_suite, taxonomy |
+| **Drop Docs** | Hierarchical wiki/documentation built on Backdrop's Book module. | `drop/docs` | drop_suite, book |
+| **Drop Files** | Shared file library with tag-based organization. | `drop/files` | drop_suite, taxonomy |
 | **Drop Pay** | Payments for Drop Suite modules: a payment record, online checkout through a gateway (Stripe included), offline payments (cash, check) and refunds. Other modules start payments and react when one completes. | `drop/pay/settings/payments` | entity_plus |
 | **Drop Pay Stripe** *(submodule)* | Stripe Checkout gateway for Drop Pay. | `drop/pay/settings/gateway/stripe` | drop_pay, stripe |
 | **Drop Membership Entity** | Memberships for Drop Suite, built on the contrib Membership Entity module: Drop Suite pages and navigation, a price for each term length, and online join and renewal payments through Drop Pay (optional). | `drop/memberships` | drop_suite, membership_entity, membership_entity_term |
@@ -43,7 +43,7 @@ Backdrop core's **Book** module is required by Drop Docs (already in core, just 
 
 ## Permissions
 
-Drop Suite ships a **Team Member** role on fresh install with day-to-day perms (no admin-tier capabilities). The parent module also adds a `team_member` role config so new sites get a sensible default for non-administrator users.
+Drop Suite ships a **Colleague** role (machine name `team_member`) on fresh install with day-to-day perms (no admin-tier capabilities), so new sites get a sensible default for non-administrator accounts. ("Team" means a project's team in Drop Teams.)
 
 Permission name conventions:
 

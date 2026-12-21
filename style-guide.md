@@ -148,9 +148,9 @@ breadcrumb block, or use another layout, get a sensible trail.
 
 - The Add button keeps the nav's outline colours but takes its corners from buttons: `border-radius: var(--button-border-radius, 0.25rem)`, so it follows Opera's button radius and any change made in Design Tokens.
 - A module offers its creating pages as entries (`title`, `path`, optional `query`, `icon`, `permission`, `weight`). Titles are nouns ("Task", "Person"), because the button already says "Add". Access comes from the target page; add `permission` for entries that need an extra one.
-- A login account is a **Team member**; "Person" always means a CRM contact.
+- A login account is a **Colleague**; "Person" always means a CRM contact (see "Words for people and teams").
 - Site Architects reorder, rename, hide and add their own at `drop/settings/quick-add` (config `drop_suite.quick_add`). Never put "Add …" shortcut buttons on a settings page: add an entry instead.
-- Keep the list short (about ten). Admin-only entries (Team member, Board) carry a permission.
+- Keep the list short (about ten). Admin-only entries (Colleague, Board) carry a permission.
 
 **Add forms in a modal** (`hook_drop_modal_paths()`): a module lists its "Add" page paths (for example `drop/tickets/add`) and the Add menu and the section nav "Add …" buttons open that form in a modal (core dialog, `drop_suite_modal_link_options()`). In the modal the form saves by AJAX: errors show in the modal, a successful save reloads the page the modal was opened from, where the form's own message ("Ticket … saved.") shows. A Cancel link in the form's actions becomes a Cancel button that closes the modal. The page still works on its own. Only list forms that have been checked in a modal (rich editor, file uploads, autocomplete).
 
@@ -163,6 +163,15 @@ mental model — the parent submenu persists across sub-section pages
 automatically, no special-casing needed in `_drop_suite_get_section()`.
 Public-facing routes for the same module are exempt and go wherever they read
 best (e.g. `/events/{title}` for public event nodes).
+
+## Words for people and teams
+
+- **Team** means only a project's team (Drop Teams): its members and managers. Never use it for everyone on the site.
+- **Colleague** is anyone with a Drop Suite login (the role with machine name `team_member`, labelled Colleague). Plural "colleagues"; for everyone at once say "everyone" or "your organisation".
+- **Directory** is the page listing colleagues (`drop/directory`; the old `drop/team` redirects there).
+- **Person** and **People** are CRM contacts (`drop/crm/people`), never login accounts. **Member** means a membership (Drop CRM, Membership Entity) or a member of a project team.
+- **Anyone** is the ticket assignee choice that leaves a ticket to whoever picks it up (stored as `assignee_mode = 'team'`).
+- Change labels, never machine names: role, permission and stored values keep their old `team` names.
 
 ## Action Bar
 

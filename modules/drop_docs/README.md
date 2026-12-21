@@ -1,6 +1,6 @@
 # Drop Docs
 
-Internal team documentation and wiki for the Drop Suite. Provides a
+Internal documentation and wiki for the Drop Suite. Provides a
 hierarchical document system with tree navigation, tagging, and reordering.
 
 ## Features
