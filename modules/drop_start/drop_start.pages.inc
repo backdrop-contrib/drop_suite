@@ -235,7 +235,7 @@ function drop_start_generate_form_submit($form, &$form_state) {
   global $user;
   $uid = $user->uid;
 
-  // Create sample team members first so their UIDs can be used elsewhere.
+  // Create sample colleagues first so their UIDs can be used elsewhere.
   $sample_uids = _drop_start_generate_users();
 
   // Projects are created first since tickets and time entries depend on them.
@@ -391,7 +391,7 @@ function _drop_start_delete_entity($entity_type, $entity_id) {
 // ---------------------------------------------------------------------------
 
 /**
- * Generate sample team member accounts.
+ * Generate sample colleague accounts.
  *
  * @return array
  *   Associative array keyed by role shorthand ('pm', 'supervisor') with UIDs.

@@ -140,7 +140,7 @@ function _drop_suite_quick_add_links() {
  * Splits a path that may carry a query string, as a person might type it.
  *
  * @param string $path
- *   For example "admin/people/create?destination=drop/team".
+ *   For example "admin/people/create?destination=drop/directory".
  *
  * @return array
  *   An array with 'path' (string) and 'query' (array).

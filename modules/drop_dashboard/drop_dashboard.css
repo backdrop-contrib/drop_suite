@@ -10,7 +10,7 @@
   color: var(--drop-text-muted, #888888);
 }
 
-/* Recent team updates (DropUpdates): the item styles are in dropupdates.css. */
+/* Recent updates (DropUpdates): the item styles are in dropupdates.css. */
 .dropbridge-recent-updates {
   margin-top: 1.5rem;
 }

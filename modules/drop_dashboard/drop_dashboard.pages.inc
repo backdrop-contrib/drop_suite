@@ -10,7 +10,7 @@
  * Almost everything on the dashboard is a block placed on the drop_dashboard
  * layout (Drop Tickets, Drop Tasks, Drop CRM, DropBridge and Drop Tickets'
  * work summary each provide their own). What the page itself adds is the
- * recent team updates (when DropUpdates is on) and links to the person's
+ * recent updates (when DropUpdates is on) and links to the person's
  * account and the settings.
  *
  * @return array
@@ -27,7 +27,7 @@ function drop_dashboard_page() {
     ),
   );
 
-  // ---- DropUpdates: Recent Team Updates section --------------------------
+  // ---- DropUpdates: Recent updates section --------------------------
   if (module_exists('dropupdates') && user_access('view drop updates')) {
     $recent_html = _drop_dashboard_render_recent_updates($user);
     if ($recent_html) {
@@ -54,7 +54,7 @@ function drop_dashboard_page() {
 }
 
 /**
- * Renders the "Recent Team Updates" panel for the /drop dashboard.
+ * Renders the "Recent updates" panel for the /drop dashboard.
  *
  * @param object $viewer
  *   The current user account.
@@ -122,7 +122,7 @@ function _drop_dashboard_render_recent_updates($viewer) {
     );
   }
 
-  $header = '<div class="dropbridge-section-header"><h3>' . t('Recent Team Updates') . '</h3>'
+  $header = '<div class="dropbridge-section-header"><h3>' . t('Recent updates') . '</h3>'
     . l(t('View all →'), 'drop/updates', array('attributes' => array('class' => array('dropbridge-section-more'))))
     . '</div>';
 

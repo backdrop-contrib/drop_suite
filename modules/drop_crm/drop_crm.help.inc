@@ -51,7 +51,7 @@ function _drop_crm_help_items() {
   );
   $items['drop_crm.rating'] = array(
     'type' => 'item',
-    'text' => t('Your own rating from one to five stars. It is not calculated, so use it however suits your team.'),
+    'text' => t('Your own rating from one to five stars. It is not calculated, so use it however suits your organisation.'),
     'form' => array(
       'form_id' => 'crm_contact_form',
       'element' => 'field_crm_rating',

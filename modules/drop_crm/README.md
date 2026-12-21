@@ -45,7 +45,7 @@ DropTime. Projects include:
 ### Submodules
 
 - **drop_crm_user** — bridges Backdrop user accounts to CRM contacts, allowing
-  team members to have linked contact records
+  colleagues to have linked contact records
 
 ## Dependencies
 

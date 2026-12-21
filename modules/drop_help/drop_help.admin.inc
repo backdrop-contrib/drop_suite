@@ -49,7 +49,7 @@ function drop_help_settings_form($form, &$form_state) {
       }
     }
     $form['guide']['intro'] = array(
-      '#markup' => '<p>' . t('The guide is a book in Drop Docs. Edit its pages to fit how your team works; your changes are never overwritten.') . '</p>'
+      '#markup' => '<p>' . t('The guide is a book in Drop Docs. Edit its pages to fit how your organisation works; your changes are never overwritten.') . '</p>'
         . ($bid && node_load($bid) ? '<p>' . l(t('Open the guide'), 'node/' . $bid) . '</p>' : ''),
     );
     $form['guide']['status'] = array(

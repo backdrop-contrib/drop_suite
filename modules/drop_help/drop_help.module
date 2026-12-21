@@ -263,7 +263,7 @@ function drop_help_guide_ensure() {
     $root->uid = 1;
     $root->status = 1;
     $root->body[LANGUAGE_NONE][0] = array(
-      'value' => '<p>' . t('A short guide to Drop Suite. Edit these pages to fit how your team works.') . '</p>',
+      'value' => '<p>' . t('A short guide to Drop Suite. Edit these pages to fit how your organisation works.') . '</p>',
       'format' => 'filtered_html',
     );
     $root->book = _book_link_defaults('new');
