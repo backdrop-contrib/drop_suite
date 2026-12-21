@@ -1,0 +1,5 @@
+[DropDashboardBulletinsTest]
+name = Bulletin publishing, visibility and delivery
+description = Tests the dashboard block, history, publishing, email and search exclusion.
+group = Drop Suite
+file = drop_dashboard.test

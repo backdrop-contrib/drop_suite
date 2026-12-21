@@ -242,7 +242,15 @@ function drop_suite_announcement_dismiss() {
  * @return bool
  */
 function _drop_suite_is_narrow_page($path) {
+  if (preg_match('#^node/\d+/edit$#', $path)) {
+    $node = menu_get_object('node', 1);
+    if ($node && $node->type === 'drop_bulletin') {
+      return TRUE;
+    }
+  }
   $patterns = array(
+    '#^drop/bulletins/(add|settings)$#',
+    '#^node/add/drop-bulletin$#',
     // Individual ticket view and forms: drop/tickets/{tid}, add, edit.
     '#^drop/tickets/\d+$#',
     '#^drop/tickets/add$#',
@@ -1034,12 +1042,15 @@ function _drop_suite_layout_shows_section_nav() {
  * The section is the second path component for drop/* pages:
  *   drop/tickets/* → 'tickets'
  *   drop/crm/*     → 'crm'
- *   drop           → NULL  (dashboard — no section nav)
+ *   drop           → dashboard
  *
  * @return string|null
  */
 function _drop_suite_get_section() {
   $path = current_path();
+  if ($path === 'drop') {
+    return 'dashboard';
+  }
   // Settings sub-pages (drop/settings, drop/*/settings*) aren't working
   // views — they're admin surfaces. Suppress the section nav there so the
   // ticket/CRM/etc. working tabs don't spill into a settings context. See
@@ -1168,6 +1179,9 @@ function _drop_suite_render_section_nav(array $links, array $extras = array()) {
   // With both links and buttons, wide screens put the buttons beside the
   // links (see drop_suite_preprocess_layout()).
   $nav_class = ($items && $extras) ? 'drop-snav drop-snav--side-actions' : 'drop-snav';
+  if (!$items && in_array(current_path(), array('drop', 'drop/bulletins'), TRUE)) {
+    $nav_class .= ' drop-snav--right-actions';
+  }
   return '<nav class="' . $nav_class . '" aria-label="' . t('Section navigation') . '">'
     . $list_html
     . $extras_html
@@ -3055,6 +3069,7 @@ function drop_suite_render_reactions(array $reactions, array $accounts = array()
     $html .= '<button type="button" class="react-btn' . $active . $empty . '"'
       . ' data-emoji="' . check_plain($code) . '"'
       . ' data-char="' . check_plain($char) . '"'
+      . (isset($options['labels'][$code]) ? ' aria-label="' . check_plain($options['labels'][$code]) . '" aria-pressed="' . ($active ? 'true' : 'false') . '"' : '')
       . ' title="' . check_plain($title) . '">' . $label . '</button>';
   }
   $html .= '</div>';

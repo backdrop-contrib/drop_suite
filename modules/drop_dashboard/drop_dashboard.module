@@ -4,11 +4,19 @@
  * Drop Dashboard — the landing page at /drop, a layout of blocks.
  */
 
+require_once __DIR__ . '/drop_dashboard.bulletins.inc';
+
 /**
  * Implements hook_permission().
  */
 function drop_dashboard_permission() {
   return array(
+    'view bulletins' => array('title' => t('View bulletins')),
+    'post bulletins' => array('title' => t('Post bulletins and edit own bulletins')),
+    'administer bulletins' => array(
+      'title' => t('Administer bulletins'),
+      'restrict access' => TRUE,
+    ),
     'access drop_dashboard' => array(
       'title'       => t('Access Drop dashboard'),
       'description' => t('View the dashboard at /drop.'),
@@ -31,7 +39,55 @@ function drop_dashboard_menu() {
     'type'             => MENU_NORMAL_ITEM,
   );
 
+  $items['drop/bulletins/add'] = array(
+    'title' => 'Add bulletin',
+    'page callback' => 'node_add',
+    'page arguments' => array('drop_bulletin'),
+    'access callback' => 'drop_dashboard_bulletin_add_access',
+    'file' => 'node.pages.inc',
+    'file path' => backdrop_get_path('module', 'node'),
+    'type' => MENU_LOCAL_ACTION,
+  );
+  $items['drop/bulletins/react/%node'] = array(
+    'page callback' => 'drop_dashboard_bulletin_react',
+    'page arguments' => array(3),
+    'access callback' => 'drop_dashboard_bulletin_reaction_access',
+    'access arguments' => array(3),
+    'type' => MENU_CALLBACK,
+  );
+  $items['drop/bulletins/settings'] = array(
+    'title' => 'Bulletins',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('drop_dashboard_bulletin_settings'),
+    'access arguments' => array('administer site configuration'),
+  );
+
+  $items['drop/settings/bulletins'] = array(
+    'page callback' => 'backdrop_goto',
+    'page arguments' => array('drop/bulletins/settings'),
+    'access arguments' => array('administer site configuration'),
+    'type' => MENU_CALLBACK,
+  );
+
   return $items;
+}
+
+/**
+ * Implements hook_menu_local_tasks_alter().
+ */
+function drop_dashboard_menu_local_tasks_alter(&$data, $router_item, $root_path) {
+  if (current_path() !== 'drop' || !drop_dashboard_bulletin_add_access()) {
+    return;
+  }
+
+  $data['actions']['output'][] = array(
+    '#theme' => 'menu_local_action',
+    '#link' => array(
+      'title' => t('Add bulletin'),
+      'href' => 'drop/bulletins/add',
+      'localized_options' => array(),
+    ),
+  );
 }
 
 /**
@@ -45,6 +101,13 @@ function drop_dashboard_drop_nav_links() {
       'permission' => 'access drop_dashboard',
       'weight'     => 0,
       'icon'       => 'house',
+    ),
+    array(
+      'title' => t('Bulletins'),
+      'path' => 'drop/bulletins',
+      'weight' => 5,
+      'icon' => 'megaphone',
+      'visible' => drop_dashboard_bulletin_view_access(),
     ),
   );
 }

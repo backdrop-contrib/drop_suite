@@ -30,3 +30,126 @@
 .dropbridge-section-more {
   font-size: 0.85em;
 }
+
+.drop-bulletin + .drop-bulletin {
+  padding: .5rem 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.drop-bulletin-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .1rem .65rem;
+  margin-bottom: .15rem;
+}
+
+.drop-bulletin-header h3 {
+  margin: 0;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.drop-bulletin-header h3 a {
+  font: inherit;
+}
+
+.drop-bulletin-meta {
+  color: var(--drop-text-muted);
+  font-size: .85em;
+}
+.drop-bulletin-audience {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  margin: .25rem 0;
+}
+.drop-bulletin-badge {
+  background: var(--drop-bg-subtle);
+  border: 1px solid var(--drop-border);
+  border-radius: .25rem;
+  font-size: .8em;
+  padding: 0 .35rem;
+}
+.drop-bulletin-header .drop-bulletin-audience {
+  margin: 0;
+}
+
+.drop-bulletin .drop-bulletin-text,
+.drop-bulletin .drop-bulletin-text > summary {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: none;
+  text-decoration: none;
+}
+
+.drop-bulletin-text > summary {
+  display: flex;
+  align-items: baseline;
+  gap: .75rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.drop-bulletin-text > summary::before,
+.drop-bulletin-text > summary::-webkit-details-marker {
+  display: none;
+}
+
+.drop-bulletin-toggle {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--drop-primary, #1565c0);
+  text-decoration: underline;
+}
+
+.drop-bulletin-text:not([open]) .drop-bulletin-toggle span:last-child,
+.drop-bulletin-text[open] .drop-bulletin-toggle span:first-child,
+.drop-bulletin-repeat[open] .drop-bulletin-preview {
+  display: none;
+}
+
+.drop-bulletin-repeat[open] > summary {
+  float: right;
+  margin-inline-start: .75rem;
+}
+
+.drop-bulletin-text .field,
+.drop-bulletin-text .field-item > :first-child {
+  margin-top: 0;
+}
+
+.drop-bulletin-text p {
+  margin: .25rem 0 0;
+}
+
+.drop-bulletin .drop-reactions {
+  margin: 0;
+  padding-top: .25rem;
+}
+
+.drop-bulletin-reactions .react-btn--empty:not(.is-active) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.drop-bulletin-delivery .form-type-checkbox {
+  display: inline-block;
+  margin-right: 1rem;
+}
+
+.drop-bulletin-filters .views-exposed-widget {
+  padding: 0 .75rem .5rem 0;
+}
+.drop-bulletin-filters select,
+.drop-bulletin-filters input[type="text"] {
+  max-width: 16rem;
+}
