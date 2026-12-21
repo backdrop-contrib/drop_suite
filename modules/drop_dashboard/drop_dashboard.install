@@ -200,3 +200,33 @@ function drop_dashboard_update_1001() {
   layout_reset_caches();
   return t('Added Bulletins and the bulletin history view.');
 }
+
+/**
+ * Pins bulletins to the top of the history and sets the email format.
+ *
+ * Puts "sticky first" ahead of the date sort in the bulletin history view and
+ * defaults bulletin email to HTML. The dashboard block orders by pinned first
+ * in code, so it needs nothing here.
+ */
+function drop_dashboard_update_1002() {
+  $view = config('views.view.drop_bulletins');
+  if (!$view->isNew()) {
+    $sorts = $view->get('display.default.display_options.sorts');
+    if (is_array($sorts) && !isset($sorts['sticky'])) {
+      $sorts = array('sticky' => array(
+        'id' => 'sticky',
+        'table' => 'node',
+        'field' => 'sticky',
+        'order' => 'DESC',
+      )) + $sorts;
+      $view->set('display.default.display_options.sorts', $sorts);
+      $view->save();
+    }
+  }
+  $settings = config('drop_dashboard.bulletins');
+  if ($settings->get('email_format') === NULL) {
+    $settings->set('email_format', 'html');
+    $settings->save();
+  }
+  return t('Bulletins can be pinned to the top, and bulletin email now defaults to HTML.');
+}

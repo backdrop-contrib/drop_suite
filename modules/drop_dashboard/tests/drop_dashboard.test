@@ -133,4 +133,48 @@ class DropDashboardBulletinsTest extends BackdropWebTestCase {
     $this->assertFalse($indexed, 'Core search does not index the bulletin.');
   }
 
+  /**
+   * Checks that pinned bulletins come first and the email is HTML by default.
+   */
+  public function testBulletinPinningAndHtmlEmail() {
+    $poster = $this->backdropCreateUser(array('access content', 'access drop_dashboard', 'view bulletins', 'post bulletins'));
+    $this->backdropCreateNode(array(
+      'type' => 'drop_bulletin',
+      'title' => 'Old pinned bulletin',
+      'sticky' => 1,
+      'created' => REQUEST_TIME - 7200,
+    ));
+    $this->backdropCreateNode(array(
+      'type' => 'drop_bulletin',
+      'title' => 'New ordinary bulletin',
+      'created' => REQUEST_TIME - 60,
+    ));
+
+    $this->backdropLogin($poster);
+    $this->backdropGet('drop');
+    $this->assertTrue(strpos($this->backdropGetContent(), 'Old pinned bulletin') < strpos($this->backdropGetContent(), 'New ordinary bulletin'), 'The pinned bulletin is first on the dashboard.');
+    $this->assertText('Pinned');
+    $this->backdropGet('drop/bulletins');
+    $this->assertTrue(strpos($this->backdropGetContent(), 'Old pinned bulletin') < strpos($this->backdropGetContent(), 'New ordinary bulletin'), 'The pinned bulletin is first in the history.');
+
+    $this->backdropGet('node/add/drop_bulletin');
+    $this->backdropPost(NULL, array(
+      'title' => 'Pinned from the form',
+      'bulletin_pinned' => 1,
+    ), t('Add bulletin'));
+    $node = $this->backdropGetNodeByTitle('Pinned from the form');
+    $this->assertTrue($node && $node->sticky, 'The Pin to the top checkbox pins the bulletin.');
+
+    $node->body[LANGUAGE_NONE][0] = array('value' => '<p>Full <em>bulletin</em> text.</p>', 'format' => 'filtered_html');
+    $message = array('language' => language_default());
+    drop_dashboard_mail('bulletin', $message, array('node' => $node, 'link' => 'http://example.com/node/' . $node->nid));
+    $this->assertTrue(strpos($message['body'][0], '<em>bulletin</em>') !== FALSE, 'The email carries the formatted bulletin text.');
+    $this->assertTrue(strpos($message['body'][0], 'Read on the site') !== FALSE, 'The email links back to the site.');
+
+    config_set('drop_dashboard.bulletins', 'email_format', 'plain');
+    $message = array('language' => language_default());
+    drop_dashboard_mail('bulletin', $message, array('node' => $node, 'link' => 'http://example.com/node/' . $node->nid));
+    $this->assertTrue(strpos($message['body'][0], '<') === FALSE, 'The plain text format sends no HTML.');
+  }
+
 }

@@ -233,6 +233,16 @@ function drop_dashboard_form_drop_bulletin_node_form_alter(&$form, &$form_state)
   $form['actions']['cancel']['#href'] = drop_dashboard_bulletin_view_access($user) ? 'drop/bulletins' : 'drop';
   unset($form['actions']['cancel']['#options']['query'], $form['actions']['cancel']['#options']['fragment']);
 
+  // Pinned bulletins stay at the top of the dashboard block and the history.
+  $form['bulletin_pinned'] = array(
+    '#type' => 'checkbox',
+    '#title' => t('Pin to the top'),
+    '#description' => t('Keeps this bulletin first on the dashboard and in the bulletin history until it is unpinned.'),
+    '#default_value' => !empty($node->sticky),
+    '#access' => drop_dashboard_bulletin_add_access(),
+    '#weight' => 6,
+  );
+
   $options = drop_dashboard_bulletin_project_options($user);
   $projects = drop_dashboard_bulletin_project_ids($node);
   $form['drop_bulletin_projects']['#access'] = FALSE;
@@ -324,6 +334,9 @@ function drop_dashboard_node_submit($node, $form, &$form_state) {
       }
     }
   }
+  if (isset($form_state['values']['bulletin_pinned']) && !empty($form['bulletin_pinned']['#access'])) {
+    $node->sticky = (int) !empty($form_state['values']['bulletin_pinned']);
+  }
   foreach (array('email', 'slack') as $channel) {
     if (isset($form['bulletin_delivery']['bulletin_send_' . $channel])) {
       $node->bulletin_delivery['send_' . $channel] = (int) !empty($form_state['values']['bulletin_send_' . $channel]);
@@ -339,7 +352,6 @@ function drop_dashboard_node_presave($node) {
   if ($node->type === 'drop_bulletin') {
     $node->comment = 0;
     $node->promote = 0;
-    $node->sticky = 0;
   }
 }
 
@@ -384,6 +396,7 @@ function drop_dashboard_block_view($delta = '', $settings = array()) {
     ->condition('n.status', NODE_PUBLISHED)
     ->addTag('node_access')
     ->addTag('drop_bulletin_access')
+    ->orderBy('n.sticky', 'DESC')
     ->orderBy('n.created', 'DESC')
     ->orderBy('n.nid', 'DESC')
     ->range(0, $limit + 1)
@@ -470,6 +483,9 @@ function drop_dashboard_bulletin_badges($node, $account) {
     }
   }
   $markup = '';
+  if (!empty($node->sticky)) {
+    $markup .= '<span class="drop-bulletin-badge drop-bulletin-pinned">' . t('Pinned') . '</span>';
+  }
   foreach ($labels as $label) {
     $markup .= '<span class="drop-bulletin-badge">' . check_plain($label) . '</span>';
   }
@@ -605,9 +621,26 @@ function drop_dashboard_bulletin_settings($form, &$form_state) {
     '#description' => t('Enable this after configuring outgoing mail for the site.'),
     '#default_value' => config_get('drop_dashboard.bulletins', 'email_enabled'),
   );
+  $form['email']['email_format'] = array(
+    '#type' => 'radios',
+    '#title' => t('Email format'),
+    '#options' => array(
+      'html' => t('HTML: the bulletin text, author and a link'),
+      'plain' => t('Plain text: a short note with a link'),
+    ),
+    '#description' => t('HTML needs a mail system that sends HTML (Mime Mail or SendGrid). With the core mail system the HTML is converted to plain text automatically.'),
+    '#default_value' => drop_dashboard_bulletin_email_format(),
+  );
   $form = system_settings_form($form);
   $form['actions']['#weight'] = 99;
   return $form;
+}
+
+/**
+ * Returns the configured bulletin email format, HTML unless set to plain.
+ */
+function drop_dashboard_bulletin_email_format() {
+  return config_get('drop_dashboard.bulletins', 'email_format') === 'plain' ? 'plain' : 'html';
 }
 
 /**
@@ -783,12 +816,59 @@ function drop_dashboard_bulletin_deliver($item) {
  * Implements hook_mail().
  */
 function drop_dashboard_mail($key, &$message, $params) {
-  if ($key === 'bulletin') {
-    $options = array('langcode' => $message['language']->langcode);
-    $title = trim(preg_replace('/[\r\n]+/', ' ', $params['node']->title));
-    $message['subject'] = t('New bulletin: !title', array('!title' => $title), $options);
-    $message['body'][] = t('Read the bulletin: !url', array('!url' => $params['link']), $options);
+  if ($key !== 'bulletin') {
+    return;
   }
+  $node = $params['node'];
+  $options = array('langcode' => $message['language']->langcode);
+  $title = trim(preg_replace('/[\r\n]+/', ' ', $node->title));
+  $message['subject'] = t('New bulletin: !title', array('!title' => $title), $options);
+  if (drop_dashboard_bulletin_email_format() === 'plain') {
+    $message['body'][] = t('Read the bulletin: !url', array('!url' => $params['link']), $options);
+    return;
+  }
+  $message['body'][] = drop_dashboard_bulletin_email_html($node, $params['link'], $options);
+  // Core's mail system flattens HTML to plain text and expects a plain
+  // Content-Type; any other mail system is told to send HTML.
+  if (get_class(backdrop_mail_system('drop_dashboard', 'bulletin')) !== 'DefaultMailSystem') {
+    $message['headers']['Content-Type'] = 'text/html; charset=UTF-8';
+  }
+}
+
+/**
+ * Builds the HTML body of a bulletin email.
+ *
+ * @param object $node
+ *   The bulletin node.
+ * @param string $link
+ *   The absolute URL of the bulletin.
+ * @param array $options
+ *   Options for t(), including the langcode.
+ *
+ * @return string
+ *   HTML with inline styles, since mail clients ignore stylesheets.
+ */
+function drop_dashboard_bulletin_email_html($node, $link, array $options) {
+  $author = user_load($node->uid);
+  $meta = check_plain($author ? user_format_name($author) : t('Unknown author', array(), $options))
+    . ' · ' . check_plain(format_date($node->created, 'medium'));
+  $text = '';
+  $body = field_get_items('node', $node, 'body');
+  if ($body) {
+    $item = reset($body);
+    $text = check_markup($item['value'], $item['format']);
+    // Mail clients cannot follow relative links or images.
+    $text = preg_replace('~(href|src)="/(?!/)~i', '$1="' . $GLOBALS['base_url'] . '/', $text);
+  }
+  $pinned = !empty($node->sticky) ? ' · ' . t('Pinned', array(), $options) : '';
+  $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#222;max-width:640px;">';
+  $html .= '<h2 style="margin:0 0 4px;font-size:22px;">' . check_plain($node->title) . '</h2>';
+  $html .= '<p style="margin:0 0 16px;color:#666;font-size:14px;">' . $meta . check_plain($pinned) . '</p>';
+  $html .= $text;
+  $html .= '<p style="margin:24px 0 0;"><a href="' . check_url($link) . '" style="display:inline-block;padding:10px 18px;background:#1a5fb4;color:#fff;text-decoration:none;border-radius:4px;">'
+    . t('Read on the site', array(), $options) . '</a></p>';
+  $html .= '</div>';
+  return $html;
 }
 
 /**

@@ -1,4 +1,5 @@
 {
   "_config_name": "drop_dashboard.bulletins",
-  "email_enabled": false
+  "email_enabled": false,
+  "email_format": "html"
 }

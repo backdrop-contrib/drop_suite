@@ -73,6 +73,9 @@
   font-size: .8em;
   padding: 0 .35rem;
 }
+.drop-bulletin-badge.drop-bulletin-pinned {
+  font-weight: 600;
+}
 .drop-bulletin-header .drop-bulletin-audience {
   margin: 0;
 }
