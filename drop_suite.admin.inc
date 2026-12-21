@@ -297,7 +297,13 @@ function drop_suite_project_view($project) {
     else {
       $query->isNull('t.import_id');
       if ($status_filter === '') {
-        $query->condition('t.status', droptickets_active_statuses(), 'IN');
+        // "All active": open work plus discussions that aren't concluded.
+        // (Discussion tickets have statuses of their own.)
+        $active = droptickets_active_statuses();
+        if (function_exists('droptickets_active_discussion_statuses')) {
+          $active = array_merge($active, droptickets_active_discussion_statuses());
+        }
+        $query->condition('t.status', $active, 'IN');
       }
       elseif ($status_filter !== 'all_tickets') {
         $query->condition('t.status', $status_filter);
