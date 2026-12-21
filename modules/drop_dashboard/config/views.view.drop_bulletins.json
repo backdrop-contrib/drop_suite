@@ -46,6 +46,12 @@
           }
         },
         "sorts": {
+          "sticky": {
+            "id": "sticky",
+            "table": "node",
+            "field": "sticky",
+            "order": "DESC"
+          },
           "created": {
             "id": "created",
             "table": "node",
