@@ -527,6 +527,11 @@ function drop_files_update_1102() {
       db_create_table($table, $schema);
     }
   }
+  // Rebuild the cached schema (cache bin 'cache', cid 'schema'): updates run
+  // before the deploy clears caches, and with the old copy the link entity's
+  // base table is unknown, so the Field API below (and every page after)
+  // fails in backdrop_schema_fields_sql().
+  backdrop_get_complete_schema(TRUE);
   // The link entity type is new: let the Field API see it before giving it
   // the Tags field.
   entity_info_cache_clear();
