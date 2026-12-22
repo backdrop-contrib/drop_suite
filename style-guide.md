@@ -148,7 +148,7 @@ breadcrumb block, or use another layout, get a sensible trail.
 
 **The account menu** (`_drop_suite_render_account_menu()`): the person's name, pinned to the bottom of the side rail (right end of the top bar), opening to **My settings** (their account form, returning to the page they came from) and **Log out**. It is on every Drop Suite page for everyone who is logged in, is not part of the saved menu order and can't be hidden. When a page or an email tells people where to change a personal setting, name this menu. Only add entries about the person's own account.
 
-**A person's own account pages** (`user/N` and below) keep their Backdrop address but use the Drop Suite layout, for people who can open at least one Drop Suite page. Other people's accounts keep Backdrop's own look. The tabs say **Profile** and **My settings**. The settings form has fixed sections, most wanted first: Email notifications, Sign-in, Region and language, Display (`_drop_suite_account_form_process()`); fieldsets it doesn't know stay in the vertical tabs below. A module that adds a personal **email** choice should have its fieldset added to the Email notifications list there. Saving and Cancel lead back to the page the person came from, or to `/drop`.
+**A person's own account pages** (`user/N` and below) keep their Backdrop address but use the Drop Suite layout, for people who can open at least one Drop Suite page. Other people's accounts keep Backdrop's own look. The tabs say **Profile** and **My settings**. The settings form has fixed sections, most wanted first: Email notifications, Sign-in, Region and language, Display (`_drop_suite_account_form_process()`); any other fieldset becomes a section after those, never a tab. It is drawn as a settings list (see *Personal settings* under Settings Pages). A module that adds a personal **email** choice should have its fieldset added to the Email notifications list there. Saving and Cancel lead back to the page the person came from, or to `/drop`.
 
 **The Add menu** (`hook_drop_quick_add_links()`): the "add something from anywhere" door, a button labelled **Add** in the Drop nav bar, left of the bell. A list's own Local Action button is for adding where you are; the Add menu is for adding from any page, so both show.
 
@@ -772,6 +772,10 @@ but not enabled, and disappears once it is enabled or dismissed.
 4. **Simple forms still use fieldsets** — even a single checkbox should be
    inside a collapsible fieldset. This keeps the page visually consistent
    and scannable when more settings are added later.
+
+### Personal settings
+
+A person's own settings (*My settings*) are the exception to "collapsed by default". People come to change one thing they may not know the name of, so every section is open. The form has the class `drop-settings-list` (`drop_suite.css`): section name on the left, fields on the right, a thin line between sections, and no boxes, coloured bars, capitals or tabs. Keep each section to a few fields, put short related fields side by side in a `drop-form-row` container, and write help text only where the label isn't enough. Use the class only for personal settings, not for Site Architect settings pages.
 
 ### Fieldset template
 

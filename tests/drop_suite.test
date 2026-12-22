@@ -1066,6 +1066,9 @@ class DropSuiteAccountMenuTest extends BackdropWebTestCase {
     $region = strpos($html, 'id="edit-region-language"');
     $display = strpos($html, 'id="edit-drop-account-display"');
     $this->assertTrue($signin && $signin < $region && $region < $display, 'The sections are in order.');
+    $this->assertRaw('drop-settings-list', 'The form is drawn as a settings list.');
+    $this->assertNoRaw('vertical-tabs-panes', 'Nothing is left in tabs.');
+    $this->assertNoText('The current password must be entered to set a new password.', 'The password note is not said twice.');
 
     // Values from regrouped fields are saved, and saving leads to Drop Suite.
     $edit = array(
