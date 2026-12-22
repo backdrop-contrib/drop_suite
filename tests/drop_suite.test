@@ -1213,6 +1213,14 @@ class DropSuiteDropOnlyTest extends BackdropWebTestCase {
     $this->backdropGet('drop/projects', array(), array('X-Requested-With: XMLHttpRequest'));
     $this->assertResponse(403, 'Scripts get an error, not a login page.');
 
+    // Cron starts Backdrop as a visitor; it must run, not end up at the login.
+    state_set('cron_last', 0);
+    $this->cronRun();
+    $this->assertResponse(200, 'Cron answers.');
+    $this->assertTrue(strpos($this->getUrl(), 'cron.php') !== FALSE, 'Cron is not sent to the login form.');
+    $last = unserialize(db_query("SELECT value FROM {state} WHERE name = 'cron_last'")->fetchField());
+    $this->assertTrue($last > 0, 'Cron ran.');
+
     // Logged in without access: denied, not sent around.
     $this->backdropLogin($person);
     $this->backdropGet('drop/projects');

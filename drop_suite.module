@@ -1290,7 +1290,6 @@ function drop_suite_library() {
  */
 function drop_suite_init() {
   backdrop_add_css(backdrop_get_path('module', 'drop_suite') . '/drop_suite.css');
-  _drop_suite_send_visitor_to_login();
 }
 
 /**
@@ -1304,29 +1303,48 @@ function drop_suite_is_drop_only() {
 }
 
 /**
- * Sends a visitor who may not see this page to the login form.
+ * Implements hook_page_delivery_callback_alter().
  *
- * Only on sites used only for Drop Suite. After logging in they get the page
- * they asked for. Public pages, password reset links and web addresses that
- * other services post to are not affected, because visitors have access to
- * them. Setting Backdrop's 403 page to user/login is not an option: it is also
- * used for people who are logged in, whom user/login sends away again.
+ * On sites used only for Drop Suite, a visitor who may not see a page gets the
+ * login form instead of "access denied", and after logging in the page they
+ * asked for. Public pages, password reset links and web addresses that other
+ * services post to are not affected, because visitors have access to them.
+ *
+ * Not in hook_init(): that also runs for cron.php and other scripts that start
+ * Backdrop, which would be sent to the login form and never do their work. And
+ * not with Backdrop's 403 page set to user/login: that page is also used for
+ * people who are logged in, whom user/login sends away again.
  */
-function _drop_suite_send_visitor_to_login() {
-  if (user_is_logged_in() || !drop_suite_is_drop_only() || backdrop_is_cli()) {
-    return;
+function drop_suite_page_delivery_callback_alter(&$callback, $page_callback_result = NULL) {
+  if ($page_callback_result === MENU_ACCESS_DENIED
+    && $callback === 'backdrop_deliver_html_page'
+    && !user_is_logged_in()
+    && drop_suite_is_drop_only()
+    && _drop_suite_is_page_request()) {
+    $callback = '_drop_suite_deliver_login';
   }
-  // Scripts expect an error, not a login page.
-  $is_read = isset($_SERVER['REQUEST_METHOD']) && in_array($_SERVER['REQUEST_METHOD'], array('GET', 'HEAD'), TRUE);
-  $is_ajax = isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
-  if (!$is_read || $is_ajax) {
-    return;
-  }
-  $item = menu_get_item();
-  if (!$item || $item['access'] || $item['path'] === 'user/login') {
-    return;
-  }
+}
 
+/**
+ * Tells whether a person is opening a page in a browser.
+ *
+ * @return bool
+ *   FALSE for form posts, requests from JavaScript and scripts such as
+ *   cron.php: those expect an error, not a login page.
+ */
+function _drop_suite_is_page_request() {
+  $method = isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '';
+  $requested_with = isset($_SERVER['HTTP_X_REQUESTED_WITH']) ? $_SERVER['HTTP_X_REQUESTED_WITH'] : '';
+  return in_array($method, array('GET', 'HEAD'), TRUE)
+    && strtolower($requested_with) !== 'xmlhttprequest'
+    && basename($_SERVER['SCRIPT_NAME']) === 'index.php'
+    && current_path() !== 'user/login';
+}
+
+/**
+ * Delivery callback: sends a visitor to the login form.
+ */
+function _drop_suite_deliver_login() {
   // Keep the whole address, with a destination it may carry itself. That one
   // must not steer this redirect, so take it out of the request.
   $destination = current_path();
