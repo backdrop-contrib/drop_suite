@@ -335,65 +335,41 @@ function drop_files_requirements($phase) {
         'severity' => REQUIREMENT_ERROR,
       );
     }
-    // Check for ImageMagick (used for PDF thumbnail generation).
-    // shell_exec() returns NULL when the binary is not found — coerce to
-    // string so trim() doesn't trigger a PHP 8.1+ deprecation notice.
-    $convert = trim((string) shell_exec('which magick 2>/dev/null'));
-    if (empty($convert)) {
-      $convert = trim((string) shell_exec('which convert 2>/dev/null'));
-    }
-    $has_imagemagick = !empty($convert);
-
-    // Check for Ghostscript (required by ImageMagick for PDF rendering).
-    $gs = trim((string) shell_exec('which gs 2>/dev/null'));
-    $has_gs = !empty($gs);
-
-    if ($has_imagemagick && $has_gs) {
-      // Test an actual PDF-to-PNG conversion to catch security policy blocks.
-      $test_pdf = tempnam(sys_get_temp_dir(), 'drop_files_test_') . '.pdf';
-      $test_png = tempnam(sys_get_temp_dir(), 'drop_files_test_') . '.png';
+    // PDF thumbnails need ImageMagick (the imagick PHP extension or the
+    // command-line program) and Ghostscript. Test an actual PDF-to-PNG
+    // conversion, to catch security policy blocks too.
+    $has_imagemagick = class_exists('Imagick') || drop_files_convert_command() !== '';
+    $test_success = FALSE;
+    $test_error = '';
+    if ($has_imagemagick) {
+      $test_base = tempnam(sys_get_temp_dir(), 'drop_files_test_');
+      $test_pdf = $test_base . '.pdf';
+      $test_png = $test_base . '.png';
       // Minimal valid PDF.
       file_put_contents($test_pdf, "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<<>>>>endobj\nxref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \ntrailer<</Size 4/Root 1 0 R>>\nstartxref\n206\n%%EOF");
-      $test_cmd = escapeshellcmd($convert) . ' -density 72 ' . escapeshellarg($test_pdf . '[0]') . ' ' . escapeshellarg($test_png) . ' 2>&1';
-      exec($test_cmd, $test_output, $test_return);
+      $test_success = drop_files_render_pdf($test_pdf, $test_png, $test_error);
+      @unlink($test_base);
       @unlink($test_pdf);
-      $test_success = ($test_return === 0 && file_exists($test_png));
       @unlink($test_png);
-
-      if ($test_success) {
-        $requirements['drop_files_imagemagick'] = array(
-          'title' => t('Drop Files: PDF thumbnails'),
-          'value' => t('Available'),
-          'description' => t('ImageMagick and Ghostscript are installed and PDF conversion is working.'),
-          'severity' => REQUIREMENT_OK,
-        );
-      }
-      else {
-        $requirements['drop_files_imagemagick'] = array(
-          'title' => t('Drop Files: PDF thumbnails'),
-          'value' => t('PDF conversion blocked'),
-          'description' => t('ImageMagick and Ghostscript are installed but PDF conversion failed. This is usually caused by an ImageMagick security policy blocking PDF reads. Check /etc/ImageMagick-*/policy.xml. Error: @error', array(
-            '@error' => implode(' ', $test_output),
-          )),
-          'severity' => REQUIREMENT_WARNING,
-        );
-      }
     }
-    elseif ($has_imagemagick && !$has_gs) {
-      $requirements['drop_files_imagemagick'] = array(
-        'title' => t('Drop Files: PDF thumbnails'),
-        'value' => t('Ghostscript not found'),
-        'description' => t('ImageMagick is installed but Ghostscript is missing. PDF thumbnail generation requires both. Install Ghostscript to enable PDF previews.'),
-        'severity' => REQUIREMENT_WARNING,
-      );
+
+    $requirements['drop_files_imagemagick'] = array(
+      'title' => t('Drop Files: PDF thumbnails'),
+      'severity' => $test_success ? REQUIREMENT_OK : REQUIREMENT_WARNING,
+    );
+    if ($test_success) {
+      $requirements['drop_files_imagemagick']['value'] = t('Available');
+      $requirements['drop_files_imagemagick']['description'] = t('ImageMagick and Ghostscript are installed and PDF conversion is working.');
+    }
+    elseif ($has_imagemagick) {
+      $requirements['drop_files_imagemagick']['value'] = t('PDF conversion failed');
+      $requirements['drop_files_imagemagick']['description'] = t('ImageMagick is installed but could not convert a test PDF. This is usually because Ghostscript is not installed, or because an ImageMagick security policy (policy.xml) blocks PDF reads. Error: @error', array(
+        '@error' => $test_error,
+      ));
     }
     else {
-      $requirements['drop_files_imagemagick'] = array(
-        'title' => t('Drop Files: PDF thumbnails'),
-        'value' => t('ImageMagick not found'),
-        'description' => t('ImageMagick and Ghostscript are required for PDF thumbnail generation. Without them, PDF files will display a generic icon instead of a preview.'),
-        'severity' => REQUIREMENT_WARNING,
-      );
+      $requirements['drop_files_imagemagick']['value'] = t('ImageMagick not found');
+      $requirements['drop_files_imagemagick']['description'] = t('PDF thumbnails need Ghostscript and either the imagick PHP extension or, except on Windows, the ImageMagick command-line program. Without them, PDF files will display a generic icon instead of a preview.');
     }
   }
 

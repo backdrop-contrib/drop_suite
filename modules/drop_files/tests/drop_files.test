@@ -76,6 +76,26 @@ class DropFilesPrivateTest extends BackdropWebTestCase {
   }
 
   /**
+   * A PDF gets a thumbnail, and an unreadable one fails without an error.
+   */
+  public function testPdfThumbnail() {
+    $requirements = drop_files_requirements('runtime');
+    $broken = file_save_data('not a PDF', drop_files_upload_directory() . '/broken.pdf');
+    $this->assertFalse(drop_files_generate_pdf_thumbnail($broken), 'An unreadable PDF gets no thumbnail.');
+    $this->assertFalse(file_exists(drop_files_pdf_thumbnail_uri($broken->fid)));
+    if ($requirements['drop_files_imagemagick']['severity'] !== REQUIREMENT_OK) {
+      $this->pass('This server cannot convert PDFs, so the thumbnail itself was not tested.');
+      return;
+    }
+    $pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<<>>>>endobj\ntrailer<</Size 4/Root 1 0 R>>\n%%EOF";
+    $file = file_save_data($pdf, drop_files_upload_directory() . '/real.pdf');
+    $this->assertTrue(drop_files_generate_pdf_thumbnail($file), 'The thumbnail was generated.');
+    $info = image_get_info(drop_files_pdf_thumbnail_uri($file->fid));
+    $this->assertEqual($info['width'], 400);
+    $this->assertEqual($info['mime_type'], 'image/png');
+  }
+
+  /**
    * Migrates by usage even after a directory change and preserves other files.
    */
   public function testUpgrade() {
