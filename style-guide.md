@@ -634,16 +634,33 @@ $form['actions']['submit'] = array(
   '#type'  => 'submit',
   '#value' => $is_edit ? t('Save') : t('Add @type', array('@type' => $type_label)),
 );
-$form['actions']['cancel'] = array(
-  '#markup' => l(t('Cancel'), $cancel_path),
-);
+// Back to where the person started (?destination=), else $cancel_path.
+$form['actions']['cancel'] = drop_suite_cancel_link($cancel_path);
 ```
 
 Rules:
 - **Always** use `'#weight' => 99` on the actions element.
-- **Always** include a Cancel link back to the listing page.
+- **Always** include a Cancel link, built with `drop_suite_cancel_link()`: it goes back to where the person started, the same place a save would (see "Where people land after an action" below). The default is the item's page when editing and the list when adding.
 - **Button text**: sentence case — "Add ticket", "Save", "Add contact".
   Not title case ("Add Ticket").
+
+### Where people land after an action
+
+After adding, editing, closing, flagging or deleting something, people go back to the page they started from, with its filters, sort and page. Decided by Tim, 2026-12-21 (tid 970; audit in `notes/return-after-action-audit.md` in the dev project).
+
+- **Edit, close, flag, reassign:** back to where they started. Editing from an item's own page returns to that page.
+- **Add:** back to where they started, with a confirmation message that links to the new item ("Ticket [title] saved."). A child added from its parent returns to the parent. **Exceptions**, where the next step is on the new item: contacts (add email and phone), docs (keep writing), projects (Drop Teams' Members step). Their Add menu entries set `'return' => FALSE`.
+- **Delete:** the list the person came from, with its filters, when known; otherwise the module's default list. Never the front page, and never the deleted item's page.
+- **Cancel** goes where a save would.
+- **Actions that update in place** (AJAX toggles, inline edits, the add dialog) already meet the rule.
+
+How:
+- Backdrop sends every form redirect and `backdrop_goto()` to `?destination=` when there is one, so a link that starts an action carries it: `l(t('Edit'), $path, drop_suite_return_link_options())`. It adds `backdrop_get_destination()` (current path and query), passes on an existing destination, and adds nothing on an add, edit or delete page.
+- The Add menu adds it to every entry, except dialog entries (they return by themselves) and entries with `'return' => FALSE`.
+- Submit handlers keep a sensible default redirect for when no destination came along (the item's page after an edit, the list after a delete). Don't unset `$_GET['destination']`.
+- Use `drop_suite_return_path($default)` when code needs the target itself.
+- **Don't** give a destination to a Delete link on the item's own page (it would come back to a page that no longer exists), or to the steps of a multi-step flow (CSV import, Drop Start wizard, payments, ticket merge).
+- **Don't** build a path with `?` in it as a string (`'drop/time?date=…'`): `url()` encodes the `?`. Pass `array('query' => ...)`.
 
 ### Grouping and arranging fields
 

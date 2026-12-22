@@ -24,6 +24,9 @@
  *   target page's own access check always applies as well.
  * - weight: (int, optional) Sort order.
  * - visible: (bool, optional) FALSE to hide the entry at runtime.
+ * - return: (bool, optional) FALSE when people should land on the new item
+ *   after adding it instead of returning to the page they started from (see
+ *   drop_suite_return_link_options()). Defaults to TRUE.
  *
  * The 'module' key is added so the settings page can show where an entry
  * comes from.
@@ -185,7 +188,11 @@ function _drop_suite_render_quick_add() {
     if (!empty($link['query'])) {
       $options['query'] = $link['query'];
     }
-    drop_suite_modal_link_options($link['path'], $options);
+    // Dialog forms return to the page they were opened from by themselves;
+    // other entries bring people back here after adding.
+    if (!drop_suite_modal_link_options($link['path'], $options) && (!isset($link['return']) || $link['return'])) {
+      $options = drop_suite_return_link_options($options);
+    }
     $items .= '<li>' . l($icon_html . check_plain($link['title']), $link['path'], $options) . '</li>';
   }
 

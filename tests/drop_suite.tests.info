@@ -51,3 +51,9 @@ name = Drop Suite Meeting tag
 description = A fresh install has the Meeting tag in Drop Tags, and running the helper again adds no second one.
 group = Drop Suite
 file = drop_suite.test
+
+[DropSuiteReturnAfterActionTest]
+name = Drop Suite return after an action
+description = Action links carry a destination, Cancel and saves go back to where the person started, and the Add menu follows the rule.
+group = Drop Suite
+file = drop_suite.test
