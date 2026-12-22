@@ -57,3 +57,9 @@ name = Drop Suite return after an action
 description = Action links carry a destination, Cancel and saves go back to where the person started, and the Add menu follows the rule.
 group = Drop Suite
 file = drop_suite.test
+
+[DropSuiteAccountMenuTest]
+name = Drop Suite account menu
+description = Everyone who is logged in can reach their own settings and Log out from the Drop nav.
+group = Drop Suite
+file = drop_suite.test

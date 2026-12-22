@@ -732,7 +732,61 @@ function _drop_suite_render_nav() {
   $extras = array_filter($extras);
   $extras_html = !empty($extras) ? '<span class="drop-nav-extras">' . implode('', $extras) . '</span>' : '';
 
-  return '<nav class="drop-nav">' . $items_html . $extras_html . '</nav>';
+  return '<nav class="drop-nav">' . $items_html . $extras_html . _drop_suite_render_account_menu() . '</nav>';
+}
+
+/**
+ * Renders the account menu: the person's name, opening to their account links.
+ *
+ * Sits at the bottom of the side rail, or at the right end of the top bar. It
+ * is the way to account settings and Log out from any Drop Suite page, so it
+ * is not part of the menu that Site Architects can reorder or hide. The markup
+ * shares the Add menu's class, which brings its theme resets and the script
+ * that closes it on Escape and on a click elsewhere.
+ *
+ * @return string
+ *   HTML, or an empty string for people who are not logged in.
+ */
+function _drop_suite_render_account_menu() {
+  global $user;
+  if (!$user->uid) {
+    return '';
+  }
+
+  $links = array(
+    array(
+      'title' => t('My settings'),
+      'path' => 'user/' . $user->uid . '/edit',
+      'icon' => 'gear',
+      // Saving brings people back to the page they came from.
+      'options' => drop_suite_return_link_options(),
+    ),
+    array(
+      'title' => t('Log out'),
+      'path' => 'user/logout',
+      'icon' => 'sign-out',
+      'options' => array(),
+    ),
+  );
+
+  $items = '';
+  foreach ($links as $link) {
+    $icon = icon($link['icon'], array(
+      'attributes' => array('width' => 16, 'height' => 16, 'class' => array('drop-nav-icon-svg')),
+    ));
+    $icon_html = $icon ? '<span class="drop-nav-icon">' . $icon . '</span>' : '';
+    $items .= '<li>' . l($icon_html . check_plain($link['title']), $link['path'], array('html' => TRUE) + $link['options']) . '</li>';
+  }
+
+  backdrop_add_js(backdrop_get_path('module', 'drop_suite') . '/drop_suite.quick_add.js');
+
+  $name = user_format_name($user);
+  $person = icon('user-circle', array('attributes' => array('width' => 20, 'height' => 20, 'aria-hidden' => 'true')));
+  return '<details class="drop-quickadd drop-account">'
+    . '<summary title="' . check_plain(t('Your account: @name', array('@name' => $name))) . '">' . $person
+    . '<span class="drop-account__name">' . check_plain($name) . '</span></summary>'
+    . '<ul class="drop-quickadd__list">' . $items . '</ul>'
+    . '</details>';
 }
 
 /**

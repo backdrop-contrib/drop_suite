@@ -446,8 +446,83 @@ html.drop-rail-collapsed .drop-app--side .l-rail .drop-nav a.drop-nav-customize 
 }
 
 /* The rail scrolls; let the open Add menu escape it. */
-.drop-app--side .l-rail:has(.drop-quickadd[open]) .l-rail-inner {
+.drop-app--side .l-rail:has(.drop-quickadd[open]:not(.drop-account)) .l-rail-inner {
   overflow: visible;
+}
+
+/* The account menu stays at the bottom of the rail. The nav fills the rail's
+ * height so the menu can sit at its end; when the nav is longer than the
+ * window, the menu sticks there while the sections scroll behind it. Themes
+ * and block styles add their own wrappers, hence every div around the nav. */
+.drop-app--side .l-rail-inner,
+.drop-app--side .l-rail .block-drop-suite-drop-nav,
+.drop-app--side .l-rail .block-drop-suite-drop-nav div:has(.drop-nav) {
+  display: flex;
+  flex-direction: column;
+}
+
+.drop-app--side .l-rail .block-drop-suite-drop-nav,
+.drop-app--side .l-rail .block-drop-suite-drop-nav div:has(.drop-nav),
+.drop-app--side .l-rail .drop-nav {
+  flex: 1 0 auto;
+}
+
+.drop-app--side .l-rail .drop-nav {
+  padding-bottom: 0;
+}
+
+.drop-app--side .l-rail .drop-nav details.drop-account {
+  order: 2;
+  display: block;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+  padding: 0.5rem 0;
+  background: var(--drop-rail-bg, #f4f5f7);
+}
+
+.drop-app--side .l-rail .drop-account > summary {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.drop-app--side .l-rail .drop-account > summary svg {
+  flex: 0 0 auto;
+}
+
+/* It opens upward, inside the rail, so the scrolling rail never cuts it off. */
+.drop-app--side .l-rail .drop-account .drop-quickadd__list {
+  top: auto;
+  bottom: 100%;
+  right: 0;
+  min-width: 0;
+}
+
+/* Collapsed, the rail is narrower than the menu: fixed positioning lets the
+ * menu out of the scrolling rail. */
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-account .drop-quickadd__list {
+  position: fixed;
+  left: 3.75rem;
+  right: auto;
+  bottom: 3rem;
+  min-width: 12rem;
+}
+
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-account > summary {
+  justify-content: center;
+}
+
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-account .drop-quickadd__list a {
+  justify-content: flex-start;
+}
+
+html.drop-rail-collapsed .drop-app--side .l-rail .drop-account .drop-nav-icon {
+  margin-right: 0.6rem;
 }
 
 /* Collapsed rail: icons only. Labels stay in the page for screen readers. */

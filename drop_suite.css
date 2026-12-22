@@ -557,6 +557,17 @@ a.drop-section-add {
   color: #263238;
 }
 
+/* The account menu: the Add menu's markup, drawn as a quiet nav item. */
+.drop-nav .drop-account > summary {
+  border-color: transparent;
+}
+
+.drop-account .drop-account__name {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .drop-nav .drop-nav-icon {
   display: inline-flex;
   align-items: center;

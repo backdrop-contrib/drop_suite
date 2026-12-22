@@ -1,6 +1,6 @@
 /**
  * @file
- * Closes the Add menu in the Drop nav bar on outside click and Escape.
+ * Closes the Add and account menus in the Drop nav on outside click and Escape.
  *
  * The menu is a details element and works without this; the script only
  * tidies up after it.
