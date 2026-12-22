@@ -995,3 +995,73 @@ class DropSuiteReturnAfterActionTest extends BackdropWebTestCase {
     $this->assertTrue($project && strpos((string) $project[0]['href'], 'destination') === FALSE, 'Project opts out: it opens the new project\'s next step.');
   }
 }
+
+/**
+ * Tests the account menu in the Drop nav.
+ */
+class DropSuiteAccountMenuTest extends BackdropWebTestCase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop Suite account menu',
+      'description' => 'Everyone who is logged in can reach their own settings and Log out from the Drop nav.',
+      'group'       => 'Drop Suite',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp(array('drop_suite'));
+  }
+
+  /**
+   * The menu leads to the person's own settings, back again, and to Log out.
+   */
+  public function testAccountMenu() {
+    $person = $this->backdropCreateUser(array('administer site configuration'));
+    $this->backdropLogin($person);
+
+    foreach (array('side', 'top') as $position) {
+      config_set('drop_suite.settings', 'nav_position', $position);
+      $this->backdropGet('drop/settings');
+      $menu = '//nav[contains(@class, "drop-nav")]/details[contains(@class, "drop-account")]';
+      $name = $this->xpath($menu . '/summary/span');
+      $this->assertEqual($person->name, (string) $name[0], 'The menu shows the name of the person.');
+      $this->assertEqual(1, count($this->xpath($menu . '//a[contains(@href, "user/logout")]')), 'Log out is in the menu.');
+    }
+
+    $settings = $this->xpath($menu . '//a[contains(@href, "user/' . $person->uid . '/edit")]');
+    $this->assertEqual(1, count($settings), 'My settings leads to their own account form.');
+    $this->assertTrue(strpos((string) $settings[0]['href'], 'destination=drop/settings') !== FALSE, 'The link carries the way back.');
+
+    $this->clickLink(t('My settings'));
+    $this->assertResponse(200);
+    $this->backdropPost(NULL, array(), t('Save'));
+    $this->assertUrl('drop/settings', array(), 'Saving returns to the page they came from.');
+
+    $this->clickLink(t('Log out'));
+    $this->backdropGet('user/' . $person->uid . '/edit');
+    $this->assertResponse(403, 'The person is logged out.');
+  }
+
+  /**
+   * People who are not logged in get no account menu.
+   */
+  public function testAnonymous() {
+    $this->assertIdentical('', $this->renderAsAnonymous(), 'No account menu without an account.');
+  }
+
+  /**
+   * Renders the account menu as a visitor.
+   */
+  protected function renderAsAnonymous() {
+    $original = $GLOBALS['user'];
+    $state = backdrop_save_session();
+    backdrop_save_session(FALSE);
+    $GLOBALS['user'] = backdrop_anonymous_user();
+    $html = _drop_suite_render_account_menu();
+    $GLOBALS['user'] = $original;
+    backdrop_save_session($state);
+    return $html;
+  }
+
+}

@@ -144,6 +144,8 @@ breadcrumb block, or use another layout, get a sensible trail.
 
 **Customize menu** (Site Architects only): the last item of the Drop nav, a sliders icon (not the gear, which is Drop settings) with the label "Customize menu" in the side rail (a quiet icon with a tooltip in the top bar), linking to `drop/settings/navigation`. It is shown only to people with `administer site configuration` and is never part of the saved order. Admin shortcuts of this kind go at the bottom of the rail, are muted, and are visible only to people who can use them. The settings page has a Drop Help panel and a guide page ("Customizing the menu") saying that the order is the same for everyone.
 
+**The account menu** (`_drop_suite_render_account_menu()`): the person's name, pinned to the bottom of the side rail (right end of the top bar), opening to **My settings** (their account form, returning to the page they came from) and **Log out**. It is on every Drop Suite page for everyone who is logged in, is not part of the saved menu order and can't be hidden. When a page or an email tells people where to change a personal setting, name this menu. Only add entries about the person's own account.
+
 **The Add menu** (`hook_drop_quick_add_links()`): the "add something from anywhere" door, a button labelled **Add** in the Drop nav bar, left of the bell. A list's own Local Action button is for adding where you are; the Add menu is for adding from any page, so both show.
 
 - The Add button keeps the nav's outline colours but takes its corners from buttons: `border-radius: var(--button-border-radius, 0.25rem)`, so it follows Opera's button radius and any change made in Design Tokens.
