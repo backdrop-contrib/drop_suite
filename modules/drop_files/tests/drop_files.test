@@ -204,8 +204,16 @@ class DropFilesLinkTest extends BackdropWebTestCase {
     $instance = field_info_instance('drop_file_link', 'field_file_tags', 'drop_file_link');
     field_delete_instance($instance, FALSE);
     field_info_cache_clear();
+    // A site that ran the old code has a cached schema without the new tables.
+    $stale = backdrop_get_complete_schema();
+    foreach (array_keys(_drop_files_schema_1102()) as $table) {
+      unset($stale[$table]);
+    }
+    cache()->set('schema', $stale);
 
     drop_files_update_1102();
+    $cached = cache()->get('schema');
+    $this->assertTrue($cached && isset($cached->data['drop_file_link']), 'The update rebuilds the cached schema with the link table.');
     foreach (array_keys(_drop_files_schema_1102()) as $table) {
       $this->assertTrue(db_table_exists($table), format_string('The update created @table.', array('@table' => $table)));
     }
