@@ -325,6 +325,26 @@ function drop_docs_drop_settings_info() {
 // ---------------------------------------------------------------------------
 
 /**
+ * Implements hook_form_FORM_ID_alter() for node_delete_confirm.
+ *
+ * After deleting a doc, land on the Docs index instead of the front page.
+ */
+function drop_docs_form_node_delete_confirm_alter(&$form, &$form_state) {
+  if (isset($form['#node']->type) && $form['#node']->type === 'doc') {
+    $form['#submit'][] = 'drop_docs_delete_submit';
+  }
+}
+
+/**
+ * Submit handler: where people land after deleting a doc.
+ *
+ * A destination in the query string still wins (Backdrop's form redirect).
+ */
+function drop_docs_delete_submit($form, &$form_state) {
+  $form_state['redirect'] = 'drop/docs';
+}
+
+/**
  * Implements hook_form_BASE_FORM_ID_alter() for doc_node_form.
  *
  * Sets Drop Suite breadcrumbs on the add/edit form.
@@ -414,6 +434,8 @@ function drop_docs_drop_quick_add_links() {
       'path'   => 'node/add/doc',
       'icon'   => 'book-open',
       'weight' => 60,
+      // People usually keep writing on the new doc.
+      'return' => FALSE,
     ),
   );
 }

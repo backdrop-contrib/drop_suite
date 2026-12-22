@@ -1512,3 +1512,61 @@ class DropCrmLastContactTest extends DropCrmTestBase {
   }
 
 }
+
+/**
+ * Tests where people land after deleting contacts and contact details.
+ */
+class DropCrmReturnAfterDeleteTest extends DropCrmTestBase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop CRM: landing after delete',
+      'description' => 'Deleting a contact lands on its list; deleting a contact detail lands on the contact (tid 970).',
+      'group'       => 'Drop CRM',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp('drop_suite', 'drop_crm');
+  }
+
+  /**
+   * Contacts land on their kind's list; Cancel goes back to the contact.
+   */
+  public function testContactDelete() {
+    $admin = $this->backdropCreateUser(array('administer crm'));
+    $this->backdropLogin($admin);
+
+    $org = $this->createTestOrg('Landing Org');
+    $this->backdropGet('drop/crm/contacts/' . $org->cid . '/delete');
+    $cancel = $this->xpath('//a[text()="Cancel"]');
+    $this->assertTrue($cancel && strpos((string) $cancel[0]['href'], 'drop/crm/contact/' . $org->cid) !== FALSE, 'Cancel goes back to the contact.');
+    $this->backdropPost(NULL, array(), t('Confirm'));
+    $this->assertTrue(strpos($this->getUrl(), 'drop/crm/organizations') !== FALSE, 'Deleting an organization lands on Organizations.');
+
+    $person = $this->createTestOrg('Landing Person');
+    $person->type = 'crm_person';
+    $person->save();
+    $this->backdropPost('drop/crm/contacts/' . $person->cid . '/delete', array(), t('Confirm'), array('query' => array('destination' => 'drop/crm/people?order=name')));
+    $this->assertTrue(strpos($this->getUrl(), 'drop/crm/people') !== FALSE && strpos($this->getUrl(), 'order=name') !== FALSE, 'A destination still wins, with its query.');
+  }
+
+  /**
+   * A contact detail lands on its contact after a save or a delete.
+   */
+  public function testContactMethodLandsOnContact() {
+    $admin = $this->backdropCreateUser(array('administer crm'));
+    $this->backdropLogin($admin);
+    $org = $this->createTestOrg('Detail Org');
+    $method = entity_create('crm_contact_method', array(
+      'type'  => 'email',
+      'cid'   => $org->cid,
+      'label' => 'work',
+      'value' => 'detail@example.com',
+    ));
+    $method->save();
+
+    $this->backdropPost('drop/crm/contact-methods/' . $method->cmid . '/delete', array(), t('Confirm'));
+    $this->assertTrue(strpos($this->getUrl(), 'drop/crm/contact/' . $org->cid) !== FALSE, 'Deleting a contact detail lands on its contact, not the front page.');
+  }
+}

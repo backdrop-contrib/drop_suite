@@ -206,6 +206,28 @@ function drop_dashboard_modules_enabled($modules) {
 }
 
 /**
+ * Implements hook_form_FORM_ID_alter() for node_delete_confirm.
+ *
+ * After deleting a bulletin, land on the bulletin history instead of the
+ * front page.
+ */
+function drop_dashboard_form_node_delete_confirm_alter(&$form, &$form_state) {
+  if (isset($form['#node']->type) && $form['#node']->type === 'drop_bulletin') {
+    $form['#submit'][] = 'drop_dashboard_bulletin_delete_submit';
+  }
+}
+
+/**
+ * Submit handler: where people land after deleting a bulletin.
+ *
+ * A destination in the query string still wins (Backdrop's form redirect).
+ */
+function drop_dashboard_bulletin_delete_submit($form, &$form_state) {
+  global $user;
+  $form_state['redirect'] = drop_dashboard_bulletin_view_access($user) ? 'drop/bulletins' : 'drop';
+}
+
+/**
  * Implements hook_form_FORM_ID_alter().
  */
 function drop_dashboard_form_search_admin_settings_alter(&$form, &$form_state) {
@@ -230,8 +252,12 @@ function drop_dashboard_form_drop_bulletin_node_form_alter(&$form, &$form_state)
   $form['#attached']['css'][] = backdrop_get_path('module', 'drop_dashboard') . '/drop_dashboard.css';
   $form['actions']['#weight'] = 99;
   $form['actions']['submit']['#value'] = $editing ? t('Save') : t('Add bulletin');
-  $form['actions']['cancel']['#href'] = drop_dashboard_bulletin_view_access($user) ? 'drop/bulletins' : 'drop';
-  unset($form['actions']['cancel']['#options']['query'], $form['actions']['cancel']['#options']['fragment']);
+  // Cancel goes back to where the person started; without a destination, to
+  // the bulletin history (or the dashboard).
+  if (empty($_GET['destination'])) {
+    $form['actions']['cancel']['#href'] = drop_dashboard_bulletin_view_access($user) ? 'drop/bulletins' : 'drop';
+    unset($form['actions']['cancel']['#options']['query'], $form['actions']['cancel']['#options']['fragment']);
+  }
 
   // Pinned bulletins stay at the top of the dashboard block and the history.
   $form['bulletin_pinned'] = array(

@@ -506,3 +506,32 @@ class DropDocsDefaultBookTest extends DropDocsTestBase {
     $this->assertEqual($doc->book['bid'], $other->nid, 'New bookless doc joined the newly chosen default book.');
   }
 }
+
+/**
+ * Tests that deleting a doc lands on the Docs index (tid 970).
+ */
+class DropDocsDeleteReturnTest extends DropDocsTestBase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop Docs: landing after delete',
+      'description' => 'Deleting a doc lands on the Docs index, not the front page.',
+      'group'       => 'Drop Docs',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp('drop_suite', 'book', 'drop_docs');
+  }
+
+  /**
+   * Delete a doc.
+   */
+  public function testDeleteLandsOnIndex() {
+    $admin = $this->backdropCreateUser(array('access drop_docs', 'create doc content', 'delete any doc content', 'access content'));
+    $this->backdropLogin($admin);
+    $doc = $this->createTestDoc('Doc to delete', NULL, 'Test content.', $admin->uid);
+    $this->backdropPost('node/' . $doc->nid . '/delete', array(), t('Delete'));
+    $this->assertTrue(strpos($this->getUrl(), 'drop/docs') !== FALSE, 'Deleting a doc lands on the Docs index.');
+  }
+}

@@ -3,3 +3,9 @@ name = Bulletin publishing, visibility and delivery
 description = Tests the dashboard block, history, publishing, email and search exclusion.
 group = Drop Suite
 file = drop_dashboard.test
+
+[DropDashboardBulletinReturnTest]
+name = Drop Dashboard: landing after bulletin actions
+description = Posting a bulletin from the dashboard returns there; deleting one lands on the bulletin history.
+group = Drop Suite
+file = drop_dashboard.test
