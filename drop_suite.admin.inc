@@ -322,18 +322,23 @@ function drop_suite_project_view($project) {
       $status_label = isset($status_options[$ticket->status]) ? $status_options[$ticket->status] : $ticket->status;
       $assignee     = (!empty($ticket->assignee_uid) && isset($assignees[$ticket->assignee_uid]))
         ? check_plain($assignees[$ticket->assignee_uid]->name) : '—';
-      $priority_class = 'drop-priority-' . drop_suite_priority_class($ticket->priority);
+      $row_classes  = array('drop-priority-' . drop_suite_priority_class($ticket->priority));
+      // Milestones stand out the same way as on the main ticket list.
+      $marker = function_exists('droptickets_milestone_marker') ? droptickets_milestone_marker($ticket) : '';
+      if ($ticket->type === 'milestone') {
+        $row_classes[] = 'droptickets-row--milestone';
+      }
 
       $rows[] = array(
         'data' => array(
-          array('data' => '<span class="droptickets-ticket-id">' . check_plain($tlabel) . '</span>'),
-          array('data' => l($ticket->title, 'drop/tickets/' . $ticket->tid)),
+          array('data' => $marker . '<span class="droptickets-ticket-id">' . check_plain($tlabel) . '</span>'),
+          array('data' => l($ticket->title, 'drop/tickets/' . $ticket->tid), 'class' => array('droptickets-col-title')),
           array('data' => '<span class="droptickets-type droptickets-type--' . check_plain($ticket->type) . '">' . check_plain($type_label) . '</span>'),
           array('data' => '<span class="droptickets-status droptickets-status--' . check_plain($ticket->status) . '">' . check_plain($status_label) . '</span>'),
           array('data' => $assignee),
           array('data' => l(t('Edit'), 'drop/tickets/' . $ticket->tid . '/edit')),
         ),
-        'class' => array($priority_class),
+        'class' => $row_classes,
       );
     }
 
