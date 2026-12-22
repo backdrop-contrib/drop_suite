@@ -1044,6 +1044,71 @@ class DropSuiteAccountMenuTest extends BackdropWebTestCase {
   }
 
   /**
+   * The person's own settings form looks like Drop Suite and saves.
+   */
+  public function testSettingsForm() {
+    config_set('system.date', 'user_configurable_timezones', TRUE);
+    $person = $this->backdropCreateUser(array('administer site configuration', 'view the administration theme'));
+    $this->backdropLogin($person);
+    $path = 'user/' . $person->uid . '/edit';
+
+    $this->backdropGet($path);
+    $this->assertRaw('layout--drop-app', 'The settings use the Drop Suite layout.');
+    $this->assertRaw('drop-account', 'The Drop nav is on the page.');
+    $this->assertTitle(t('My settings') . ' | ' . config_get('system.core', 'site_name'));
+    $this->assertLink(t('Profile'), 0, 'The View tab is called Profile.');
+    foreach (array(t('Sign-in'), t('Region and language'), t('Display')) as $section) {
+      $this->assertText($section);
+    }
+    $this->assertNoText(t('Email notifications'), 'No empty email section.');
+    $html = $this->backdropGetContent();
+    $signin = strpos($html, 'id="edit-drop-account-signin"');
+    $region = strpos($html, 'id="edit-region-language"');
+    $display = strpos($html, 'id="edit-drop-account-display"');
+    $this->assertTrue($signin && $signin < $region && $region < $display, 'The sections are in order.');
+
+    // Values from regrouped fields are saved, and saving leads to Drop Suite.
+    $edit = array(
+      'timezone' => 'America/Chicago',
+      'drop_display[kanban_col_width]' => 'wide',
+    );
+    $this->backdropPost(NULL, $edit, t('Save'));
+    $this->assertText(t('The changes have been saved.'));
+    $this->assertTrue(strpos($this->getUrl(), 'user/') === FALSE, 'Saving does not end on the profile page.');
+    $account = user_load($person->uid, TRUE);
+    $this->assertEqual('America/Chicago', $account->timezone, 'The time zone is saved.');
+    $this->assertEqual('wide', $account->data['drop_display']['kanban_col_width'], 'The display preference is saved.');
+
+    // A new email address still needs the current password.
+    $edit = array('mail' => 'changed@example.com');
+    $this->backdropPost($path, $edit, t('Save'));
+    $this->assertText('Your current password is missing or incorrect', 'The current password is required.');
+    $edit['current_pass'] = $person->pass_raw;
+    $this->backdropPost($path, $edit, t('Save'));
+    $account = user_load($person->uid, TRUE);
+    $this->assertEqual('changed@example.com', $account->mail, 'The email address is saved with the password.');
+  }
+
+  /**
+   * Other people's accounts, and people without Drop Suite, are unchanged.
+   */
+  public function testOtherAccounts() {
+    $other = $this->backdropCreateUser(array('access content'));
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'administer users', 'access user profiles'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('user/' . $other->uid . '/edit');
+    $this->assertResponse(200);
+    $this->assertNoRaw('layout--drop-app', 'Someone else\'s account keeps its own layout.');
+    $this->assertNoText(t('Sign-in'));
+
+    $this->backdropLogin($other);
+    $this->backdropGet('user/' . $other->uid . '/edit');
+    $this->assertResponse(200);
+    $this->assertNoRaw('layout--drop-app', 'No Drop Suite layout for someone who cannot open it.');
+    $this->assertNoText(t('Sign-in'));
+  }
+
+  /**
    * People who are not logged in get no account menu.
    */
   public function testAnonymous() {

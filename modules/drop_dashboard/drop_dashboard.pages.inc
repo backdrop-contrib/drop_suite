@@ -41,7 +41,7 @@ function drop_dashboard_page() {
     }
   }
 
-  $links = array(l(t('My Account'), 'user/' . $user->uid . '/edit'));
+  $links = array(l(t('My settings'), 'user/' . $user->uid . '/edit', drop_suite_return_link_options()));
   if (user_access('administer site configuration')) {
     $links[] = l(t('Settings'), 'drop/settings');
   }

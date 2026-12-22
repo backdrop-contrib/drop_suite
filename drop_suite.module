@@ -242,6 +242,9 @@ function drop_suite_announcement_dismiss() {
  * @return bool
  */
 function _drop_suite_is_narrow_page($path) {
+  if (preg_match('#^user/\d+/edit$#', $path)) {
+    return _drop_suite_is_own_account_path($path);
+  }
   if (preg_match('#^node/\d+/edit$#', $path)) {
     $node = menu_get_object('node', 1);
     if ($node && $node->type === 'drop_bulletin') {
@@ -369,7 +372,13 @@ function _drop_suite_home_nav_redirect() {
  */
 function drop_suite_layout_load_by_router_item_alter(&$layouts, $router_item) {
   $path = isset($router_item['path']) ? $router_item['path'] : '';
-  if ($path !== 'drop' && strpos($path, 'drop/') !== 0) {
+  // A person's own account pages belong to Drop Suite too. The router path
+  // (user/%/edit) counts as an admin page; the person's own path does not (see
+  // drop_suite_admin_paths_alter()), so check that one.
+  if (_drop_suite_is_own_account_path($router_item['href'])) {
+    $path = $router_item['href'];
+  }
+  elseif ($path !== 'drop' && strpos($path, 'drop/') !== 0) {
     return;
   }
   // /admin/* paths use admin_default; leave them alone.
@@ -500,6 +509,20 @@ function drop_suite_menu_local_tasks_alter(&$data, $router_item, $root_path) {
   $item = _drop_suite_report_pin_action_item(current_path());
   if ($item) {
     $data['actions']['output'][] = $item;
+  }
+
+  // A person's own account: say what the tabs are, not "View" and "Edit".
+  if (!empty($data['tabs'][0]['output']) && _drop_suite_is_own_account_path(current_path())) {
+    $titles = array(
+      'user/%/view' => t('Profile'),
+      'user/%/edit' => t('My settings'),
+    );
+    foreach ($data['tabs'][0]['output'] as &$tab) {
+      if (isset($tab['#link']['path']) && isset($titles[$tab['#link']['path']])) {
+        $tab['#link']['title'] = $titles[$tab['#link']['path']];
+      }
+    }
+    unset($tab);
   }
 
   // Directory page: add a colleague (a user account), then come back. Not
@@ -2800,9 +2823,184 @@ function drop_suite_preprocess_page(&$variables) {
 }
 
 /**
+ * Tells whether the current person uses Drop Suite.
+ *
+ * @return bool
+ *   TRUE for someone logged in who can open at least one Drop Suite page.
+ */
+function _drop_suite_person_uses_drop() {
+  global $user;
+  $uses = &backdrop_static(__FUNCTION__, array());
+  if (!isset($uses[$user->uid])) {
+    // Set first, in case building the nav asks this question again.
+    $uses[$user->uid] = FALSE;
+    $uses[$user->uid] = $user->uid && _drop_suite_landing_path() !== NULL;
+  }
+  return $uses[$user->uid];
+}
+
+/**
+ * Returns the Drop Suite page to send the current person to by default.
+ *
+ * @return string|null
+ *   'drop' when they can open it, else the first Drop nav link they can see;
+ *   NULL when there is none.
+ */
+function _drop_suite_landing_path() {
+  $first = NULL;
+  foreach (_drop_suite_nav_links() as $link) {
+    if ($link['path'] === 'drop') {
+      return 'drop';
+    }
+    if ($first === NULL && strpos($link['path'], 'drop/') === 0) {
+      $first = $link['path'];
+    }
+  }
+  return $first;
+}
+
+/**
+ * Tells whether a path is one of the current person's own account pages.
+ *
+ * Those pages (profile, settings, mentions) look like the rest of Drop Suite
+ * for people who use it. Other people's accounts keep Backdrop's own look.
+ *
+ * @param string $path
+ *   The system path to check.
+ *
+ * @return bool
+ */
+function _drop_suite_is_own_account_path($path) {
+  global $user;
+  $own = 'user/' . $user->uid;
+  return $user->uid && ($path === $own || strpos($path, $own . '/') === 0) && _drop_suite_person_uses_drop();
+}
+
+/**
+ * Implements hook_admin_paths_alter().
+ *
+ * Backdrop counts account forms as admin pages, so people who may see the
+ * administration theme would get it on their own settings.
+ */
+function drop_suite_admin_paths_alter(&$paths) {
+  global $user;
+  if (_drop_suite_person_uses_drop()) {
+    $paths['user/' . $user->uid . '/edit'] = FALSE;
+  }
+}
+
+/**
+ * Form process callback: arranges a person's own account form in sections.
+ *
+ * Runs when all modules have altered the form but before its fields are
+ * processed, so it sees every module's fields and their values and AJAX keep
+ * working. Sections, most wanted first: email notifications, sign-in, region
+ * and language, display. Anything not known here stays in the tabs below.
+ */
+function _drop_suite_account_form_process($form, &$form_state) {
+  // Email notifications: each module's own fieldset becomes a plain part of
+  // one section.
+  $form['drop_account_email'] = array(
+    '#type' => 'fieldset',
+    '#title' => t('Email notifications'),
+    '#description' => t('Emails go to @mail.', array('@mail' => $form['#user']->mail)),
+    '#weight' => -30,
+    '#access' => FALSE,
+  );
+  // Simplenews gives its list of newsletters no label of its own.
+  if (isset($form['subscriptions']['newsletters'])) {
+    $form['subscriptions']['newsletters']['#title'] = t('Newsletters');
+    if (empty($form['subscriptions']['newsletters']['#options'])) {
+      $form['subscriptions']['#access'] = FALSE;
+    }
+  }
+  _drop_suite_account_form_move($form, 'drop_account_email', array('droptickets_email', 'subscriptions', 'mimemail'));
+
+  // Sign-in: the current password goes last, next to what needs it. Core's
+  // own group goes inside a section: at the top level, Field UI's saved
+  // position for it ("Manage fields") would override the order here.
+  $form['account']['mail']['#description'] = t('Used to sign in, reset your password and send you notifications. Other people do not see it here.');
+  if (isset($form['account']['current_pass'])) {
+    $form['account']['current_pass']['#weight'] = 10;
+    $form['account']['current_pass']['#description'] = t('Only needed to change your email address or password. <a href="@url">Reset password</a>', array('@url' => url('user/password')));
+  }
+  $form['drop_account_signin'] = array(
+    '#type' => 'fieldset',
+    '#title' => t('Sign-in'),
+    '#weight' => -20,
+    '#access' => FALSE,
+  );
+  _drop_suite_account_form_move($form, 'drop_account_signin', array('account'));
+
+  // Region and language: out of the tabs.
+  if (isset($form['region_language'])) {
+    unset($form['region_language']['#group']);
+    $form['region_language']['#weight'] = -15;
+  }
+
+  // Display: layout preferences and help panels.
+  $form['drop_account_display'] = array(
+    '#type' => 'fieldset',
+    '#title' => t('Display'),
+    '#weight' => -10,
+    '#access' => FALSE,
+  );
+  _drop_suite_account_form_move($form, 'drop_account_display', array('drop_display', 'drop_help_prefs'));
+
+  // The tabs hold whatever is left; without any, leave out the empty box.
+  $has_tabs = FALSE;
+  foreach (element_children($form) as $key) {
+    if (isset($form[$key]['#group']) && $form[$key]['#group'] === 'additional_settings' && (!isset($form[$key]['#access']) || $form[$key]['#access'])) {
+      $has_tabs = TRUE;
+      break;
+    }
+  }
+  if (!$has_tabs) {
+    $form['additional_settings']['#access'] = FALSE;
+  }
+  return $form;
+}
+
+/**
+ * Moves top-level fieldsets of the account form into a section.
+ *
+ * @param array $form
+ *   The form, by reference.
+ * @param string $section
+ *   Key of the section, shown once something visible is in it.
+ * @param array $keys
+ *   Keys of the fieldsets to move, in order; missing ones are skipped.
+ */
+function _drop_suite_account_form_move(array &$form, $section, array $keys) {
+  foreach ($keys as $weight => $key) {
+    if (!isset($form[$key])) {
+      continue;
+    }
+    $part = $form[$key];
+    unset($form[$key], $part['#group']);
+    $part['#type'] = 'container';
+    $part['#weight'] = $weight;
+    if (!isset($part['#access']) || $part['#access']) {
+      $form[$section]['#access'] = TRUE;
+    }
+    $form[$section][$key] = $part;
+  }
+}
+
+/**
+ * Submit handler: a person's own account form leads back into Drop Suite.
+ *
+ * Only the default; a destination in the URL still wins.
+ */
+function _drop_suite_account_form_submit($form, &$form_state) {
+  $form_state['redirect'] = _drop_suite_landing_path();
+}
+
+/**
  * Implements hook_form_FORM_ID_alter() for user_profile_form.
  *
- * Adds a Display preferences fieldset to the user edit form.
+ * Adds a Display preferences fieldset to the user edit form, and arranges the
+ * form in sections when it is the person's own.
  */
 function drop_suite_form_user_profile_form_alter(&$form, &$form_state, $form_id) {
   $account = isset($form['#user']) ? $form['#user'] : NULL;
@@ -2844,6 +3042,16 @@ function drop_suite_form_user_profile_form_alter(&$form, &$form_state, $form_id)
       'wide' => t('Wide (320px)'),
     ),
   );
+
+  if ($account && $account->uid == $GLOBALS['user']->uid && _drop_suite_person_uses_drop()) {
+    backdrop_set_title(t('My settings'));
+    $form['#process'][] = '_drop_suite_account_form_process';
+    $form['#submit'][] = '_drop_suite_account_form_submit';
+    $target = drop_suite_return_path(_drop_suite_landing_path());
+    $form['actions']['cancel_form']['#href'] = $target['path'];
+    $form['actions']['cancel_form']['#options']['query'] = $target['query'];
+    $form['actions']['cancel_form']['#options']['fragment'] = $target['fragment'];
+  }
 }
 
 /**
