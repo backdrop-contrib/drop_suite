@@ -177,4 +177,36 @@ class DropDashboardBulletinsTest extends BackdropWebTestCase {
     $this->assertTrue(strpos($message['body'][0], '<') === FALSE, 'The plain text format sends no HTML.');
   }
 
+  /**
+   * Checks that update 1002 fixes the history view and email format.
+   */
+  public function testUpdate1002PinsFirstAndDefaultsToHtml() {
+    module_load_install('drop_dashboard');
+
+    // Put the site back in its state before update 1002.
+    $view = config('views.view.drop_bulletins');
+    $this->assertFalse($view->isNew(), 'The bulletin history view exists.');
+    $sorts = $view->get('display.default.display_options.sorts');
+    unset($sorts['sticky']);
+    $view->set('display.default.display_options.sorts', $sorts);
+    $view->save();
+    $settings = config('drop_dashboard.bulletins');
+    $settings->clear('email_format');
+    $settings->save();
+
+    drop_dashboard_update_1002();
+
+    $sorts = config_get('views.view.drop_bulletins', 'display.default.display_options.sorts');
+    $this->assertEqual(array_keys($sorts), array('sticky', 'created', 'nid'), 'The pinned sort comes before the date sorts.');
+    $this->assertEqual($sorts['sticky']['order'], 'DESC', 'Pinned bulletins sort first.');
+    $this->assertEqual(config_get('drop_dashboard.bulletins', 'email_format'), 'html', 'Email defaults to HTML.');
+
+    // Running it again changes nothing, and keeps a chosen format.
+    config_set('drop_dashboard.bulletins', 'email_format', 'plain');
+    drop_dashboard_update_1002();
+    $sorts = config_get('views.view.drop_bulletins', 'display.default.display_options.sorts');
+    $this->assertEqual(array_keys($sorts), array('sticky', 'created', 'nid'), 'Running the update twice does not add a second pinned sort.');
+    $this->assertEqual(config_get('drop_dashboard.bulletins', 'email_format'), 'plain', 'The update keeps an email format that was already chosen.');
+  }
+
 }
