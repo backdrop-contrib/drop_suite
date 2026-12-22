@@ -2,5 +2,6 @@
     "_config_name": "drop_suite.settings",
     "nav_position": "side",
     "narrow_page_width": 1000,
-    "meeting_enabled": true
+    "meeting_enabled": true,
+    "drop_only": false
 }

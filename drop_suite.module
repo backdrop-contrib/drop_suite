@@ -1290,6 +1290,70 @@ function drop_suite_library() {
  */
 function drop_suite_init() {
   backdrop_add_css(backdrop_get_path('module', 'drop_suite') . '/drop_suite.css');
+  _drop_suite_send_visitor_to_login();
+}
+
+/**
+ * Tells whether this site is used only for Drop Suite.
+ *
+ * @return bool
+ *   The site-wide setting drop_suite.settings:drop_only, off by default.
+ */
+function drop_suite_is_drop_only() {
+  return (bool) config_get('drop_suite.settings', 'drop_only');
+}
+
+/**
+ * Sends a visitor who may not see this page to the login form.
+ *
+ * Only on sites used only for Drop Suite. After logging in they get the page
+ * they asked for. Public pages, password reset links and web addresses that
+ * other services post to are not affected, because visitors have access to
+ * them. Setting Backdrop's 403 page to user/login is not an option: it is also
+ * used for people who are logged in, whom user/login sends away again.
+ */
+function _drop_suite_send_visitor_to_login() {
+  if (user_is_logged_in() || !drop_suite_is_drop_only() || backdrop_is_cli()) {
+    return;
+  }
+  // Scripts expect an error, not a login page.
+  $is_read = isset($_SERVER['REQUEST_METHOD']) && in_array($_SERVER['REQUEST_METHOD'], array('GET', 'HEAD'), TRUE);
+  $is_ajax = isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
+  if (!$is_read || $is_ajax) {
+    return;
+  }
+  $item = menu_get_item();
+  if (!$item || $item['access'] || $item['path'] === 'user/login') {
+    return;
+  }
+
+  // Keep the whole address, with a destination it may carry itself. That one
+  // must not steer this redirect, so take it out of the request.
+  $destination = current_path();
+  $query = backdrop_get_query_parameters();
+  if ($query) {
+    $destination .= '?' . backdrop_http_build_query($query);
+  }
+  unset($_GET['destination']);
+  backdrop_goto('user/login', array('query' => array('destination' => $destination)));
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for user_login.
+ */
+function drop_suite_form_user_login_alter(&$form, &$form_state) {
+  if (drop_suite_is_drop_only()) {
+    $form['#submit'][] = '_drop_suite_login_submit';
+  }
+}
+
+/**
+ * Submit handler: logging in leads to Drop Suite, not to the profile page.
+ *
+ * Only the default; a destination in the URL still wins.
+ */
+function _drop_suite_login_submit($form, &$form_state) {
+  $form_state['redirect'] = 'drop';
 }
 
 /**

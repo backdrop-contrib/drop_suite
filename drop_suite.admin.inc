@@ -972,6 +972,19 @@ function drop_suite_project_delete_form_submit($form, &$form_state) {
 function drop_suite_settings_form($form, &$form_state) {
   $config = config('drop_suite.settings');
 
+  $form['site_use'] = array(
+    '#type' => 'fieldset',
+    '#title' => t('Site use'),
+    '#collapsible' => TRUE,
+    '#collapsed' => !drop_suite_is_drop_only(),
+  );
+  $form['site_use']['drop_only'] = array(
+    '#type' => 'checkbox',
+    '#title' => t('Use this site only for Drop Suite'),
+    '#default_value' => drop_suite_is_drop_only(),
+    '#description' => t('For sites without a public website. Drop Suite becomes the home page, people who are not logged in are asked to log in, and the "Website" link leaves the menu. Published content that visitors may see stays public: unpublish pages you no longer need. Turning this off brings back the earlier home page.'),
+  );
+
   $form['page_layout'] = array(
     '#type' => 'fieldset',
     '#title' => t('Page layout'),
@@ -1033,6 +1046,39 @@ function drop_suite_settings_form_submit($form, &$form_state) {
   if (isset($form_state['values']['meeting_enabled'])) {
     $config->set('meeting_enabled', (bool) $form_state['values']['meeting_enabled']);
   }
+  _drop_suite_set_drop_only($config, (bool) $form_state['values']['drop_only']);
   $config->save();
   backdrop_set_message(t('Settings saved.'));
+}
+
+/**
+ * Turns "Use this site only for Drop Suite" on or off, with the home page.
+ *
+ * Does nothing when the setting doesn't change, so a home page someone chose
+ * in the meantime is left alone.
+ *
+ * @param Config $config
+ *   The drop_suite.settings config object; the caller saves it.
+ * @param bool $drop_only
+ *   The new value.
+ */
+function _drop_suite_set_drop_only($config, $drop_only) {
+  if ($drop_only === drop_suite_is_drop_only()) {
+    return;
+  }
+  $config->set('drop_only', $drop_only);
+  $front = config_get('system.core', 'site_frontpage');
+  if ($drop_only && $front !== 'drop') {
+    $config->set('previous_frontpage', $front);
+    config_set('system.core', 'site_frontpage', 'drop');
+  }
+  elseif (!$drop_only) {
+    $previous = $config->get('previous_frontpage');
+    if ($front === 'drop' && $previous) {
+      config_set('system.core', 'site_frontpage', $previous);
+    }
+    $config->clear('previous_frontpage');
+  }
+  // Pages cached for visitors would keep the old behavior.
+  cache('page')->flush();
 }

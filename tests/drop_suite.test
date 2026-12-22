@@ -1130,3 +1130,101 @@ class DropSuiteAccountMenuTest extends BackdropWebTestCase {
   }
 
 }
+
+/**
+ * Tests the "Use this site only for Drop Suite" setting.
+ */
+class DropSuiteDropOnlyTest extends BackdropWebTestCase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop Suite only site',
+      'description' => 'Visitors are asked to log in and go on to the page they wanted; public pages stay public; turning it off restores the home page.',
+      'group'       => 'Drop Suite',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp(array('drop_suite'));
+  }
+
+  /**
+   * The setting, from turning it on to turning it off.
+   */
+  public function testDropOnly() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access projects'));
+    $front = config_get('system.core', 'site_frontpage');
+
+    // Off by default: a visitor gets access denied.
+    $this->backdropGet('drop/projects');
+    $this->assertResponse(403);
+
+    $this->backdropLogin($admin);
+    $this->backdropPost('drop/settings/base', array('drop_only' => TRUE), t('Save settings'));
+    $this->assertEqual('drop', $this->savedFront(), 'Drop Suite is the home page.');
+    $this->backdropGet('drop/projects');
+    $this->assertNoRaw('drop-nav-website', 'The Website link is gone.');
+    $this->backdropLogout();
+
+    // The home page and a deep link lead to the login form and back.
+    $this->backdropGet('');
+    $this->assertUrl('user/login', array('query' => array('destination' => 'drop')), 'The home page asks visitors to log in.');
+    $this->assertFieldByName('pass');
+    $this->backdropGet('drop/projects', array('query' => array('sort' => 'desc', 'destination' => 'drop')));
+    $this->assertFieldByName('pass');
+    $this->backdropPost(NULL, array('name' => $admin->name, 'pass' => $admin->pass_raw), t('Log in'));
+    $this->assertUrl('drop/projects', array('query' => array('sort' => 'desc', 'destination' => 'drop')), 'Logging in leads to the page they asked for, address intact.');
+    $this->backdropGet('user/logout');
+
+    // The settings link in emails works for visitors too.
+    $this->backdropGet('user/' . $admin->uid . '/edit');
+    $this->assertUrl('user/login', array('query' => array('destination' => 'user/' . $admin->uid . '/edit')));
+
+    // Straight to the login form: Drop Suite, not the profile.
+    $this->backdropPost('user/login', array('name' => $admin->name, 'pass' => $admin->pass_raw), t('Log in'));
+    $this->assertTrue(strpos($this->getUrl(), '/user') === FALSE, 'Logging in does not end on the profile page.');
+
+    // Off again: the old home page is back.
+    $this->backdropPost('drop/settings/base', array('drop_only' => FALSE), t('Save settings'));
+    $this->assertEqual($front, $this->savedFront(), 'The earlier home page is restored.');
+  }
+
+  /**
+   * What must keep working for visitors, and for people without access.
+   */
+  public function testStaysOpen() {
+    config_set('drop_suite.settings', 'drop_only', TRUE);
+    config_set('system.core', 'site_frontpage', 'drop');
+    $person = $this->backdropCreateUser(array('access content'));
+
+    $node = $this->backdropCreateNode(array('type' => 'page'));
+    $this->backdropGet('node/' . $node->nid);
+    $this->assertResponse(200, 'Published content stays public.');
+    $this->assertText($node->title);
+    $this->backdropGet('user/password');
+    $this->assertResponse(200, 'Password reset is open.');
+    $this->assertNoFieldByName('pass');
+    $this->backdropGet(user_pass_reset_url(user_load($person->uid)));
+    $this->assertResponse(200, 'One-time login links work.');
+    $this->assertTrue(strpos($this->getUrl(), 'user/reset/' . $person->uid) !== FALSE, 'The link is not sent to the login form.');
+    $this->assertNoFieldByName('name', NULL, 'No login form.');
+    $this->backdropGet('no-such-page');
+    $this->assertResponse(404, 'A missing page is still a missing page.');
+    $this->backdropGet('drop/projects', array(), array('X-Requested-With: XMLHttpRequest'));
+    $this->assertResponse(403, 'Scripts get an error, not a login page.');
+
+    // Logged in without access: denied, not sent around.
+    $this->backdropLogin($person);
+    $this->backdropGet('drop/projects');
+    $this->assertResponse(403);
+  }
+
+  /**
+   * Reads the home page setting that the site saved.
+   */
+  protected function savedFront() {
+    backdrop_static_reset('config');
+    return config_get('system.core', 'site_frontpage');
+  }
+
+}
