@@ -197,6 +197,25 @@ class DropSuiteLayoutSetupTest extends BackdropWebTestCase {
   }
 
   /**
+   * A button's menu lists only the links the person can open.
+   */
+  public function testSplitButton() {
+    $links = array(
+      array('title' => 'Login page', 'href' => 'user/login'),
+      array('title' => 'No access', 'href' => 'drop/settings'),
+    );
+    // The test itself runs as user 1, who can open everything.
+    $original_user = $GLOBALS['user'];
+    $GLOBALS['user'] = backdrop_anonymous_user();
+    $html = _drop_suite_split_button('<a>Add</a>', $links);
+    $only_denied = _drop_suite_split_button('<a>Add</a>', array($links[1]));
+    $GLOBALS['user'] = $original_user;
+    $this->assertTrue(strpos($html, 'Login page') !== FALSE, 'The menu has the link.');
+    $this->assertTrue(strpos($html, 'No access') === FALSE, 'A link that cannot be opened is left out.');
+    $this->assertEqual($only_denied, '<a>Add</a>', 'Without links it is a plain button.');
+  }
+
+  /**
    * A fresh install puts a working "Drop Suite" link in the main menu.
    *
    * It points to the front door (drop), which people who aren't admins can

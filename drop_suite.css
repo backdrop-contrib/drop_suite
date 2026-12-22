@@ -861,6 +861,81 @@ ul.action-links li a:focus {
   background: var(--drop-highlight, #e3f2fd);
 }
 
+/* A button with a menu of related "Add" links: "Add ticket" with Milestone and
+ * Discussion. Resets what themes do to details elements, like the Add menu. */
+.drop-split {
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.drop-split .drop-snav__action-btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.drop-split details.drop-split__menu {
+  position: relative;
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.drop-split .drop-split__menu > summary {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 0.5rem;
+  background: var(--drop-primary, #1565c0);
+  color: #ffffff;
+  border: 1px solid var(--drop-primary, #1565c0);
+  border-left-color: rgba(255, 255, 255, 0.5);
+  border-radius: 0 4px 4px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.drop-split .drop-split__menu > summary::before,
+.drop-split .drop-split__menu > summary::after {
+  content: none;
+  display: none;
+}
+
+.drop-split .drop-split__menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.drop-split .drop-split__menu > summary:hover,
+.drop-split .drop-split__menu > summary:focus-visible,
+.drop-split .drop-split__menu[open] > summary {
+  background: var(--drop-primary-dark, #0d47a1);
+}
+
+.drop-split .drop-split__menu > summary svg {
+  display: block;
+  fill: currentColor;
+}
+
+.drop-split .drop-quickadd__list {
+  min-width: 9rem;
+}
+
+.drop-split .drop-quickadd__list a {
+  display: block;
+  padding: 0.4rem 0.6rem;
+  border-radius: 4px;
+  color: #263238;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.drop-split .drop-quickadd__list a:hover,
+.drop-split .drop-quickadd__list a:focus {
+  background: #eceff1;
+  color: #263238;
+}
+
 /* Pages without a section nav keep their action links below the title: line
  * them up with the title instead of the theme's list indent. */
 .layout--drop-suite ul.action-links {
