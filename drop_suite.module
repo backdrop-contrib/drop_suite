@@ -2977,9 +2977,13 @@ function drop_suite_admin_paths_alter(&$paths) {
  * Runs when all modules have altered the form but before its fields are
  * processed, so it sees every module's fields and their values and AJAX keep
  * working. Sections, most wanted first: email notifications, sign-in, region
- * and language, display. Anything not known here stays in the tabs below.
+ * and language, display. Any other fieldset becomes a section after those.
+ * Sections are open and drawn as a two-column list (drop-settings-list in
+ * drop_suite.css), so nothing hides behind a tab or a closed box.
  */
 function _drop_suite_account_form_process($form, &$form_state) {
+  $form['#attributes']['class'][] = 'drop-settings-list';
+
   // Email notifications: each module's own fieldset becomes a plain part of
   // one section.
   $form['drop_account_email'] = array(
@@ -2996,15 +3000,37 @@ function _drop_suite_account_form_process($form, &$form_state) {
       $form['subscriptions']['#access'] = FALSE;
     }
   }
+  // Short label: the section already says these are emails.
+  if (isset($form['droptickets_email']['droptickets_email_mode'])) {
+    $form['droptickets_email']['droptickets_email_mode']['#title'] = t('Tickets');
+  }
   _drop_suite_account_form_move($form, 'drop_account_email', array('droptickets_email', 'subscriptions', 'mimemail'));
 
   // Sign-in: the current password goes last, next to what needs it. Core's
   // own group goes inside a section: at the top level, Field UI's saved
   // position for it ("Manage fields") would override the order here.
-  $form['account']['mail']['#description'] = t('Used to sign in, reset your password and send you notifications. Other people do not see it here.');
+  $form['account']['mail']['#description'] = t('For signing in, password resets and notifications.');
+  $form['account']['drop_passwords'] = array(
+    '#type' => 'container',
+    '#attributes' => array('class' => array('drop-form-row')),
+    '#weight' => 10,
+  );
+  if (isset($form['account']['pass'])) {
+    // The current password field says this itself. Keep the rest: it holds the
+    // password rules when the site has them.
+    $note = t('The current password must be entered to set a new password.');
+    $description = str_replace($note, '', $form['account']['pass']['#description']);
+    $form['account']['pass']['#description'] = preg_replace('@^(\s*<br />)+@', '', $description);
+  }
   if (isset($form['account']['current_pass'])) {
     $form['account']['current_pass']['#weight'] = 10;
-    $form['account']['current_pass']['#description'] = t('Only needed to change your email address or password. <a href="@url">Reset password</a>', array('@url' => url('user/password')));
+    $form['account']['current_pass']['#description'] = t('Needed only to change your email address or password. <a href="@url">Forgot it?</a>', array('@url' => url('user/password')));
+  }
+  foreach (array('pass', 'current_pass') as $key) {
+    if (isset($form['account'][$key])) {
+      $form['account']['drop_passwords'][$key] = $form['account'][$key];
+      unset($form['account'][$key]);
+    }
   }
   $form['drop_account_signin'] = array(
     '#type' => 'fieldset',
@@ -3014,10 +3040,12 @@ function _drop_suite_account_form_process($form, &$form_state) {
   );
   _drop_suite_account_form_move($form, 'drop_account_signin', array('account'));
 
-  // Region and language: out of the tabs.
   if (isset($form['region_language'])) {
-    unset($form['region_language']['#group']);
     $form['region_language']['#weight'] = -15;
+    // "Time zone" says it; core's help text only repeats it.
+    if (isset($form['region_language']['timezone'])) {
+      $form['region_language']['timezone']['#description'] = '';
+    }
   }
 
   // Display: layout preferences and help panels.
@@ -3029,17 +3057,15 @@ function _drop_suite_account_form_process($form, &$form_state) {
   );
   _drop_suite_account_form_move($form, 'drop_account_display', array('drop_display', 'drop_help_prefs'));
 
-  // The tabs hold whatever is left; without any, leave out the empty box.
-  $has_tabs = FALSE;
+  // Every fieldset is an open section; nothing is left for the tabs.
   foreach (element_children($form) as $key) {
-    if (isset($form[$key]['#group']) && $form[$key]['#group'] === 'additional_settings' && (!isset($form[$key]['#access']) || $form[$key]['#access'])) {
-      $has_tabs = TRUE;
-      break;
+    if (isset($form[$key]['#type']) && $form[$key]['#type'] === 'fieldset') {
+      unset($form[$key]['#group']);
+      $form[$key]['#collapsible'] = FALSE;
+      $form[$key]['#collapsed'] = FALSE;
     }
   }
-  if (!$has_tabs) {
-    $form['additional_settings']['#access'] = FALSE;
-  }
+  $form['additional_settings']['#access'] = FALSE;
   return $form;
 }
 

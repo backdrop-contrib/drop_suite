@@ -1087,6 +1087,97 @@ ul.action-links li a:focus {
   text-transform: uppercase;
 }
 
+/* ---------------------------------------------------------------------------
+   Settings list: a form's top-level fieldsets drawn as open sections, the
+   name on the left and the fields on the right, with a line between them.
+   For a person's own settings (class drop-settings-list on the form). Themes
+   draw fieldsets as boxes with a coloured, capitalised bar; the rules below
+   undo that on any theme.
+   --------------------------------------------------------------------------- */
+.drop-settings-list > div > fieldset {
+  display: flow-root;
+  position: static;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem 0;
+  border: 0;
+  border-top: 1px solid var(--drop-border, #e0e0e0);
+  border-radius: 0;
+  background: transparent;
+}
+
+/* A floated legend is laid out like any other box. */
+.drop-settings-list > div > fieldset > legend {
+  float: left;
+  position: static;
+  width: 11rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.drop-settings-list > div > fieldset > legend .fieldset-legend {
+  display: block;
+  position: static;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--drop-text, #222222);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.drop-settings-list > div > fieldset > .fieldset-wrapper {
+  margin: 0 0 0 12rem;
+  padding: 0;
+}
+
+.drop-settings-list .form-item {
+  margin: 0 0 0.75rem;
+}
+
+.drop-settings-list fieldset > .fieldset-wrapper > .form-item:last-child,
+.drop-settings-list fieldset .form-wrapper:last-child > .form-item:last-child,
+.drop-settings-list .form-radios .form-item,
+.drop-settings-list .form-checkboxes .form-item {
+  margin-bottom: 0;
+}
+
+.drop-settings-list .description,
+.drop-settings-list .form-item .description {
+  margin: 0.15rem 0 0.35rem;
+  color: var(--drop-text-secondary, #555555);
+}
+
+.drop-settings-list .fieldset-wrapper > .description {
+  margin-bottom: 0.6rem;
+}
+
+.drop-settings-list input.form-text,
+.drop-settings-list input.form-email {
+  max-width: 24rem;
+}
+
+.drop-settings-list .drop-form-row {
+  max-width: 40rem;
+}
+
+.drop-settings-list .drop-form-row > .form-item {
+  flex-basis: 14rem;
+}
+
+.drop-settings-list .form-actions {
+  margin: 0;
+  padding: 1rem 0 0 12rem;
+  border-top: 1px solid var(--drop-border, #e0e0e0);
+}
+
 /* Short option lists (checkboxes, radios) run horizontally. */
 .drop-inline-options .form-checkboxes,
 .drop-inline-options .form-radios {
