@@ -256,7 +256,7 @@ function _drop_suite_is_narrow_page($path) {
     '#^node/add/drop-bulletin$#',
     // Individual ticket view and forms: drop/tickets/{tid}, add, edit.
     '#^drop/tickets/\d+$#',
-    '#^drop/tickets/add$#',
+    '#^drop/tickets/add(/[a-z]+)?$#',
     '#^drop/tickets/\d+/edit$#',
     // Comment edit form on a ticket: drop/tickets/{tid}/comment/{tcid}/edit.
     '#^drop/tickets/\d+/comment/\d+/edit$#',
@@ -1094,9 +1094,51 @@ function _drop_suite_section_nav_actions() {
       $options['attributes']['class'][] = 'drop-snav__action-btn--secondary';
     }
     drop_suite_modal_link_options($link['href'], $options);
-    $actions[] = l($link['title'], $link['href'], $options);
+    $button = l($link['title'], $link['href'], $options);
+    $actions[] = empty($link['more']) ? $button : _drop_suite_split_button($button, $link['more']);
   }
   return $actions;
+}
+
+/**
+ * Returns a section nav button with a small menu of related "Add" links.
+ *
+ * An action link gets the menu from a 'more' key in its '#link' array: links
+ * with 'title' (a noun, as in the Add menu), 'href' and optional
+ * 'localized_options'. Where the action links stay below the page title,
+ * only the button itself shows.
+ *
+ * @param string $button
+ *   The button's HTML.
+ * @param array $links
+ *   The links in the menu.
+ *
+ * @return string
+ *   HTML; just the button if the person can open none of the links.
+ */
+function _drop_suite_split_button($button, array $links) {
+  $items = '';
+  foreach ($links as $link) {
+    if (!backdrop_valid_path($link['href'])) {
+      continue;
+    }
+    $options = isset($link['localized_options']) ? $link['localized_options'] : array();
+    drop_suite_modal_link_options($link['href'], $options);
+    $items .= '<li>' . l($link['title'], $link['href'], $options) . '</li>';
+  }
+  if ($items === '') {
+    return $button;
+  }
+  // Closes the menu on Escape and on a click elsewhere.
+  backdrop_add_js(backdrop_get_path('module', 'drop_suite') . '/drop_suite.quick_add.js');
+  $label = t('Add something else');
+  return '<span class="drop-split">' . $button
+    . '<details class="drop-quickadd drop-split__menu">'
+    . '<summary title="' . $label . '" aria-label="' . $label . '">'
+    . icon('caret-down', array('attributes' => array('width' => 12, 'height' => 12, 'aria-hidden' => 'true')))
+    . '</summary>'
+    . '<ul class="drop-quickadd__list">' . $items . '</ul>'
+    . '</details></span>';
 }
 
 /**
