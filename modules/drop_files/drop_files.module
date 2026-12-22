@@ -59,6 +59,887 @@ function drop_files_permission() {
 }
 
 /**
+ * Implements hook_autoload_info().
+ */
+function drop_files_autoload_info() {
+  return array(
+    'DropFileLink' => 'drop_files.entity.inc',
+    'DropFileLinkController' => 'drop_files.entity.inc',
+  );
+}
+
+/**
+ * Implements hook_entity_info().
+ */
+function drop_files_entity_info() {
+  $info['drop_file_link'] = array(
+    'label' => t('File library link'),
+    'plural label' => t('File library links'),
+    'description' => t('A link in the file library to a document kept elsewhere, such as a Google Doc.'),
+    'entity class' => 'DropFileLink',
+    'controller class' => 'DropFileLinkController',
+    'base table' => 'drop_file_link',
+    'fieldable' => TRUE,
+    'entity keys' => array(
+      'id' => 'lid',
+      'label' => 'title',
+    ),
+    'uri callback' => 'entity_class_uri',
+    'access callback' => 'drop_files_link_access',
+    'module' => 'drop_files',
+    'bundles' => array(
+      'drop_file_link' => array(
+        'label' => t('Link'),
+      ),
+    ),
+  );
+  return $info;
+}
+
+/**
+ * Loads a library link; menu wildcard loader for %drop_file_link.
+ *
+ * @param int $lid
+ *   The link ID.
+ *
+ * @return DropFileLink|false
+ *   The link, or FALSE when there is none.
+ */
+function drop_file_link_load($lid) {
+  $links = entity_load('drop_file_link', array((int) $lid));
+  return $links ? reset($links) : FALSE;
+}
+
+/**
+ * Access callback for library links.
+ *
+ * @param string $op
+ *   'view', 'create', 'update' or 'delete'.
+ * @param DropFileLink|null $link
+ *   The link, if any.
+ * @param object|null $account
+ *   The person; defaults to the current person.
+ *
+ * @return bool
+ *   TRUE when the person may do this.
+ */
+function drop_files_link_access($op, $link = NULL, $account = NULL) {
+  global $user;
+  if (!$account) {
+    $account = $user;
+  }
+  if (user_access('upload drop_files', $account)) {
+    return TRUE;
+  }
+  return $op === 'view' && user_access('access drop_files', $account);
+}
+
+/**
+ * Works out what kind of document a web address points to.
+ *
+ * Recognizes Google Docs, Sheets, Slides, Forms, Drawings, and Drive files
+ * and folders from the shape of the address; every other address is a plain
+ * link labelled with its host name. Nothing is fetched: private Google
+ * documents can't be read without a sign-in, so the title is whatever the
+ * person typed. Same rules as droptickets_document_info().
+ *
+ * @param string $url
+ *   A web address.
+ *
+ * @return array
+ *   An array with the keys:
+ *   - type: doc, sheet, slides, form, drawing, folder, file or link.
+ *   - label: Human readable kind, e.g. "Google Doc", or the host name.
+ *   - icon: A core icon name for icon().
+ *   - google: TRUE for Google documents and Drive items.
+ */
+function drop_files_link_info($url) {
+  $parts = parse_url(trim((string) $url));
+  $host = !empty($parts['host']) ? strtolower($parts['host']) : '';
+  $path = !empty($parts['path']) ? $parts['path'] : '';
+
+  if ($host === 'docs.google.com') {
+    // The first path segment names the kind: /document/d/ID, /spreadsheets/...
+    $known = array(
+      'document' => array('doc', t('Google Doc'), 'file-doc'),
+      'spreadsheets' => array('sheet', t('Google Sheet'), 'file-xls'),
+      'presentation' => array('slides', t('Google Slides'), 'file-ppt'),
+      'forms' => array('form', t('Google Form'), 'clipboard-text'),
+      'drawings' => array('drawing', t('Google Drawing'), 'file'),
+    );
+    // Documents in a Workspace account look like /a/example.com/document/...
+    $path = preg_replace('#^/a/[^/]+#', '', $path);
+    $segments = explode('/', ltrim($path, '/'));
+    if (isset($known[$segments[0]])) {
+      list($type, $label, $icon) = $known[$segments[0]];
+      return array('type' => $type, 'label' => (string) $label, 'icon' => $icon, 'google' => TRUE);
+    }
+  }
+  elseif ($host === 'drive.google.com') {
+    if (strpos($path, '/folders/') !== FALSE) {
+      return array('type' => 'folder', 'label' => (string) t('Google Drive folder'), 'icon' => 'folder', 'google' => TRUE);
+    }
+    return array('type' => 'file', 'label' => (string) t('Google Drive file'), 'icon' => 'google-drive-logo', 'google' => TRUE);
+  }
+
+  return array(
+    'type' => 'link',
+    'label' => $host !== '' ? preg_replace('/^www\./', '', $host) : (string) t('Link'),
+    'icon' => 'link-simple',
+    'google' => FALSE,
+  );
+}
+
+/**
+ * Returns the icon for a library link: the kind of document, with a small
+ * Google mark for Google documents.
+ *
+ * @param string $url
+ *   The link's web address.
+ * @param int $size
+ *   The icon size in pixels.
+ *
+ * @return string
+ *   HTML for the icon.
+ */
+function drop_files_link_icon($url, $size = 40) {
+  $info = drop_files_link_info($url);
+  $html = '<span class="drop-files-link-icon drop-files-link-icon--' . check_plain($info['type']) . ($info['google'] ? ' drop-files-link-icon--google' : '') . '" title="' . check_plain($info['label']) . '">';
+  $html .= icon($info['icon'], array('attributes' => array('width' => $size, 'height' => $size)));
+  if ($info['google'] && $info['icon'] !== 'google-drive-logo') {
+    $badge = max(12, (int) round($size * 0.45));
+    $html .= '<span class="drop-files-link-icon__badge">' . icon('google-logo', array('attributes' => array('width' => $badge, 'height' => $badge))) . '</span>';
+  }
+  $html .= '</span>';
+  return $html;
+}
+
+/**
+ * Returns the "opens outside the site" mark shown after a link's title.
+ *
+ * @return string
+ *   HTML for the mark, with text for screen readers.
+ */
+function drop_files_external_mark() {
+  return '<span class="drop-files-external" title="' . t('Opens outside this site, in a new tab') . '">'
+    . icon('arrow-square-out', array('attributes' => array('width' => 14, 'height' => 14)))
+    . '<span class="element-invisible">' . t('(opens outside this site, in a new tab)') . '</span>'
+    . '</span>';
+}
+
+/**
+ * Removes a library item's project assignments and pins.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ */
+function drop_files_delete_item_data($item_type, $item_id) {
+  foreach (array('drop_files_project', 'drop_files_pin') as $table) {
+    if (db_table_exists($table)) {
+      db_delete($table)
+        ->condition('item_type', $item_type)
+        ->condition('item_id', (int) $item_id)
+        ->execute();
+    }
+  }
+}
+
+/**
+ * Returns the projects of several library items at once.
+ *
+ * @param object[] $items
+ *   Rows with item_type and item_id.
+ *
+ * @return array
+ *   Lists of project IDs keyed by "item_type:item_id". Items for everyone
+ *   are left out.
+ */
+function drop_files_get_items_projects(array $items) {
+  $ids = array();
+  foreach ($items as $item) {
+    $ids[$item->item_type][] = (int) $item->item_id;
+  }
+  $projects = array();
+  if (!$ids) {
+    return $projects;
+  }
+  $query = db_select('drop_files_project', 'dp')
+    ->fields('dp', array('item_type', 'item_id', 'pid'));
+  $or = db_or();
+  foreach ($ids as $type => $list) {
+    $or->condition(db_and()->condition('dp.item_type', $type)->condition('dp.item_id', $list, 'IN'));
+  }
+  $query->condition($or);
+  foreach ($query->execute() as $row) {
+    $projects[$row->item_type . ':' . $row->item_id][] = (int) $row->pid;
+  }
+  return $projects;
+}
+
+/**
+ * Returns the projects of one library item.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ *
+ * @return int[]
+ *   Project IDs; empty when the item is for everyone.
+ */
+function drop_files_get_item_projects($item_type, $item_id) {
+  $projects = drop_files_get_items_projects(array((object) array('item_type' => $item_type, 'item_id' => $item_id)));
+  $key = $item_type . ':' . (int) $item_id;
+  return isset($projects[$key]) ? $projects[$key] : array();
+}
+
+/**
+ * Sets the projects of a library item, replacing any it had.
+ *
+ * Storage allows several projects per item; the forms offer one for now.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ * @param int[] $pids
+ *   Project IDs; empty makes the item for everyone.
+ */
+function drop_files_set_item_projects($item_type, $item_id, array $pids) {
+  $transaction = db_transaction();
+  db_delete('drop_files_project')
+    ->condition('item_type', $item_type)
+    ->condition('item_id', (int) $item_id)
+    ->execute();
+  foreach (array_unique(array_filter(array_map('intval', $pids))) as $pid) {
+    db_insert('drop_files_project')
+      ->fields(array('item_type' => $item_type, 'item_id' => (int) $item_id, 'pid' => $pid))
+      ->execute();
+  }
+}
+
+/**
+ * Returns project names by ID, inactive projects included.
+ *
+ * @param int[] $pids
+ *   Project IDs.
+ *
+ * @return array
+ *   Names keyed by project ID.
+ */
+function drop_files_project_names(array $pids) {
+  $pids = array_unique(array_filter(array_map('intval', $pids)));
+  if (!$pids || !db_table_exists('drop_project')) {
+    return array();
+  }
+  return db_select('drop_project', 'p')
+    ->fields('p', array('pid', 'name'))
+    ->condition('p.pid', $pids, 'IN')
+    ->execute()
+    ->fetchAllKeyed();
+}
+
+/**
+ * Builds the Project select for the upload, edit and link forms.
+ *
+ * Drop Teams and other modules can change its options with a form alter; the
+ * element is always $form['pid'].
+ *
+ * @param int $default
+ *   The selected project ID, or 0 for everyone.
+ *
+ * @return array|null
+ *   A form element, or NULL when the site has no projects.
+ */
+function drop_files_project_element($default = 0) {
+  $options = drop_suite_project_options();
+  // Keep an inactive or hidden project the item already has.
+  if ($default && !isset($options[$default])) {
+    $names = drop_files_project_names(array($default));
+    if ($names) {
+      $options[$default] = $names[$default];
+    }
+  }
+  if (!$options) {
+    return NULL;
+  }
+  return array(
+    '#type' => 'select',
+    '#title' => t('Project'),
+    '#options' => $options,
+    '#empty_option' => t('— Everyone —'),
+    '#empty_value' => 0,
+    '#default_value' => $default,
+    '#select2' => drop_suite_select2('wide'),
+    '#weight' => -5,
+  );
+}
+
+/**
+ * Adds the Project select to a library form.
+ *
+ * @param array $form
+ *   The form.
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The item's ID, or 0 for a new item.
+ * @param int $default
+ *   The project for a new item.
+ */
+function drop_files_add_project_element(array &$form, $item_type, $item_id, $default = 0) {
+  $current = $item_id ? drop_files_get_item_projects($item_type, $item_id) : array();
+  $element = drop_files_project_element($current ? reset($current) : $default);
+  if ($element) {
+    $form['pid'] = $element;
+    $form['#drop_files_projects'] = $current;
+  }
+}
+
+/**
+ * Saves the Project select of a library form.
+ *
+ * An item in several projects (possible in storage, not yet in the forms)
+ * keeps all of them unless the select was changed.
+ *
+ * @param array $form
+ *   The form.
+ * @param array $form_state
+ *   The form state.
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The item's ID.
+ */
+function drop_files_save_project_element(array $form, array $form_state, $item_type, $item_id) {
+  if (!isset($form['pid'])) {
+    return;
+  }
+  $pid = (int) $form_state['values']['pid'];
+  $current = isset($form['#drop_files_projects']) ? $form['#drop_files_projects'] : array();
+  if (count($current) > 1 && $pid === (int) reset($current)) {
+    return;
+  }
+  drop_files_set_item_projects($item_type, $item_id, $pid ? array($pid) : array());
+}
+
+/**
+ * Reads a project ID from a request value, if the person may choose it.
+ *
+ * @param mixed $value
+ *   A submitted value.
+ *
+ * @return int
+ *   A project ID from drop_suite_project_options(), or 0.
+ */
+function drop_files_valid_project($value) {
+  $pid = (int) $value;
+  if ($pid <= 0) {
+    return 0;
+  }
+  $options = drop_suite_project_options();
+  return isset($options[$pid]) ? $pid : 0;
+}
+
+/**
+ * Tells which of several library items a person has pinned.
+ *
+ * @param object[] $items
+ *   Rows with item_type and item_id.
+ * @param int|null $uid
+ *   The person; defaults to the current person.
+ *
+ * @return array
+ *   TRUE values keyed by "item_type:item_id" for pinned items.
+ */
+function drop_files_get_items_pinned(array $items, $uid = NULL) {
+  if ($uid === NULL) {
+    $uid = $GLOBALS['user']->uid;
+  }
+  $ids = array();
+  foreach ($items as $item) {
+    $ids[$item->item_type][] = (int) $item->item_id;
+  }
+  $pinned = array();
+  if (!$ids || !$uid) {
+    return $pinned;
+  }
+  $query = db_select('drop_files_pin', 'pin')
+    ->fields('pin', array('item_type', 'item_id'))
+    ->condition('pin.uid', (int) $uid);
+  $or = db_or();
+  foreach ($ids as $type => $list) {
+    $or->condition(db_and()->condition('pin.item_type', $type)->condition('pin.item_id', $list, 'IN'));
+  }
+  $query->condition($or);
+  foreach ($query->execute() as $row) {
+    $pinned[$row->item_type . ':' . $row->item_id] = TRUE;
+  }
+  return $pinned;
+}
+
+/**
+ * Pins or unpins a library item for a person.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ * @param bool $pin
+ *   TRUE to pin, FALSE to unpin.
+ * @param int|null $uid
+ *   The person; defaults to the current person.
+ */
+function drop_files_set_pinned($item_type, $item_id, $pin, $uid = NULL) {
+  if ($uid === NULL) {
+    $uid = $GLOBALS['user']->uid;
+  }
+  if (!$uid) {
+    return;
+  }
+  if ($pin) {
+    // insertFields() before key(): key() adds the key columns to the insert,
+    // and a later insertFields() would replace them.
+    db_merge('drop_files_pin')
+      ->insertFields(array('created' => REQUEST_TIME))
+      ->key(array('uid' => (int) $uid, 'item_type' => $item_type, 'item_id' => (int) $item_id))
+      ->execute();
+  }
+  else {
+    db_delete('drop_files_pin')
+      ->condition('uid', (int) $uid)
+      ->condition('item_type', $item_type)
+      ->condition('item_id', (int) $item_id)
+      ->execute();
+  }
+}
+
+/**
+ * Tells whether a library item exists and is in the library.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ *
+ * @return bool
+ *   TRUE for a library file or an existing link.
+ */
+function drop_files_item_exists($item_type, $item_id) {
+  if ($item_type === 'file') {
+    return drop_files_is_library_file($item_id);
+  }
+  if ($item_type === 'drop_file_link') {
+    return (bool) drop_file_link_load($item_id);
+  }
+  return FALSE;
+}
+
+/**
+ * Returns the pin button for a library item.
+ *
+ * Without JavaScript it is a link that pins or unpins and comes back; with
+ * JavaScript (drop_files.pin.js) it switches in place.
+ *
+ * @param string $item_type
+ *   'file' or 'drop_file_link'.
+ * @param int $item_id
+ *   The file ID or link ID.
+ * @param bool $pinned
+ *   Whether the person has pinned it.
+ *
+ * @return string
+ *   HTML for the button; empty for people who are not signed in.
+ */
+function drop_files_pin_button($item_type, $item_id, $pinned) {
+  if (!$GLOBALS['user']->uid) {
+    return '';
+  }
+  drop_files_pin_attach();
+  $short = $item_type === 'file' ? 'file' : 'link';
+  $label = $pinned ? t('Unpin from my dashboard') : t('Pin to my dashboard');
+  $classes = array('drop-files-pin');
+  if ($pinned) {
+    $classes[] = 'is-pinned';
+  }
+  return l(
+    drop_files_pin_icon($pinned) . '<span class="element-invisible">' . $label . '</span>',
+    'drop/files/pin/' . $short . '/' . (int) $item_id,
+    array(
+      'html' => TRUE,
+      'query' => array('token' => backdrop_get_token('drop_files_pin')) + backdrop_get_destination(),
+      'attributes' => array(
+        'class' => $classes,
+        'title' => $label,
+        'role' => 'button',
+        'aria-pressed' => $pinned ? 'true' : 'false',
+        'data-drop-files-item' => $short . '-' . (int) $item_id,
+      ),
+    )
+  );
+}
+
+/**
+ * Returns the pin icon.
+ *
+ * @param bool $pinned
+ *   Whether the item is pinned (a filled pin) or not (an outline).
+ *
+ * @return string
+ *   HTML for the icon.
+ */
+function drop_files_pin_icon($pinned) {
+  return icon($pinned ? 'push-pin-fill' : 'push-pin', array('attributes' => array('width' => 18, 'height' => 18)));
+}
+
+/**
+ * Adds the pin button's JavaScript and CSS to the page, once.
+ */
+function drop_files_pin_attach() {
+  $done = &backdrop_static(__FUNCTION__);
+  if ($done) {
+    return;
+  }
+  $done = TRUE;
+  $path = backdrop_get_path('module', 'drop_files');
+  backdrop_add_css($path . '/drop_files.css');
+  backdrop_add_js($path . '/drop_files.pin.js');
+  backdrop_add_js(array(
+    'dropFilesPin' => array(
+      'pinLabel' => t('Pin to my dashboard'),
+      'unpinLabel' => t('Unpin from my dashboard'),
+      'pinIcon' => drop_files_pin_icon(FALSE),
+      'unpinIcon' => drop_files_pin_icon(TRUE),
+    ),
+  ), 'setting');
+}
+
+/**
+ * Page callback: pins or unpins a library item for the current person.
+ *
+ * Answers JavaScript requests (?js=1) with JSON, and others by going back to
+ * the page they came from.
+ *
+ * @param string $short
+ *   'file' or 'link'.
+ * @param string $id
+ *   The file ID or link ID.
+ */
+function drop_files_pin_toggle($short, $id) {
+  $item_type = $short === 'file' ? 'file' : ($short === 'link' ? 'drop_file_link' : '');
+  $item_id = (int) $id;
+  $js = !empty($_GET['js']);
+  if (!$item_type || $item_id <= 0 || !$GLOBALS['user']->uid || empty($_GET['token']) || !backdrop_valid_token($_GET['token'], 'drop_files_pin')) {
+    if ($js) {
+      backdrop_add_http_header('Status', '403 Forbidden');
+      backdrop_json_output(array('error' => t('Reload the page and try again.')));
+      backdrop_exit();
+    }
+    return MENU_ACCESS_DENIED;
+  }
+  if (!drop_files_item_exists($item_type, $item_id)) {
+    if ($js) {
+      backdrop_add_http_header('Status', '404 Not Found');
+      backdrop_json_output(array('error' => t('This item is no longer in the library.')));
+      backdrop_exit();
+    }
+    return MENU_NOT_FOUND;
+  }
+  $key = $item_type . ':' . $item_id;
+  $pinned = drop_files_get_items_pinned(array((object) array('item_type' => $item_type, 'item_id' => $item_id)));
+  $pin = empty($pinned[$key]);
+  drop_files_set_pinned($item_type, $item_id, $pin);
+  if ($js) {
+    backdrop_json_output(array('pinned' => $pin));
+    backdrop_exit();
+  }
+  backdrop_set_message($pin ? t('Pinned to your dashboard.') : t('Unpinned from your dashboard.'));
+  backdrop_goto('drop/files');
+}
+
+/**
+ * Implements hook_block_info().
+ */
+function drop_files_block_info() {
+  $blocks['pinned'] = array(
+    'info' => t('Files: my pinned files'),
+    'description' => t('Files and links the person viewing the page has pinned, newest pin first.'),
+  );
+  $blocks['new'] = array(
+    'info' => t('Files: new files'),
+    'description' => t('Files and links added recently, for everyone or in projects the person viewing the page works on.'),
+  );
+  return $blocks;
+}
+
+/**
+ * Implements hook_block_configure().
+ */
+function drop_files_block_configure($delta = '', $settings = array()) {
+  $form = array();
+  if ($delta === 'pinned') {
+    $form['limit'] = array(
+      '#type' => 'number',
+      '#title' => t('Items to show'),
+      '#description' => t('The block links to the full list when there are more. 0 shows them all.'),
+      '#min' => 0,
+      '#max' => 100,
+      '#default_value' => isset($settings['limit']) ? (int) $settings['limit'] : 10,
+    );
+  }
+  if ($delta === 'new') {
+    $form['limit'] = array(
+      '#type' => 'number',
+      '#title' => t('Items to show'),
+      '#description' => t('The block links to the library when there are more. 0 shows them all.'),
+      '#min' => 0,
+      '#max' => 100,
+      '#default_value' => isset($settings['limit']) ? (int) $settings['limit'] : 10,
+    );
+    $form['days'] = array(
+      '#type' => 'number',
+      '#title' => t('Days to look back'),
+      '#description' => t('Files and links added in this many days count as new.'),
+      '#min' => 1,
+      '#max' => 365,
+      '#default_value' => isset($settings['days']) ? (int) $settings['days'] : 14,
+    );
+  }
+  return $form;
+}
+
+/**
+ * Implements hook_block_view().
+ */
+function drop_files_block_view($delta = '', $settings = array()) {
+  if (!user_access('access drop_files') || !$GLOBALS['user']->uid) {
+    return array();
+  }
+  $limit = isset($settings['limit']) ? (int) $settings['limit'] : 10;
+  if ($delta === 'pinned') {
+    return array(
+      'subject' => t('My @files', array('@files' => backdrop_strtolower(drop_files_display_name()))),
+      'content' => drop_files_pinned_block($limit),
+    );
+  }
+  if ($delta === 'new') {
+    $days = isset($settings['days']) ? max(1, (int) $settings['days']) : 14;
+    return array(
+      'subject' => t('New @files', array('@files' => backdrop_strtolower(drop_files_display_name()))),
+      'content' => drop_files_new_block($limit, $days),
+    );
+  }
+  return array();
+}
+
+/**
+ * Builds the "New files" block: files and links added recently.
+ *
+ * Items for everyone are always listed. An item with projects is left out
+ * only when all of its projects are hidden from the viewer by
+ * hook_drop_files_hidden_projects() (Drop Teams hides other teams'
+ * projects). The library itself still lists everything.
+ *
+ * @param int $limit
+ *   The most items to list; 0 for all.
+ * @param int $days
+ *   How many days back an item counts as new.
+ *
+ * @return array
+ *   Render array.
+ */
+function drop_files_new_block($limit = 10, $days = 14) {
+  $query = drop_files_library_query();
+  $query->condition('items.created', REQUEST_TIME - $days * 86400, '>=');
+  drop_files_limit_to_visible_projects($query, $GLOBALS['user']);
+  $query->orderBy('items.created', 'DESC');
+  $query->orderBy('items.item_id', 'DESC');
+  if ($limit) {
+    $query->range(0, $limit + 1);
+  }
+  $items = $query->execute()->fetchAll();
+  $has_more = $limit && count($items) > $limit;
+  if ($has_more) {
+    array_pop($items);
+  }
+
+  $empty = format_plural($days, 'Nothing new in the last day.', 'Nothing new in the last @count days.');
+  $build = drop_files_item_list($items, $empty, FALSE, TRUE);
+  if ($items) {
+    $build['#suffix'] = '<p class="drop-files-block-more">' . l(t('See all @files', array('@files' => backdrop_strtolower(drop_files_display_name()))), 'drop/files') . '</p>';
+  }
+  return $build;
+}
+
+/**
+ * Returns the project IDs whose items a person's feeds leave out.
+ *
+ * @param object $account
+ *   The person.
+ *
+ * @return int[]
+ *   Project IDs from every hook_drop_files_hidden_projects().
+ */
+function drop_files_hidden_projects($account) {
+  $hidden = array();
+  foreach (module_implements('drop_files_hidden_projects') as $module) {
+    $result = module_invoke($module, 'drop_files_hidden_projects', $account);
+    if (is_array($result)) {
+      $hidden = array_merge($hidden, $result);
+    }
+  }
+  return array_values(array_unique(array_filter(array_map('intval', $hidden))));
+}
+
+/**
+ * Leaves out of a library item query the items a person has no project for.
+ *
+ * Keeps items for everyone (no projects) and items with at least one project
+ * that is not hidden from the person.
+ *
+ * @param SelectQueryInterface $query
+ *   A query from drop_files_library_query().
+ * @param object $account
+ *   The person.
+ */
+function drop_files_limit_to_visible_projects(SelectQueryInterface $query, $account) {
+  $hidden = drop_files_hidden_projects($account);
+  if (!$hidden) {
+    return;
+  }
+  $any = db_select('drop_files_project', 'dfp_any');
+  $any->addExpression('1');
+  $any->where('dfp_any.item_type = items.item_type AND dfp_any.item_id = items.item_id');
+
+  $visible = db_select('drop_files_project', 'dfp_visible');
+  $visible->addExpression('1');
+  $visible->where('dfp_visible.item_type = items.item_type AND dfp_visible.item_id = items.item_id');
+  $visible->condition('dfp_visible.pid', $hidden, 'NOT IN');
+
+  $query->condition(db_or()->notExists($any)->exists($visible));
+}
+
+/**
+ * Builds the "My files" block: the viewer's pinned files and links.
+ *
+ * @param int $limit
+ *   The most items to list; 0 for all.
+ *
+ * @return array
+ *   Render array.
+ */
+function drop_files_pinned_block($limit = 10) {
+  $query = drop_files_library_query();
+  $query->innerJoin('drop_files_pin', 'pin', 'pin.item_type = items.item_type AND pin.item_id = items.item_id AND pin.uid = :uid', array(':uid' => $GLOBALS['user']->uid));
+  $query->orderBy('pin.created', 'DESC');
+  $query->orderBy('items.created', 'DESC');
+  // One more than shown tells whether to link to the full list.
+  if ($limit) {
+    $query->range(0, $limit + 1);
+  }
+  $items = $query->execute()->fetchAll();
+  $has_more = $limit && count($items) > $limit;
+  if ($has_more) {
+    array_pop($items);
+  }
+
+  $empty = t('Nothing pinned yet. Use the pin on a file or link in the library to keep it here.');
+  $build = drop_files_item_list($items, $empty, TRUE);
+  if ($has_more) {
+    $build['#suffix'] = '<p class="drop-files-block-more">' . l(t('All my pinned items'), 'drop/files', array('query' => array('pinned' => 1))) . '</p>';
+  }
+  return $build;
+}
+
+/**
+ * Builds a compact list of library items for a dashboard block.
+ *
+ * @param object[] $items
+ *   Rows from drop_files_library_query().
+ * @param string $empty
+ *   Text shown when there are no items.
+ * @param bool $pinned
+ *   TRUE when every item is pinned by the viewer (My files): the pin then
+ *   unpins, and an unpinned row leaves the list.
+ * @param bool $show_author
+ *   TRUE to show who added each item.
+ *
+ * @return array
+ *   Render array.
+ */
+function drop_files_item_list(array $items, $empty, $pinned = FALSE, $show_author = FALSE) {
+  $path = backdrop_get_path('module', 'drop_files');
+  $build = array(
+    '#attached' => array('css' => array($path . '/drop_files.css')),
+  );
+  if (!$items) {
+    $build['#markup'] = '<p class="drop-files-block-empty">' . $empty . '</p>';
+    return $build;
+  }
+  $pins = $pinned ? array() : drop_files_get_items_pinned($items);
+  $authors = array();
+  if ($show_author) {
+    $uids = array();
+    foreach ($items as $item) {
+      $uids[] = $item->uid;
+    }
+    $authors = user_load_multiple(array_unique($uids));
+  }
+
+  $html = '<ul class="drop-files-mini-list' . ($pinned ? ' drop-files-mini-list--pinned' : '') . '" data-empty="' . check_plain($empty) . '">';
+  foreach ($items as $item) {
+    $key = $item->item_type . ':' . $item->item_id;
+    $open = drop_files_item_open_link($item);
+    if ($item->item_type === 'drop_file_link') {
+      $icon = drop_files_link_icon($item->url, 20);
+      $info = drop_files_link_info($item->url);
+      $meta = array(check_plain($info['label']));
+    }
+    else {
+      $icon = drop_files_file_thumbnail($item, 20);
+      $meta = array(format_size($item->filesize));
+    }
+    if ($show_author) {
+      $name = isset($authors[$item->uid]) ? user_format_name($authors[$item->uid]) : t('Someone');
+      $meta[] = t('@name, @date', array('@name' => $name, '@date' => format_date($item->created, 'custom', 'M j')));
+    }
+    $html .= '<li class="drop-files-mini-item">';
+    $html .= '<span class="drop-files-mini-icon">' . $icon . '</span>';
+    $html .= '<span class="drop-files-mini-body">';
+    $html .= '<a href="' . check_url($open['url']) . '"' . backdrop_attributes($open['attributes'] + array('class' => array('drop-files-mini-title'))) . '>' . check_plain($item->title) . '</a>' . $open['mark'];
+    $html .= '<span class="drop-files-mini-meta">' . implode(' · ', $meta) . '</span>';
+    $html .= '</span>';
+    $html .= drop_files_pin_button($item->item_type, $item->item_id, $pinned || !empty($pins[$key]));
+    $html .= '</li>';
+  }
+  $html .= '</ul>';
+  $build['#markup'] = $html;
+  return $build;
+}
+
+/**
+ * Implements hook_entity_delete().
+ *
+ * Items in a deleted project become items for everyone.
+ */
+function drop_files_entity_delete($entity) {
+  if ($entity->entityType() === 'drop_project' && db_table_exists('drop_files_project')) {
+    db_delete('drop_files_project')
+      ->condition('pid', (int) $entity->id())
+      ->execute();
+  }
+}
+
+/**
+ * Implements hook_file_delete().
+ */
+function drop_files_file_delete($file) {
+  drop_files_delete_item_data('file', $file->fid);
+}
+
+/**
  * Implements hook_menu().
  */
 function drop_files_menu() {
@@ -116,6 +997,55 @@ function drop_files_menu() {
     'access callback' => 'drop_files_library_file_access',
     'access arguments' => array(2),
     'file' => 'drop_files.pages.inc',
+  );
+
+  $items['drop/files/link/add'] = array(
+    'title' => 'Add link',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('drop_files_link_form'),
+    'access callback' => 'user_access',
+    'access arguments' => array('upload drop_files'),
+    'file' => 'drop_files.pages.inc',
+  );
+
+  // Links open their address; this path is only a fallback so the entity has
+  // a URI. It sends people on to the address.
+  $items['drop/files/link/%drop_file_link'] = array(
+    'title callback' => 'entity_label',
+    'title arguments' => array('drop_file_link', 3),
+    'page callback' => 'drop_files_link_redirect',
+    'page arguments' => array(3),
+    'access callback' => 'user_access',
+    'access arguments' => array('access drop_files'),
+    'file' => 'drop_files.pages.inc',
+  );
+
+  $items['drop/files/link/%drop_file_link/edit'] = array(
+    'title' => 'Edit link',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('drop_files_link_form', 3),
+    'access callback' => 'user_access',
+    'access arguments' => array('upload drop_files'),
+    'file' => 'drop_files.pages.inc',
+  );
+
+  $items['drop/files/link/%drop_file_link/delete'] = array(
+    'title' => 'Delete link',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('drop_files_link_delete_form', 3),
+    'access callback' => 'user_access',
+    'access arguments' => array('upload drop_files'),
+    'file' => 'drop_files.pages.inc',
+  );
+
+  // Pin or unpin a file (drop/files/pin/file/FID) or link
+  // (drop/files/pin/link/LID). Needs the drop_files_pin token.
+  $items['drop/files/pin/%/%'] = array(
+    'page callback' => 'drop_files_pin_toggle',
+    'page arguments' => array(3, 4),
+    'access callback' => 'user_access',
+    'access arguments' => array('access drop_files'),
+    'type' => MENU_CALLBACK,
   );
 
   // AJAX upload endpoint for drag-and-drop.
@@ -267,8 +1197,8 @@ function drop_files_drop_section_links($section) {
 /**
  * Implements hook_menu_local_tasks_alter().
  *
- * Adds an "Upload files" action to the file pages; Drop Suite shows it as a
- * button on the right of the section nav. On the file list it opens the
+ * Adds "Upload files" and "Add link" actions to the file pages; Drop Suite
+ * shows them as buttons on the right of the section nav. On the file list it opens the
  * drag-and-drop zone (drop_files.js); elsewhere, or without JavaScript, it
  * goes to the upload page.
  */
@@ -283,6 +1213,9 @@ function drop_files_menu_local_tasks_alter(&$data, $router_item, $root_path) {
   if (!user_access('upload drop_files')) {
     return;
   }
+  // While the list is filtered to a project, new items go to that project.
+  $pid = ($path === 'drop/files' && isset($_GET['pid'])) ? drop_files_valid_project($_GET['pid']) : 0;
+  $query = $pid ? array('pid' => $pid) : array();
   $data['actions']['output'][] = array(
     '#theme' => 'menu_local_action',
     '#link' => array(
@@ -290,9 +1223,33 @@ function drop_files_menu_local_tasks_alter(&$data, $router_item, $root_path) {
       'href' => 'drop/files/upload',
       'localized_options' => array(
         'attributes' => array('id' => 'drop-files-upload-toggle'),
+        'query' => $query,
       ),
     ),
   );
+  if ($path !== 'drop/files/link/add') {
+    $data['actions']['output'][] = array(
+      '#theme' => 'menu_local_action',
+      '#link' => array(
+        'title' => t('Add link'),
+        'href' => 'drop/files/link/add',
+        'localized_options' => array(
+          'attributes' => array('class' => array('button-secondary')),
+          'query' => $query,
+        ),
+      ),
+    );
+  }
+}
+
+/**
+ * Implements hook_drop_help_info().
+ *
+ * Help for the optional Drop Help module. See drop_files.help.inc.
+ */
+function drop_files_drop_help_info() {
+  module_load_include('inc', 'drop_files', 'drop_files.help');
+  return _drop_files_help_items();
 }
 
 /**
@@ -348,27 +1305,42 @@ function drop_files_save_file_tags($fid, array $tag_names) {
   if (!$file) {
     return;
   }
+  $file->field_file_tags[LANGUAGE_NONE] = drop_files_tag_items($tag_names);
+  file_save($file);
+}
 
-  // Clear existing tags.
-  $file->field_file_tags[LANGUAGE_NONE] = array();
+/**
+ * Splits a comma-separated tag string into names.
+ *
+ * @param string $string
+ *   Tags as typed, e.g. "budget, 2027".
+ *
+ * @return string[]
+ *   Trimmed, non-empty tag names.
+ */
+function drop_files_split_tags($string) {
+  return array_values(array_filter(array_map('trim', explode(',', (string) $string)), 'strlen'));
+}
 
-  if (empty($tag_names)) {
-    file_save($file);
-    return;
+/**
+ * Turns tag names into field_file_tags items, creating missing terms.
+ *
+ * @param string[] $tag_names
+ *   Tag names.
+ *
+ * @return array
+ *   Field items, each array('tid' => ...).
+ */
+function drop_files_tag_items(array $tag_names) {
+  $items = array();
+  if (!$tag_names || !taxonomy_vocabulary_load('file_tags')) {
+    return $items;
   }
-
-  // Load the file_tags vocabulary.
-  $vocab = taxonomy_vocabulary_load('file_tags');
-  if (!$vocab) {
-    return;
-  }
-
   foreach ($tag_names as $name) {
     $name = trim($name);
-    if (empty($name)) {
+    if ($name === '') {
       continue;
     }
-
     // Find existing term or create a new one.
     $terms = taxonomy_term_load_multiple_by_name($name, 'file_tags');
     if (!empty($terms)) {
@@ -381,11 +1353,151 @@ function drop_files_save_file_tags($fid, array $tag_names) {
       ));
       taxonomy_term_save($term);
     }
-
-    $file->field_file_tags[LANGUAGE_NONE][] = array('tid' => $term->tid);
+    $items[] = array('tid' => $term->tid);
   }
+  return $items;
+}
 
-  file_save($file);
+/**
+ * Builds the query for library items: uploaded files and links together.
+ *
+ * Each row has the same columns whatever its kind, so lists, blocks, filters
+ * and the pager work on one alias, "items":
+ * - item_type: 'file' or 'drop_file_link' (the entity type).
+ * - item_id: the file ID or link ID.
+ * - title: the file name or the link title.
+ * - created: when it was uploaded or added.
+ * - uid: who uploaded or added it.
+ * - filemime, filesize, uri: for files; empty for links.
+ * - url: for links; empty for files.
+ *
+ * @return SelectQuery
+ *   A query on the items, with no order or range yet.
+ */
+function drop_files_library_query() {
+  // Every column is an expression, so both halves of the UNION list them in
+  // the same order (Backdrop puts plain fields before expressions).
+  $files = db_select('file_managed', 'f');
+  $files->innerJoin('file_usage', 'fu', 'fu.fid = f.fid AND fu.module = :mod AND fu.type = :type', array(':mod' => 'drop_files', ':type' => 'library'));
+  $files->condition('f.status', FILE_STATUS_PERMANENT);
+  $files->addExpression("'file'", 'item_type');
+  $files->addExpression('f.fid', 'item_id');
+  $files->addExpression('f.filename', 'title');
+  $files->addExpression('f.timestamp', 'created');
+  $files->addExpression('f.uid', 'uid');
+  $files->addExpression('f.filemime', 'filemime');
+  $files->addExpression('f.filesize', 'filesize');
+  $files->addExpression('f.uri', 'uri');
+  $files->addExpression("''", 'url');
+
+  $links = db_select('drop_file_link', 'dl');
+  $links->addExpression("'drop_file_link'", 'item_type');
+  $links->addExpression('dl.lid', 'item_id');
+  $links->addExpression('dl.title', 'title');
+  $links->addExpression('dl.created', 'created');
+  $links->addExpression('dl.uid', 'uid');
+  $links->addExpression("''", 'filemime');
+  $links->addExpression('0', 'filesize');
+  $links->addExpression("''", 'uri');
+  $links->addExpression('dl.url', 'url');
+
+  $files->union($links, 'ALL');
+
+  $query = db_select($files, 'items');
+  $query->fields('items');
+  $query->addTag('drop_files_items');
+  return $query;
+}
+
+/**
+ * Loads the tag names of several library items at once.
+ *
+ * @param object[] $items
+ *   Rows with item_type and item_id, as drop_files_library_query() returns.
+ *
+ * @return array
+ *   Lists of tag names keyed by "item_type:item_id".
+ */
+function drop_files_get_item_tags(array $items) {
+  $ids = array();
+  foreach ($items as $item) {
+    $ids[$item->item_type][] = (int) $item->item_id;
+  }
+  $tags = array();
+  if (!$ids || !db_table_exists('field_data_field_file_tags')) {
+    return $tags;
+  }
+  $query = db_select('field_data_field_file_tags', 'ft');
+  $query->innerJoin('taxonomy_term_data', 'td', 'td.tid = ft.field_file_tags_tid');
+  $query->fields('ft', array('entity_type', 'entity_id'));
+  $query->addField('td', 'name');
+  $or = db_or();
+  foreach ($ids as $type => $list) {
+    $or->condition(db_and()->condition('ft.entity_type', $type)->condition('ft.entity_id', $list, 'IN'));
+  }
+  $query->condition($or);
+  $query->orderBy('ft.delta');
+  foreach ($query->execute() as $row) {
+    $tags[$row->entity_type . ':' . $row->entity_id][] = $row->name;
+  }
+  return $tags;
+}
+
+/**
+ * Describes how to open a library item.
+ *
+ * @param object $item
+ *   A row from drop_files_library_query().
+ *
+ * @return array
+ *   An array with the keys:
+ *   - url: Where the item opens (the file, or the link's address).
+ *   - attributes: Attributes for the link (new tab, and for addresses
+ *     outside the site, no referrer).
+ *   - mark: HTML to show after the title ("opens outside the site" for
+ *     links), or an empty string.
+ */
+function drop_files_item_open_link($item) {
+  if ($item->item_type === 'drop_file_link') {
+    return array(
+      'url' => $item->url,
+      'attributes' => array('target' => '_blank', 'rel' => 'noopener noreferrer'),
+      'mark' => drop_files_external_mark(),
+    );
+  }
+  return array(
+    'url' => file_create_url($item->uri),
+    'attributes' => array('target' => '_blank'),
+    'mark' => '',
+  );
+}
+
+/**
+ * Returns the action links for a library item.
+ *
+ * @param object $item
+ *   A row from drop_files_library_query().
+ *
+ * @return string[]
+ *   HTML links.
+ */
+function drop_files_item_action_links($item) {
+  $can_edit = user_access('upload drop_files');
+  $links = array();
+  if ($item->item_type === 'drop_file_link') {
+    if ($can_edit) {
+      $links[] = l(t('Edit'), 'drop/files/link/' . $item->item_id . '/edit');
+      $links[] = l(t('Delete'), 'drop/files/link/' . $item->item_id . '/delete');
+    }
+    return $links;
+  }
+  $links[] = l(t('Details'), 'drop/files/' . $item->item_id . '/view');
+  if ($can_edit) {
+    $links[] = l(t('Edit'), 'drop/files/' . $item->item_id . '/edit');
+    $links[] = l(t('Replace'), 'drop/files/' . $item->item_id . '/replace');
+    $links[] = l(t('Delete'), 'drop/files/' . $item->item_id . '/delete');
+  }
+  return $links;
 }
 
 /**
@@ -395,7 +1507,7 @@ function drop_files_save_file_tags($fid, array $tag_names) {
  * generated thumbnail. Falls back to a Phosphor icon.
  *
  * @param object $file
- *   A file object with uri and filemime properties.
+ *   A file object with uri and filemime properties, or a library item row.
  * @param int $size
  *   The icon size in pixels (used for fallback icons).
  *
@@ -411,7 +1523,9 @@ function drop_files_file_thumbnail($file, $size = 40, $image_style = 'thumbnail'
 
   // PDF files: check for generated thumbnail.
   if ($file->filemime === 'application/pdf' && file_stream_wrapper_valid_scheme('private')) {
-    $thumb_uri = drop_files_pdf_thumbnail_uri($file->fid);
+    // Library item rows (drop_files_library_query()) carry the ID as item_id.
+    $fid = isset($file->fid) ? $file->fid : $file->item_id;
+    $thumb_uri = drop_files_pdf_thumbnail_uri($fid);
     if (file_exists($thumb_uri)) {
       $url = file_create_url($thumb_uri);
       return '<img src="' . check_url($url) . '" alt="" class="drop-files-thumb" style="max-width:' . $size . 'px">';

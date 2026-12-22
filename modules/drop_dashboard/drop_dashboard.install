@@ -72,6 +72,10 @@ function _drop_dashboard_ensure_layout() {
   if (module_exists('droptickets')) {
     $blocks['droptickets:milestone_progress'] = 'column_3';
   }
+  if (module_exists('drop_files')) {
+    module_load_install('drop_files');
+    $blocks += _drop_files_dashboard_blocks();
+  }
   foreach ($blocks as $plugin => $region) {
     _drop_suite_ensure_block_in_region($layout, $plugin, $region);
   }

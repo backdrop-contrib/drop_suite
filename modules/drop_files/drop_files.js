@@ -226,6 +226,9 @@
 
           var xhr = new XMLHttpRequest();
           var url = uploadUrl + '?token=' + encodeURIComponent(token);
+          if (settings.projectId) {
+            url += '&pid=' + encodeURIComponent(settings.projectId);
+          }
 
           xhr.upload.addEventListener('progress', function (e) {
             if (e.lengthComputable) {

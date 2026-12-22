@@ -312,6 +312,8 @@ The dashboard is a layout of blocks, not a page callback. Rules for anything tha
 - **Lists of a person's work use `drop_suite_work_list()`** (title link, due date in red when overdue, "Mark done", an empty line), so "my tasks" and "my activities" look alike. It needs no CSS from the module.
 - **Each block has a "show N" setting where it is a list, and links to the full list when there are more.** Default 10; 0 shows all.
 - **Bulletins** go in the organisation column. Keep the small bold title, author, date and audience badges on one wrapping line. Put the native “Read more” control at the right of the summary. Expand the text flush with the summary, without a nested panel or a repeated opening paragraph. Use the same cards on the history page. The dashboard shows five by default and links to history when more are visible. The primary nav keeps **Bulletins** available even when the feed is short or empty. Keep reaction buttons visible and expose each button’s pressed state. Show **Add bulletin** as a primary local action at the upper right, above the page title, matching **Add ticket**. People who can post see it even before the first bulletin.
+- **Organisation-wide blocks follow team focus.** A block that lists everyone's things (New files) shows items for everyone plus items in the viewer's projects, and leaves out items that belong only to other teams. It asks through a hook that Drop Teams implements (`hook_drop_files_hidden_projects()` returns the projects to leave out), so without Drop Teams it lists everything. An item that is also in one of the viewer's projects stays. This is focus, not privacy: the full list stays one click away and unfiltered, and the block links to it.
+- **Lists of things that aren't work** (files, links) don't use `drop_suite_work_list()`, which is built around due dates and "Mark done". They use a compact list of their own: icon, title link, a muted meta line (kind or size, who added it and when), and the row's personal action (a pin) at the right. Drop Files: `drop_files_item_list()`, classes `drop-files-mini-list` and `drop-files-mini-item`.
 - **Style blocks with the module's own CSS and the shared custom properties** (`--drop-border`, `--drop-text-muted`, `--drop-danger`), never with another module's class names, since the block can be placed without that module's page.
 
 ## Page Width
@@ -410,6 +412,14 @@ Properties: `--drop-priority-{level}-color`, `-bg`, `-text` (and
   it to the `:root` block, to `drop_suite_palette()` and to the table above, in
   the same change. Don't invent a new name in a module's CSS.
 
+**Exception: third-party brand marks.** An icon that stands for another
+company's product may use that product's own colours as fixed values, because
+the colour is how people recognise it: Google Docs blue `#4285f4`, Sheets green
+`#0f9d58`, Slides yellow `#f4b400`, Forms purple `#7248b9`, Drive grey
+`#5f6368` (Drop Files' link icons, `.drop-files-link-icon--*`). Only for the
+mark itself, never for text, buttons or backgrounds, and always with a text
+label or `title` so the colour is not the only clue.
+
 ## Icons
 
 Use the Phosphor icons that ship with Backdrop core, through `icon()`:
@@ -426,6 +436,27 @@ a text alternative: a `title` on the wrapper for the hover hint, plus an
 overlapping time entries): an inline icon next to the item it describes,
 coloured with `--drop-warning` (or `--drop-danger` for errors), with a `title`
 that says what is wrong, e.g. "Overlaps with 10:30–11:15".
+
+**Links that leave the site** (a Google Doc, a Drive folder, any address
+outside Drop Suite): open in a new tab with `target="_blank"` and
+`rel="noopener noreferrer"`, and put a small `arrow-square-out` icon (14px,
+muted) right after the title, with a `title` ("Opens outside this site, in a
+new tab") and the same words in an `element-invisible` span. Don't mark links
+to files on the site the same way. Drop Files: `drop_files_external_mark()`;
+the ticket Documents card should use the same mark.
+
+**Personal pins** (a person's own favourites, shown in a "My …" block): a
+`push-pin` icon button, an outline when off and `push-pin-fill` in
+`--drop-primary` when on, with `role="button"`, `aria-pressed` and a `title`
+("Pin to my dashboard" / "Unpin from my dashboard"). It switches in place
+without reloading, updating every button for the same item on the page, and
+without JavaScript it is a plain link (with a token) that pins and comes back.
+Pins are private to each person. A list filtered to the viewer's pins shows a
+"Pinned by me ×" badge. Drop Files: `drop_files_pin_button()`,
+`drop_files.pin.js`. Reuse this pattern for favourites elsewhere rather than
+a star or a "Favourite" link. Not the same as pinning something to the top
+for everyone (a bulletin's "Pin to the top" checkbox and its "Pinned" badge),
+which is an editor's choice on the item itself.
 
 ## Help panels and "?" icons
 
@@ -490,6 +521,10 @@ in a site lists projects the same way.
   client is not shown in the list. Typing part of the name finds it.
 - If you need a different set (for example inactive projects too), add an
   argument to `drop_suite_project_options()` rather than a new query.
+- **The empty option says what blank means.** Where a project is required
+  but not chosen yet, it is `— Select project —`. Where no project is a real
+  choice meaning the whole organisation (Drop Files), it is `— Everyone —`,
+  and lists show "Everyone" in muted text for those items.
 - This may become a setting later (grouped by client, or client shown after
   the name). Until then there is one list.
 

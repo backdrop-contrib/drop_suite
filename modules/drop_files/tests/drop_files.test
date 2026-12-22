@@ -162,3 +162,474 @@ class DropFilesPrivateTest extends BackdropWebTestCase {
   }
 
 }
+
+/**
+ * Links in the file library (Google Docs and other web addresses).
+ */
+class DropFilesLinkTest extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp('drop_files');
+  }
+
+  /**
+   * Addresses are recognized by their shape, without fetching anything.
+   */
+  public function testLinkInfo() {
+    $cases = array(
+      'https://docs.google.com/document/d/abc/edit' => 'doc',
+      'https://docs.google.com/a/example.com/spreadsheets/d/abc/edit' => 'sheet',
+      'https://docs.google.com/presentation/d/abc' => 'slides',
+      'https://drive.google.com/drive/folders/abc' => 'folder',
+      'https://drive.google.com/file/d/abc/view' => 'file',
+      'https://www.example.com/report' => 'link',
+    );
+    foreach ($cases as $url => $type) {
+      $info = drop_files_link_info($url);
+      $this->assertEqual($info['type'], $type, format_string('@url is a @type.', array('@url' => $url, '@type' => $type)));
+    }
+    $info = drop_files_link_info('https://www.example.com/report');
+    $this->assertEqual($info['label'], 'example.com', 'A plain link is labelled with its host name.');
+    $this->assertFalse($info['google'], 'A plain link is not a Google document.');
+  }
+
+  /**
+   * Update 1102 adds the tables and the Tags field on links to a site.
+   */
+  public function testUpdate1102() {
+    module_load_install('drop_files');
+    foreach (array_keys(_drop_files_schema_1102()) as $table) {
+      db_drop_table($table);
+    }
+    $instance = field_info_instance('drop_file_link', 'field_file_tags', 'drop_file_link');
+    field_delete_instance($instance, FALSE);
+    field_info_cache_clear();
+
+    drop_files_update_1102();
+    foreach (array_keys(_drop_files_schema_1102()) as $table) {
+      $this->assertTrue(db_table_exists($table), format_string('The update created @table.', array('@table' => $table)));
+    }
+    $this->assertTrue(field_info_instance('drop_file_link', 'field_file_tags', 'drop_file_link'), 'The update gave links the Tags field.');
+    // Running it again changes nothing and does not fail.
+    drop_files_update_1102();
+    $this->assertTrue(field_info_instance('file', 'field_file_tags', 'document'), 'File tags are still in place.');
+  }
+
+  /**
+   * A link is added, listed with uploaded files, edited and deleted.
+   */
+  public function testLinkLifecycle() {
+    $file = file_save_data('shared notes', 'public://notes.txt');
+    file_usage_add($file, 'drop_files', 'library', 1);
+
+    $editor = $this->backdropCreateUser(array('access drop_files', 'upload drop_files'));
+    $this->backdropLogin($editor);
+
+    // Only web addresses are accepted.
+    $this->backdropPost('drop/files/link/add', array(
+      'url' => 'javascript:alert(1)',
+      'title' => 'Bad link',
+    ), t('Add link'));
+    $this->assertFalse(db_query('SELECT COUNT(*) FROM {drop_file_link}')->fetchField(), 'A script address is refused.');
+
+    $url = 'https://docs.google.com/document/d/abc123/edit';
+    $this->backdropPost('drop/files/link/add', array(
+      'url' => $url,
+      'title' => 'Budget plan',
+      'tags' => 'finance',
+    ), t('Add link'));
+    $link = db_query('SELECT * FROM {drop_file_link}')->fetchObject();
+    $this->assertTrue($link, 'The link was saved.');
+    if (!$link) {
+      return;
+    }
+    $this->assertEqual($link->kind, 'doc', 'The link is recognized as a Google Doc.');
+    $this->assertEqual($link->uid, $editor->uid, 'The link records who added it.');
+
+    // Listed with the uploaded file, opening in a new tab.
+    $this->backdropGet('drop/files');
+    $this->assertText('Budget plan', 'The link is listed.');
+    $this->assertText('notes.txt', 'The uploaded file is listed too.');
+    $this->assertText('Google Doc', 'The link shows its kind.');
+    $anchors = $this->xpath('//a[@href=:url and @target="_blank" and contains(@rel, "noopener")]', array(':url' => $url));
+    $this->assertTrue($anchors, 'The link opens its address in a new tab.');
+
+    // The tag filter finds the link and leaves the untagged file out.
+    $tid = db_query("SELECT tid FROM {taxonomy_term_data} WHERE name = 'finance'")->fetchField();
+    $this->backdropGet('drop/files', array('query' => array('tag' => $tid)));
+    $this->assertText('Budget plan', 'The tag filter finds the link.');
+    $this->assertNoText('notes.txt', 'The tag filter leaves out the untagged file.');
+
+    // Search covers both kinds.
+    $this->backdropGet('drop/files', array('query' => array('search' => 'budget')));
+    $this->assertText('Budget plan', 'Search finds the link.');
+    $this->assertNoText('notes.txt', 'Search leaves out files that do not match.');
+
+    // Edit.
+    $this->backdropPost('drop/files/link/' . $link->lid . '/edit', array(
+      'title' => 'Budget plan 2027',
+      'url' => 'https://drive.google.com/drive/folders/xyz',
+    ), t('Save'));
+    $kind = db_query('SELECT kind FROM {drop_file_link} WHERE lid = :lid', array(':lid' => $link->lid))->fetchField();
+    $this->assertEqual($kind, 'folder', 'A changed address changes the kind.');
+
+    // The entity path sends people on to the address (not followed here).
+    $this->maximumRedirects = 0;
+    $this->backdropGet('drop/files/link/' . $link->lid);
+    $this->assertResponse(302);
+    $this->maximumRedirects = 5;
+
+    // People who can only view the library cannot change links.
+    $reader = $this->backdropCreateUser(array('access drop_files'));
+    $this->backdropLogin($reader);
+    $this->backdropGet('drop/files');
+    $this->assertText('Budget plan 2027', 'Readers see links.');
+    $this->backdropGet('drop/files/link/' . $link->lid . '/edit');
+    $this->assertResponse(403, 'Readers cannot edit links.');
+
+    // Delete removes the link and its project and pin rows.
+    db_insert('drop_files_pin')->fields(array('uid' => $editor->uid, 'item_type' => 'drop_file_link', 'item_id' => $link->lid, 'created' => REQUEST_TIME))->execute();
+    db_insert('drop_files_project')->fields(array('item_type' => 'drop_file_link', 'item_id' => $link->lid, 'pid' => 1))->execute();
+    $this->backdropLogin($editor);
+    $this->backdropPost('drop/files/link/' . $link->lid . '/delete', array(), t('Delete'));
+    $this->assertFalse(db_query('SELECT COUNT(*) FROM {drop_file_link}')->fetchField(), 'The link was deleted.');
+    $this->assertFalse(db_query("SELECT COUNT(*) FROM {drop_files_pin} WHERE item_type = 'drop_file_link'")->fetchField(), 'Its pins were removed.');
+    $this->assertFalse(db_query("SELECT COUNT(*) FROM {drop_files_project} WHERE item_type = 'drop_file_link'")->fetchField(), 'Its projects were removed.');
+  }
+
+}
+
+/**
+ * Project assignment and the library's project and kind filters.
+ */
+class DropFilesProjectTest extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp('drop_files');
+  }
+
+  /**
+   * Creates a project.
+   */
+  protected function createProject($name) {
+    $project = entity_create('drop_project', array('name' => $name));
+    $project->save();
+    return $project;
+  }
+
+  /**
+   * Items get a project from the forms and the filters find them.
+   */
+  public function testProjects() {
+    $alpha = $this->createProject('Alpha');
+    $beta = $this->createProject('Beta');
+
+    $editor = $this->backdropCreateUser(array('access drop_files', 'upload drop_files'));
+    $this->backdropLogin($editor);
+
+    // A link added from a list filtered to Alpha starts in Alpha.
+    $this->backdropGet('drop/files/link/add', array('query' => array('pid' => $alpha->pid)));
+    $this->assertOptionSelected('edit-pid', $alpha->pid, 'The project of the filtered list is preselected.');
+    $this->backdropPost(NULL, array(
+      'url' => 'https://docs.google.com/document/d/alpha/edit',
+      'title' => 'Alpha brief',
+    ), t('Add link'));
+    $lid = db_query("SELECT lid FROM {drop_file_link} WHERE title = 'Alpha brief'")->fetchField();
+    $this->assertEqual(drop_files_get_item_projects('drop_file_link', $lid), array($alpha->pid), 'The link is in Alpha.');
+
+    // A link for everyone.
+    $this->backdropPost('drop/files/link/add', array(
+      'url' => 'https://www.example.com/handbook',
+      'title' => 'Staff handbook',
+    ), t('Add link'));
+    $everyone = db_query("SELECT lid FROM {drop_file_link} WHERE title = 'Staff handbook'")->fetchField();
+    $this->assertFalse(drop_files_get_item_projects('drop_file_link', $everyone), 'A link left as Everyone has no project.');
+
+    // An uploaded file in Beta.
+    $file = file_save_data('beta notes', 'public://beta-notes.txt');
+    file_usage_add($file, 'drop_files', 'library', 1);
+    $this->backdropPost('drop/files/' . $file->fid . '/edit', array('pid' => $beta->pid), t('Save'));
+    $this->assertEqual(drop_files_get_item_projects('file', $file->fid), array($beta->pid), 'The file is in Beta.');
+
+    // The list shows projects, and the filters narrow it.
+    $this->backdropGet('drop/files');
+    $this->assertText('Alpha brief');
+    $this->assertText('Staff handbook');
+    $this->assertText('beta-notes.txt');
+
+    $this->backdropGet('drop/files', array('query' => array('pid' => $alpha->pid)));
+    $this->assertText('Alpha brief', 'The Alpha filter finds the Alpha link.');
+    $this->assertNoText('Staff handbook', 'The Alpha filter leaves out items for everyone.');
+    $this->assertNoText('beta-notes.txt', 'The Alpha filter leaves out Beta items.');
+
+    $this->backdropGet('drop/files', array('query' => array('pid' => 'none')));
+    $this->assertText('Staff handbook', 'The Everyone filter finds items without a project.');
+    $this->assertNoText('Alpha brief', 'The Everyone filter leaves out project items.');
+
+    $this->backdropGet('drop/files', array('query' => array('kind' => 'file')));
+    $this->assertText('beta-notes.txt', 'The Files filter finds uploads.');
+    $this->assertNoText('Alpha brief', 'The Files filter leaves out links.');
+
+    $this->backdropGet('drop/files', array('query' => array('kind' => 'link')));
+    $this->assertText('Alpha brief', 'The Links filter finds links.');
+    $this->assertNoText('beta-notes.txt', 'The Links filter leaves out uploads.');
+
+    // An item in several projects keeps them when the form is saved unchanged.
+    drop_files_set_item_projects('file', $file->fid, array($beta->pid, $alpha->pid));
+    $this->backdropPost('drop/files/' . $file->fid . '/edit', array(), t('Save'));
+    $kept = drop_files_get_item_projects('file', $file->fid);
+    sort($kept);
+    $expected = array($alpha->pid, $beta->pid);
+    sort($expected);
+    $this->assertEqual($kept, $expected, 'Saving the form unchanged keeps several projects.');
+
+    // Moving it to Everyone clears its projects.
+    $this->backdropPost('drop/files/' . $file->fid . '/edit', array('pid' => 0), t('Save'));
+    $this->assertFalse(drop_files_get_item_projects('file', $file->fid), 'Everyone clears the projects.');
+
+    // Deleting a project makes its items for everyone.
+    $alpha->delete();
+    $this->assertFalse(drop_files_get_item_projects('drop_file_link', $lid), 'Items of a deleted project are for everyone.');
+  }
+
+}
+
+/**
+ * Pins, the My files block and its place on the dashboard.
+ */
+class DropFilesPinTest extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp('drop_files', 'drop_dashboard');
+  }
+
+  /**
+   * People pin and unpin items; pins are private and fill My files.
+   */
+  public function testPins() {
+    $file = file_save_data('agenda', 'public://agenda.txt');
+    file_usage_add($file, 'drop_files', 'library', 1);
+    $link = entity_create('drop_file_link', array('title' => 'Board pack', 'url' => 'https://docs.google.com/presentation/d/x'));
+    $link->save();
+
+    $ann = $this->backdropCreateUser(array('access drop_files', 'access drop_dashboard'));
+    $bob = $this->backdropCreateUser(array('access drop_files', 'access drop_dashboard'));
+    $this->backdropLogin($ann);
+
+    // Pin both from the library (plain links, no JavaScript).
+    $this->backdropGet('drop/files');
+    $pins = $this->xpath('//a[contains(@class, "drop-files-pin") and @aria-pressed="false"]');
+    $this->assertEqual(count($pins), 4, 'Each item has a pin in the list and the grid.');
+    $this->backdropGet($this->pinHref(0));
+    $this->assertText(t('Pinned to your dashboard.'));
+    // The first unpinned pin is now the other item.
+    $this->backdropGet($this->pinHref(0));
+    $count = db_query('SELECT COUNT(*) FROM {drop_files_pin} WHERE uid = :uid', array(':uid' => $ann->uid))->fetchField();
+    $this->assertEqual($count, 2, 'Both items are pinned.');
+
+    // A request without the token changes nothing.
+    $this->backdropGet('drop/files/pin/file/' . $file->fid);
+    $this->assertResponse(403, 'Pinning needs the token.');
+
+    // The JavaScript request answers with JSON and unpins.
+    $token = $this->pinToken();
+    $json = $this->backdropGet('drop/files/pin/link/' . $link->lid, array('query' => array('token' => $token, 'js' => 1)));
+    $data = json_decode($json, TRUE);
+    $this->assertIdentical($data['pinned'], FALSE, 'The JSON answer says the link is unpinned.');
+
+    // My files on the dashboard lists the pinned file only.
+    $this->backdropGet('drop');
+    $this->assertText('My files', 'My files is on the dashboard.');
+    $mine = $this->xpath('//*[contains(@class, "block-drop-files-pinned")]//a[contains(@class, "drop-files-mini-title")]');
+    $titles = array();
+    foreach ($mine as $anchor) {
+      $titles[] = (string) $anchor;
+    }
+    $this->assertEqual($titles, array('agenda.txt'), 'My files lists the pinned file and leaves out the unpinned link.');
+
+    // The filtered library shows only pinned items.
+    $this->backdropGet('drop/files', array('query' => array('pinned' => 1)));
+    $this->assertText('agenda.txt');
+    $this->assertNoText('Board pack');
+    $this->assertText(t('Pinned by me'), 'The pinned filter shows as a badge.');
+
+    // Pins are private.
+    $this->backdropLogin($bob);
+    $this->backdropGet('drop/files', array('query' => array('pinned' => 1)));
+    $this->assertNoText('agenda.txt', 'Another person does not see these pins.');
+
+    // An unknown item is not found.
+    $token = $this->pinToken();
+    $this->backdropGet('drop/files/pin/link/999', array('query' => array('token' => $token)));
+    $this->assertResponse(404);
+
+    // Deleting the file from the library removes its pins.
+    $admin = $this->backdropCreateUser(array('access drop_files', 'upload drop_files'));
+    $this->backdropLogin($admin);
+    $this->backdropPost('drop/files/' . $file->fid . '/delete', array(), t('Delete'));
+    $this->assertFalse(db_query("SELECT COUNT(*) FROM {drop_files_pin} WHERE item_type = 'file'")->fetchField(), 'Pins of a deleted file are removed.');
+  }
+
+  /**
+   * My files is on the dashboard, once, and the help items are declared.
+   */
+  public function testDashboardAndHelp() {
+    $layout = layout_load('drop_dashboard');
+    $this->assertTrue($layout, 'The dashboard layout exists.');
+    $found = 0;
+    foreach ($layout->content as $block) {
+      if ($block->plugin === 'drop_files:pinned') {
+        $found++;
+      }
+    }
+    $this->assertEqual($found, 1, 'My files is on the dashboard once.');
+
+    // Running the update again adds nothing.
+    module_load_install('drop_files');
+    drop_files_update_1103();
+    $layout = layout_load('drop_dashboard');
+    $found = 0;
+    foreach ($layout->content as $block) {
+      if ($block->plugin === 'drop_files:pinned') {
+        $found++;
+      }
+    }
+    $this->assertEqual($found, 1, 'The update does not add My files twice.');
+
+    $items = module_invoke('drop_files', 'drop_help_info');
+    $this->assertTrue(isset($items['drop_files.library']) && isset($items['drop_files.project']), 'Help items are declared.');
+
+    // With Drop Help on, the library has its panel and the forms their "?".
+    module_enable(array('drop_help'));
+    $this->resetAll();
+    $editor = $this->backdropCreateUser(array('access drop_files', 'upload drop_files'));
+    $this->backdropLogin($editor);
+    $this->backdropGet('drop/files');
+    $this->assertText('Use the pin on any item', 'The library shows its help panel.');
+    entity_create('drop_project', array('name' => 'Alpha'))->save();
+    $this->backdropGet('drop/files/link/add');
+    $this->assertText('Nothing is copied', 'The link form shows its help panel.');
+    $this->assertRaw('drop-help-icon', 'The link form has "?" icons.');
+  }
+
+
+  /**
+   * Returns the address of an unpinned pin button on the library page.
+   *
+   * @param int $index
+   *   Which unpinned button, counting from 0.
+   */
+  protected function pinHref($index) {
+    $this->backdropGet('drop/files');
+    $hrefs = $this->xpath('//a[contains(@class, "drop-files-pin") and @aria-pressed="false"]/@href');
+    return isset($hrefs[$index]) ? $this->getAbsoluteUrl(htmlspecialchars_decode((string) $hrefs[$index])) : '';
+  }
+
+  /**
+   * Returns the pin token printed on the library page for this session.
+   */
+  protected function pinToken() {
+    $this->backdropGet('drop/files');
+    $hrefs = $this->xpath('//a[contains(@class, "drop-files-pin")]/@href');
+    if ($hrefs && preg_match('/token=([^&]+)/', (string) $hrefs[0], $m)) {
+      return urldecode($m[1]);
+    }
+    return '';
+  }
+
+}
+
+/**
+ * The New files block.
+ */
+class DropFilesNewTest extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp('drop_files', 'drop_dashboard', 'drop_files_test');
+  }
+
+  /**
+   * Adds a link created some days ago, in the given projects.
+   */
+  protected function addLink($title, $days_ago, array $pids = array(), $uid = 1) {
+    $link = entity_create('drop_file_link', array('title' => $title, 'url' => 'https://www.example.com/' . rawurlencode($title), 'uid' => $uid));
+    $link->save();
+    db_update('drop_file_link')
+      ->fields(array('created' => REQUEST_TIME - $days_ago * 86400))
+      ->condition('lid', $link->lid)
+      ->execute();
+    drop_files_set_item_projects('drop_file_link', $link->lid, $pids);
+    return $link;
+  }
+
+  /**
+   * Recent items show; old ones and items only in hidden projects don't.
+   */
+  public function testNewFiles() {
+    $alpha = entity_create('drop_project', array('name' => 'Alpha'));
+    $alpha->save();
+    $beta = entity_create('drop_project', array('name' => 'Beta'));
+    $beta->save();
+
+    $person = $this->backdropCreateUser(array('access drop_files', 'access drop_dashboard'));
+    $this->addLink('Old minutes', 20);
+    $this->addLink('Everyone handbook', 1, array(), $person->uid);
+    $this->addLink('Alpha brief', 2, array($alpha->pid));
+    $this->addLink('Beta brief', 2, array($beta->pid));
+    $this->addLink('Joint brief', 3, array($alpha->pid, $beta->pid));
+    $file = file_save_data('report', 'public://annual-report.txt');
+    file_usage_add($file, 'drop_files', 'library', 1);
+
+    $this->backdropLogin($person);
+    $this->backdropGet('drop');
+    $this->assertText('New files', 'New files is on the dashboard.');
+    foreach (array('Everyone handbook', 'Alpha brief', 'Beta brief', 'Joint brief', 'annual-report.txt') as $title) {
+      $this->assertText($title, format_string('@title is new.', array('@title' => $title)));
+    }
+    $this->assertNoText('Old minutes', 'Items older than 14 days are left out.');
+    $this->assertText(format_username($person), 'New files shows who added an item, including the viewer.');
+
+    // Hide Alpha: items only in Alpha go, items also in Beta stay.
+    state_set('drop_files_test_hidden', array($alpha->pid));
+    $this->backdropGet('drop');
+    $this->assertNoText('Alpha brief', 'An item only in a hidden project is left out.');
+    $this->assertText('Joint brief', 'An item also in a visible project stays.');
+    $this->assertText('Beta brief');
+    $this->assertText('Everyone handbook', 'Items for everyone always stay.');
+
+    // The library still lists everything.
+    $this->backdropGet('drop/files');
+    $this->assertText('Alpha brief', 'The library is not limited.');
+
+    // Limit and days, straight from the builder.
+    state_set('drop_files_test_hidden', array());
+    $build = drop_files_new_block(2, 14);
+    $html = backdrop_render($build);
+    $this->assertEqual(substr_count($html, 'drop-files-mini-item'), 2, 'The block lists no more than its limit.');
+    $build = drop_files_new_block(0, 30);
+    $html = backdrop_render($build);
+    $this->assertTrue(strpos($html, 'Old minutes') !== FALSE, 'A longer look-back finds older items.');
+    db_delete('drop_file_link')->execute();
+    file_usage_delete($file, 'drop_files', 'library');
+    $build = drop_files_new_block(10, 14);
+    $html = backdrop_render($build);
+    $this->assertTrue(strpos($html, 'Nothing new in the last 14 days.') !== FALSE, 'An empty block says so.');
+  }
+
+  /**
+   * New files is placed once, in the organisation column.
+   */
+  public function testPlacement() {
+    module_load_install('drop_files');
+    drop_files_update_1104();
+    $layout = layout_load('drop_dashboard');
+    $regions = array();
+    foreach ($layout->content as $block) {
+      if ($block->plugin === 'drop_files:new') {
+        $regions[] = $layout->getBlockPosition($block->uuid);
+      }
+    }
+    $this->assertEqual(count($regions), 1, 'New files is on the dashboard once.');
+  }
+
+}
