@@ -35,12 +35,21 @@ function drop_files_library_page() {
     $extensions = $config->get('allowed_extensions');
     $max_size = format_size(file_upload_max_size());
 
+    // While the list is filtered to a project, uploads go to that project.
+    $upload_pid = isset($_GET['pid']) ? drop_files_valid_project($_GET['pid']) : 0;
+    $project_hint = '';
+    if ($upload_pid) {
+      $names = drop_files_project_names(array($upload_pid));
+      $project_hint = '<p class="drop-files-dropzone-hint">' . t('Files go to the project %project.', array('%project' => $names[$upload_pid])) . '</p>';
+    }
+
     $output['#attached']['js'][] = array(
       'type' => 'setting',
       'data' => array(
         'drop_filesUpload' => array(
           'uploadUrl' => url('drop/files/ajax-upload'),
           'token' => backdrop_get_token('drop_files_ajax_upload'),
+          'projectId' => $upload_pid,
         ),
       ),
     );
@@ -53,6 +62,7 @@ function drop_files_library_page() {
         . '<p>' . t('Drag and drop files here to upload') . '</p>'
         . '<p class="drop-files-dropzone-hint">' . t('or click to select files') . '</p>'
         . '<p class="drop-files-dropzone-hint">' . t('Allowed types: @ext. Max size: @size', array('@ext' => $extensions, '@size' => $max_size)) . '</p>'
+        . $project_hint
         . '<input type="file" id="drop-files-file-input" multiple style="display:none">'
         . '</div>'
         . '<div class="drop-files-upload-progress" style="display:none">'
@@ -69,6 +79,13 @@ function drop_files_library_page() {
   // Read filters from query string.
   $tag_filter = isset($_GET['tag']) ? (int) $_GET['tag'] : 0;
   $search = isset($_GET['search']) ? trim($_GET['search']) : '';
+  $project_options = drop_suite_project_options();
+  $project_filter = isset($_GET['pid']) ? (string) $_GET['pid'] : '';
+  if ($project_filter !== 'none' && !isset($project_options[(int) $project_filter])) {
+    $project_filter = '';
+  }
+  $kind_filter = isset($_GET['kind']) && in_array($_GET['kind'], array('file', 'link'), TRUE) ? $_GET['kind'] : '';
+  $pinned_filter = !empty($_GET['pinned']) && $GLOBALS['user']->uid;
 
   // Build tag options for filter select.
   $vocabulary = taxonomy_vocabulary_load('file_tags');
@@ -91,8 +108,30 @@ function drop_files_library_page() {
     $filter_form .= '<option value="' . (int) $tid . '"' . $selected . '>' . $name . '</option>';
   }
   $filter_form .= '</select>';
-  $filter_form .= '<input type="search" name="search" placeholder="' . t('Search files...') . '" value="' . check_plain($search) . '">';
+  if ($project_options) {
+    $filter_form .= '<select name="pid" onchange="this.form.submit()" aria-label="' . t('Project') . '">';
+    $filter_form .= '<option value="">' . t('— All projects —') . '</option>';
+    $filter_form .= '<option value="none"' . ($project_filter === 'none' ? ' selected' : '') . '>' . t('Everyone (no project)') . '</option>';
+    foreach ($project_options as $pid => $name) {
+      $selected = ($project_filter === (string) $pid) ? ' selected' : '';
+      $filter_form .= '<option value="' . (int) $pid . '"' . $selected . '>' . check_plain($name) . '</option>';
+    }
+    $filter_form .= '</select>';
+  }
+  $filter_form .= '<select name="kind" onchange="this.form.submit()" aria-label="' . t('Kind') . '">';
+  foreach (array('' => t('— Files and links —'), 'file' => t('Uploaded files'), 'link' => t('Links')) as $value => $label) {
+    $selected = ($kind_filter === $value) ? ' selected' : '';
+    $filter_form .= '<option value="' . $value . '"' . $selected . '>' . $label . '</option>';
+  }
+  $filter_form .= '</select>';
+  $filter_form .= '<input type="search" name="search" placeholder="' . t('Search files and links...') . '" value="' . check_plain($search) . '">';
   $filter_form .= '<button type="submit">' . t('Filter') . '</button>';
+  if ($pinned_filter) {
+    $filter_form .= '<input type="hidden" name="pinned" value="1">';
+    $clear = backdrop_get_query_parameters(NULL, array('q', 'pinned', 'page'));
+    $filter_form .= '<span class="drop-files-filter-badge">' . t('Pinned by me')
+      . ' ' . l('×', 'drop/files', array('query' => $clear, 'attributes' => array('title' => t('Show all items'), 'aria-label' => t('Show all items')))) . '</span>';
+  }
   $filter_form .= '</form>';
 
   // View toggle buttons.
@@ -111,29 +150,43 @@ function drop_files_library_page() {
     '#weight' => -50,
   );
 
-  // Build file query.
-  $query = db_select('file_managed', 'f')
-    ->fields('f', array('fid', 'filename', 'uri', 'filesize', 'filemime', 'timestamp', 'uid'))
-    ->condition('f.status', 1);
-  $query->innerJoin('file_usage', 'fu', 'fu.fid = f.fid AND fu.module = :mod AND fu.type = :type', array(':mod' => 'drop_files', ':type' => 'library'));
+  // Build the item query: uploaded files and links together.
+  $query = drop_files_library_query();
 
   if ($tag_filter) {
-    $query->innerJoin('field_data_field_file_tags', 'ft', 'ft.entity_id = f.fid AND ft.entity_type = :etype', array(':etype' => 'file'));
+    $query->innerJoin('field_data_field_file_tags', 'ft', 'ft.entity_id = items.item_id AND ft.entity_type = items.item_type');
     $query->condition('ft.field_file_tags_tid', $tag_filter);
   }
 
   if ($search !== '') {
-    $query->condition('f.filename', '%' . db_like($search) . '%', 'LIKE');
+    $query->condition('items.title', '%' . db_like($search) . '%', 'LIKE');
   }
 
-  $query->orderBy('f.timestamp', 'DESC');
+  if ($project_filter === 'none') {
+    $query->leftJoin('drop_files_project', 'dp', 'dp.item_type = items.item_type AND dp.item_id = items.item_id');
+    $query->isNull('dp.pid');
+  }
+  elseif ($project_filter !== '') {
+    $query->innerJoin('drop_files_project', 'dp', 'dp.item_type = items.item_type AND dp.item_id = items.item_id AND dp.pid = :pid', array(':pid' => (int) $project_filter));
+  }
+
+  if ($kind_filter) {
+    $query->condition('items.item_type', $kind_filter === 'file' ? 'file' : 'drop_file_link');
+  }
+
+  if ($pinned_filter) {
+    $query->innerJoin('drop_files_pin', 'pin', 'pin.item_type = items.item_type AND pin.item_id = items.item_id AND pin.uid = :uid', array(':uid' => $GLOBALS['user']->uid));
+  }
+
+  $query->orderBy('items.created', 'DESC');
+  $query->orderBy('items.item_id', 'DESC');
   $query = $query->extend('PagerDefault')->limit(25);
 
   $results = $query->execute()->fetchAll();
 
   if (empty($results)) {
     $output['empty'] = array(
-      '#markup' => '<p class="drop-files-empty">' . t('No files found.') . '</p>',
+      '#markup' => '<p class="drop-files-empty">' . ($pinned_filter ? t('You have not pinned anything that matches. Use the pin on a file or link to keep it on your dashboard.') : t('No files or links found.')) . '</p>',
     );
     return $output;
   }
@@ -143,55 +196,82 @@ function drop_files_library_page() {
     array('data' => '', 'class' => array('drop-files-icon-cell')),
     t('File'),
     t('Tags'),
-    t('Size'),
-    t('Uploaded'),
+    t('Project'),
+    t('Type'),
+    t('Added'),
     t('Actions'),
   );
 
-  $can_edit = user_access('upload drop_files');
+  $tags_by_item = drop_files_get_item_tags($results);
+  $projects_by_item = drop_files_get_items_projects($results);
+  $all_pids = array();
+  foreach ($projects_by_item as $pids) {
+    $all_pids = array_merge($all_pids, $pids);
+  }
+  $project_names = drop_files_project_names($all_pids);
+  $pins = drop_files_get_items_pinned($results);
   $rows = array();
   $grid_cards = '';
-  foreach ($results as $file) {
-    $thumb = drop_files_file_thumbnail($file, 32);
-    $thumb_large = drop_files_file_thumbnail($file, 120);
-
-    // Tags.
-    $tags = drop_files_get_file_tags($file->fid);
+  foreach ($results as $item) {
+    $key = $item->item_type . ':' . $item->item_id;
     $tag_html = '';
-    foreach ($tags as $tag) {
-      $tag_html .= '<span class="drop-files-tag">' . check_plain($tag->name) . '</span>';
+    foreach (isset($tags_by_item[$key]) ? $tags_by_item[$key] : array() as $name) {
+      $tag_html .= '<span class="drop-files-tag">' . check_plain($name) . '</span>';
     }
 
-    // Actions.
-    $file_url = file_create_url($file->uri);
-    $actions = l(t('Details'), 'drop/files/' . $file->fid . '/view');
-    if ($can_edit) {
-      $actions .= ' ' . l(t('Edit'), 'drop/files/' . $file->fid . '/edit');
-      $actions .= ' ' . l(t('Replace'), 'drop/files/' . $file->fid . '/replace');
-      $actions .= ' ' . l(t('Delete'), 'drop/files/' . $file->fid . '/delete');
+    $names = array();
+    foreach (isset($projects_by_item[$key]) ? $projects_by_item[$key] : array() as $pid) {
+      if (isset($project_names[$pid])) {
+        $names[] = check_plain($project_names[$pid]);
+      }
     }
+    $project_html = $names ? implode(', ', $names) : '<span class="drop-files-kind">' . t('Everyone') . '</span>';
 
-    // Table row — file name links directly to the file (opens in browser).
+    $actions = implode(' ', drop_files_item_action_links($item));
+    $pin = drop_files_pin_button($item->item_type, $item->item_id, !empty($pins[$key]));
+    $open = drop_files_item_open_link($item);
+    if ($item->item_type === 'drop_file_link') {
+      $thumb = drop_files_link_icon($item->url, 32);
+      $thumb_large = drop_files_link_icon($item->url, 120);
+      $info = drop_files_link_info($item->url);
+      $type = '<span class="drop-files-kind">' . check_plain($info['label']) . '</span>';
+      $size = $type;
+    }
+    else {
+      $thumb = drop_files_file_thumbnail($item, 32);
+      $thumb_large = drop_files_file_thumbnail($item, 120);
+      $type = check_plain(drop_files_human_type($item->filemime, $item->title))
+        . ' <span class="drop-files-kind">' . format_size($item->filesize) . '</span>';
+      $size = format_size($item->filesize);
+    }
+    $title_html = '<a href="' . check_url($open['url']) . '"' . backdrop_attributes($open['attributes']) . '>'
+      . check_plain($item->title) . '</a>' . $open['mark'];
+
+    // Table row: the name opens the file in the browser, or the link's address.
     $rows[] = array(
-      array('data' => $thumb, 'class' => array('drop-files-icon-cell')),
-      l($file->filename, $file_url, array('attributes' => array('target' => '_blank'))),
-      $tag_html,
-      format_size($file->filesize),
-      format_date($file->timestamp, 'short'),
-      array('data' => $actions, 'class' => array('drop-files-actions-cell')),
+      'data' => array(
+        array('data' => $thumb, 'class' => array('drop-files-icon-cell')),
+        $title_html,
+        $tag_html,
+        $project_html,
+        $type,
+        format_date($item->created, 'short'),
+        array('data' => $pin . ' ' . $actions, 'class' => array('drop-files-actions-cell')),
+      ),
+      'class' => array('drop-files-row--' . ($item->item_type === 'file' ? 'file' : 'link')),
     );
 
-    // Grid card — links open the file directly in the browser.
-    $grid_cards .= '<div class="drop-files-grid-card">';
-    $grid_cards .= '<a href="' . check_url($file_url) . '" target="_blank" class="drop-files-grid-card-thumb">';
+    // Grid card.
+    $grid_cards .= '<div class="drop-files-grid-card drop-files-grid-card--' . ($item->item_type === 'file' ? 'file' : 'link') . '">';
+    $grid_cards .= '<a href="' . check_url($open['url']) . '"' . backdrop_attributes($open['attributes'] + array('class' => array('drop-files-grid-card-thumb'))) . '>';
     $grid_cards .= $thumb_large;
     $grid_cards .= '</a>';
     $grid_cards .= '<div class="drop-files-grid-card-info">';
-    $grid_cards .= '<a href="' . check_url($file_url) . '" target="_blank" class="drop-files-grid-card-name" title="' . check_plain($file->filename) . '">'
-      . check_plain($file->filename) . '</a>';
-    $grid_cards .= '<span class="drop-files-grid-card-size">' . format_size($file->filesize) . '</span>';
+    $grid_cards .= '<a href="' . check_url($open['url']) . '"' . backdrop_attributes($open['attributes'] + array('class' => array('drop-files-grid-card-name'), 'title' => $item->title)) . '>'
+      . check_plain($item->title) . '</a>' . $open['mark'];
+    $grid_cards .= '<span class="drop-files-grid-card-size">' . $size . ($names ? ' · ' . implode(', ', $names) : '') . '</span>';
     $grid_cards .= '</div>';
-    $grid_cards .= '<div class="drop-files-grid-card-actions">' . $actions . '</div>';
+    $grid_cards .= '<div class="drop-files-grid-card-actions">' . $pin . ' ' . $actions . '</div>';
     $grid_cards .= '</div>';
   }
 
@@ -262,6 +342,8 @@ function drop_files_upload_form($form, &$form_state) {
     '#weight' => -10,
   );
 
+  drop_files_add_project_element($form, 'file', 0, isset($_GET['pid']) ? drop_files_valid_project($_GET['pid']) : 0);
+
   $form['actions'] = array('#type' => 'actions', '#weight' => 99);
   $form['actions']['submit'] = array(
     '#type' => 'submit',
@@ -310,6 +392,8 @@ function drop_files_upload_form_submit($form, &$form_state) {
     $tag_names = array_filter($tag_names, 'strlen');
     drop_files_save_file_tags($file->fid, $tag_names);
   }
+
+  drop_files_save_project_element($form, $form_state, 'file', $file->fid);
 
   backdrop_set_message(t('File !link uploaded.', array('!link' => l($file->filename, 'drop/files/' . $file->fid . '/view'))));
   $form_state['redirect'] = 'drop/files';
@@ -360,6 +444,8 @@ function drop_files_edit_form($form, &$form_state, $file) {
     '#weight' => -10,
   );
 
+  drop_files_add_project_element($form, 'file', $file->fid);
+
   $form['actions'] = array('#type' => 'actions', '#weight' => 99);
   $form['actions']['submit'] = array(
     '#type' => 'submit',
@@ -395,6 +481,7 @@ function drop_files_edit_form_submit($form, &$form_state) {
     $tag_names = array();
   }
   drop_files_save_file_tags($file->fid, $tag_names);
+  drop_files_save_project_element($form, $form_state, 'file', $file->fid);
 
   backdrop_set_message(t('File !link updated.', array('!link' => l($file->filename, 'drop/files/' . $file->fid . '/view'))));
   $form_state['redirect'] = 'drop/files/' . $file->fid . '/view';
@@ -473,6 +560,12 @@ function drop_files_file_view_page($file) {
   $html .= '<span class="drop-files-meta-value">' . $uploader . '</span>';
   $html .= '</div>';
 
+  $project_names = drop_files_project_names(drop_files_get_item_projects('file', $file->fid));
+  $html .= '<div class="drop-files-meta-row">';
+  $html .= '<span class="drop-files-meta-label">' . t('Project') . '</span>';
+  $html .= '<span class="drop-files-meta-value">' . ($project_names ? check_plain(implode(', ', $project_names)) : t('Everyone')) . '</span>';
+  $html .= '</div>';
+
   if (!empty($tag_html)) {
     $html .= '<div class="drop-files-meta-row">';
     $html .= '<span class="drop-files-meta-label">' . t('Tags') . '</span>';
@@ -481,6 +574,8 @@ function drop_files_file_view_page($file) {
   }
 
   $html .= '<div class="drop-files-detail-actions">';
+  $pinned = drop_files_get_items_pinned(array((object) array('item_type' => 'file', 'item_id' => $file->fid)));
+  $html .= drop_files_pin_button('file', $file->fid, !empty($pinned['file:' . $file->fid]));
   $html .= '<a href="' . check_url($download_url) . '" target="_blank" class="drop-files-open-link">'
     . icon('eye', array('attributes' => array('width' => 16, 'height' => 16)))
     . ' ' . t('Open') . '</a>';
@@ -636,8 +731,10 @@ function drop_files_delete_form($form, &$form_state, $file) {
 function drop_files_delete_form_submit($form, &$form_state) {
   $file = $form['#file'];
 
-  // Remove file usage tracking.
+  // Remove file usage tracking, and the file's projects and pins: they
+  // belong to the library, even if a ticket keeps the file.
   file_usage_delete($file, 'drop_files', 'library', 1);
+  drop_files_delete_item_data('file', $file->fid);
 
   // Remove PDF thumbnail if it exists.
   $thumb_uri = drop_files_pdf_thumbnail_uri($file->fid);
@@ -652,6 +749,149 @@ function drop_files_delete_form_submit($form, &$form_state) {
 
   backdrop_set_message(t('File %name has been removed from the library.', array('%name' => $file->filename)));
   $form_state['redirect'] = 'drop/files';
+}
+
+/**
+ * Form constructor: add or edit a link in the library.
+ *
+ * @param DropFileLink|null $link
+ *   The link to edit, or NULL to add one.
+ */
+function drop_files_link_form($form, &$form_state, $link = NULL) {
+  $is_edit = !empty($link->lid);
+  if (!$is_edit) {
+    $link = entity_create('drop_file_link', array());
+  }
+  backdrop_set_title($is_edit ? t('Edit @title', array('@title' => $link->title)) : t('Add link'), PASS_THROUGH);
+
+  backdrop_set_breadcrumb(array(
+    l(t('Home'), '<front>'),
+    l(t('Drop Suite'), 'drop'),
+    l(drop_files_display_name(), 'drop/files'),
+  ));
+
+  $module_path = backdrop_get_path('module', 'drop_files');
+  $form['#attached']['css'][] = $module_path . '/drop_files.css';
+
+  $form['#drop_file_link'] = $link;
+
+  $form['intro'] = array(
+    '#markup' => '<p class="drop-files-form-intro">' . t('Add a document kept somewhere else, such as a Google Doc, Sheet or Drive folder. It is listed with the uploaded files and opens in a new tab. People still need access to the document where it is kept.') . '</p>',
+    '#weight' => -30,
+  );
+
+  $form['url'] = array(
+    '#type' => 'url',
+    '#title' => t('Web address'),
+    '#default_value' => $link->url,
+    '#required' => TRUE,
+    '#maxlength' => 2048,
+    '#attributes' => array('placeholder' => 'https://docs.google.com/document/d/...'),
+    '#weight' => -20,
+  );
+
+  $form['title'] = array(
+    '#type' => 'textfield',
+    '#title' => t('Title'),
+    '#default_value' => $link->title,
+    '#required' => TRUE,
+    '#maxlength' => 255,
+    '#weight' => -15,
+  );
+
+  $tag_names = array();
+  if ($is_edit) {
+    $tags = drop_files_get_item_tags(array((object) array('item_type' => 'drop_file_link', 'item_id' => $link->lid)));
+    $tag_names = isset($tags['drop_file_link:' . $link->lid]) ? $tags['drop_file_link:' . $link->lid] : array();
+  }
+  $form['tags'] = array(
+    '#type' => 'textfield',
+    '#title' => t('Tags'),
+    '#description' => t('Separate multiple tags with commas.'),
+    '#default_value' => implode(', ', $tag_names),
+    '#autocomplete_path' => 'taxonomy/autocomplete/field_file_tags',
+    '#weight' => -10,
+  );
+
+  drop_files_add_project_element($form, 'drop_file_link', $is_edit ? $link->lid : 0, isset($_GET['pid']) ? drop_files_valid_project($_GET['pid']) : 0);
+
+  $form['actions'] = array('#type' => 'actions', '#weight' => 99);
+  $form['actions']['submit'] = array(
+    '#type' => 'submit',
+    '#value' => $is_edit ? t('Save') : t('Add link'),
+    '#button_type' => 'primary',
+  );
+  $form['actions']['cancel'] = array(
+    '#markup' => ' ' . l(t('Cancel'), 'drop/files'),
+  );
+
+  return $form;
+}
+
+/**
+ * Validation handler: only web addresses (http or https) are accepted.
+ */
+function drop_files_link_form_validate($form, &$form_state) {
+  $url = trim($form_state['values']['url']);
+  $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+  if ($url !== '' && (!in_array($scheme, array('http', 'https'), TRUE) || !valid_url($url, TRUE))) {
+    form_set_error('url', t('Enter a full web address that starts with https://.'));
+  }
+}
+
+/**
+ * Submit handler: save a library link and its tags.
+ */
+function drop_files_link_form_submit($form, &$form_state) {
+  $link = $form['#drop_file_link'];
+  $is_new = empty($link->lid);
+  $link->title = trim($form_state['values']['title']);
+  $link->url = trim($form_state['values']['url']);
+  $link->field_file_tags[LANGUAGE_NONE] = drop_files_tag_items(drop_files_split_tags($form_state['values']['tags']));
+  $link->save();
+  drop_files_save_project_element($form, $form_state, 'drop_file_link', $link->lid);
+
+  $message = $is_new ? t('Link %title added.', array('%title' => $link->title)) : t('Link %title updated.', array('%title' => $link->title));
+  backdrop_set_message($message);
+  $form_state['redirect'] = 'drop/files';
+}
+
+/**
+ * Form constructor: confirm deleting a library link.
+ *
+ * @param DropFileLink $link
+ *   The link to delete.
+ */
+function drop_files_link_delete_form($form, &$form_state, $link) {
+  $form['#drop_file_link'] = $link;
+  return confirm_form(
+    $form,
+    t('Delete %title?', array('%title' => $link->title)),
+    'drop/files',
+    t('This removes the link from the library. The document itself is not changed.'),
+    t('Delete'),
+    t('Cancel')
+  );
+}
+
+/**
+ * Submit handler: delete a library link.
+ */
+function drop_files_link_delete_form_submit($form, &$form_state) {
+  $link = $form['#drop_file_link'];
+  $link->delete();
+  backdrop_set_message(t('Link %title has been removed from the library.', array('%title' => $link->title)));
+  $form_state['redirect'] = 'drop/files';
+}
+
+/**
+ * Page callback: sends people on to a link's address.
+ *
+ * @param DropFileLink $link
+ *   The link.
+ */
+function drop_files_link_redirect($link) {
+  backdrop_goto($link->url, array('external' => TRUE));
 }
 
 /**
@@ -843,6 +1083,12 @@ function drop_files_ajax_upload() {
   $file->status = FILE_STATUS_PERMANENT;
   file_save($file);
   file_usage_add($file, 'drop_files', 'library', 1);
+
+  // Uploads made while the library is filtered to a project go to it.
+  $pid = isset($_GET['pid']) ? drop_files_valid_project($_GET['pid']) : 0;
+  if ($pid) {
+    drop_files_set_item_projects('file', $file->fid, array($pid));
+  }
 
   // Generate PDF thumbnail if applicable.
   drop_files_generate_pdf_thumbnail($file);

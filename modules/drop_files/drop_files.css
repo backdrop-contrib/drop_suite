@@ -305,3 +305,133 @@
   margin-right: 0.3rem;
   color: var(--drop-text-secondary, #555);
 }
+
+/* Links to documents kept elsewhere (Google Docs, Drive, other sites). */
+.drop-files-link-icon {
+  position: relative;
+  display: inline-flex;
+  color: var(--drop-text-secondary, #555);
+  line-height: 0;
+}
+.drop-files-link-icon--doc { color: #4285f4; }
+.drop-files-link-icon--sheet { color: #0f9d58; }
+.drop-files-link-icon--slides { color: #f4b400; }
+.drop-files-link-icon--form { color: #7248b9; }
+.drop-files-link-icon--folder,
+.drop-files-link-icon--file { color: #5f6368; }
+.drop-files-link-icon__badge {
+  position: absolute;
+  right: -0.2em;
+  bottom: -0.2em;
+  display: inline-flex;
+  padding: 1px;
+  border-radius: 50%;
+  background: var(--drop-bg, #fff);
+  color: #4285f4;
+  line-height: 0;
+}
+.drop-files-grid-card-thumb .drop-files-link-icon svg {
+  max-height: none;
+}
+.drop-files-external {
+  display: inline-flex;
+  margin-left: 0.25em;
+  vertical-align: -0.1em;
+  color: var(--drop-text-secondary, #777);
+}
+.drop-files-grid-card--link .drop-files-grid-card-name {
+  display: inline-block;
+  max-width: calc(100% - 1.25rem);
+  vertical-align: middle;
+}
+.drop-files-kind {
+  color: var(--drop-text-secondary, #777);
+  font-size: 0.9em;
+}
+.drop-files-form-intro {
+  margin-top: 0;
+  color: var(--drop-text-secondary, #555);
+}
+
+/* Pins */
+.drop-files-pin {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  color: var(--drop-text-secondary, #888);
+  text-decoration: none;
+  line-height: 0;
+}
+.drop-files-pin:hover,
+.drop-files-pin:focus {
+  color: var(--drop-primary, #1565c0);
+}
+.drop-files-pin.is-pinned {
+  color: var(--drop-primary, #1565c0);
+}
+.drop-files-pin.is-busy {
+  opacity: 0.5;
+}
+.drop-files-detail-actions .drop-files-pin {
+  margin-right: 0.5rem;
+}
+.drop-files-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.15rem 0.5rem;
+  border-radius: 3px;
+  background: var(--drop-highlight, #e3f2fd);
+  font-size: 0.85rem;
+}
+.drop-files-filter-badge a {
+  text-decoration: none;
+  font-weight: 700;
+}
+
+/* Compact lists in dashboard blocks (My files, New files) */
+.drop-files-mini-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.drop-files-mini-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--drop-border, #eee);
+}
+.drop-files-mini-item:last-child {
+  border-bottom: 0;
+}
+.drop-files-mini-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  width: 24px;
+  justify-content: center;
+}
+.drop-files-mini-icon img {
+  max-width: 24px;
+  max-height: 24px;
+}
+.drop-files-mini-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.drop-files-mini-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.drop-files-mini-meta {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--drop-text-secondary, #777);
+}
+.drop-files-block-empty,
+.drop-files-block-more {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  color: var(--drop-text-secondary, #666);
+}

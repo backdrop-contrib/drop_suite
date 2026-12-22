@@ -1,0 +1,7 @@
+name = Drop Files test
+description = Hides projects from Drop Files feeds for the Drop Files tests.
+type = module
+backdrop = 1.x
+package = Testing
+hidden = TRUE
+dependencies[] = drop_files
