@@ -1172,10 +1172,15 @@ ul.action-links li a:focus {
   flex-basis: 14rem;
 }
 
+/* Save stays in view at the bottom of the window while the form scrolls. */
 .drop-settings-list .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   margin: 0;
-  padding: 1rem 0 0 12rem;
+  padding: 0.75rem 0 0.75rem 12rem;
   border-top: 1px solid var(--drop-border, #e0e0e0);
+  background: #ffffff;
 }
 
 /* Short option lists (checkboxes, radios) run horizontally. */

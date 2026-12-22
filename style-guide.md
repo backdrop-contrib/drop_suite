@@ -775,7 +775,7 @@ but not enabled, and disappears once it is enabled or dismissed.
 
 ### Personal settings
 
-A person's own settings (*My settings*) are the exception to "collapsed by default". People come to change one thing they may not know the name of, so every section is open. The form has the class `drop-settings-list` (`drop_suite.css`): section name on the left, fields on the right, a thin line between sections, and no boxes, coloured bars, capitals or tabs. Keep each section to a few fields, put short related fields side by side in a `drop-form-row` container, and write help text only where the label isn't enough. Use the class only for personal settings, not for Site Architect settings pages.
+A person's own settings (*My settings*) are the exception to "collapsed by default". People come to change one thing they may not know the name of, so every section is open. The form has the class `drop-settings-list` (`drop_suite.css`): section name on the left, fields on the right, a thin line between sections, and no boxes, coloured bars, capitals or tabs. Keep each section to a few fields, put short related fields side by side in a `drop-form-row` container, and write help text only where the label isn't enough. The Save bar stays at the bottom of the window while the form scrolls, so nobody has to look for it. Use the class only for personal settings, not for Site Architect settings pages.
 
 ### Fieldset template
 

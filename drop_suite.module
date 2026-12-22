@@ -517,12 +517,17 @@ function drop_suite_menu_local_tasks_alter(&$data, $router_item, $root_path) {
       'user/%/view' => t('Profile'),
       'user/%/edit' => t('My settings'),
     );
-    foreach ($data['tabs'][0]['output'] as &$tab) {
-      if (isset($tab['#link']['path']) && isset($titles[$tab['#link']['path']])) {
-        $tab['#link']['title'] = $titles[$tab['#link']['path']];
+    foreach ($data['tabs'][0]['output'] as $key => $tab) {
+      $tab_path = isset($tab['#link']['path']) ? $tab['#link']['path'] : '';
+      if (isset($titles[$tab_path])) {
+        $data['tabs'][0]['output'][$key]['#link']['title'] = $titles[$tab_path];
+      }
+      // The Mentions module's list covers site content only. Mentions in
+      // Drop Suite are in the bell, so here the page is a blank one.
+      elseif ($tab_path === 'user/%/mentions') {
+        unset($data['tabs'][0]['output'][$key]);
       }
     }
-    unset($tab);
   }
 
   // Directory page: add a colleague (a user account), then come back. Not
