@@ -1293,6 +1293,88 @@ function drop_suite_init() {
 }
 
 /**
+ * Tells whether this site is used only for Drop Suite.
+ *
+ * @return bool
+ *   The site-wide setting drop_suite.settings:drop_only, off by default.
+ */
+function drop_suite_is_drop_only() {
+  return (bool) config_get('drop_suite.settings', 'drop_only');
+}
+
+/**
+ * Implements hook_page_delivery_callback_alter().
+ *
+ * On sites used only for Drop Suite, a visitor who may not see a page gets the
+ * login form instead of "access denied", and after logging in the page they
+ * asked for. Public pages, password reset links and web addresses that other
+ * services post to are not affected, because visitors have access to them.
+ *
+ * Not in hook_init(): that also runs for cron.php and other scripts that start
+ * Backdrop, which would be sent to the login form and never do their work. And
+ * not with Backdrop's 403 page set to user/login: that page is also used for
+ * people who are logged in, whom user/login sends away again.
+ */
+function drop_suite_page_delivery_callback_alter(&$callback, $page_callback_result = NULL) {
+  if ($page_callback_result === MENU_ACCESS_DENIED
+    && $callback === 'backdrop_deliver_html_page'
+    && !user_is_logged_in()
+    && drop_suite_is_drop_only()
+    && _drop_suite_is_page_request()) {
+    $callback = '_drop_suite_deliver_login';
+  }
+}
+
+/**
+ * Tells whether a person is opening a page in a browser.
+ *
+ * @return bool
+ *   FALSE for form posts, requests from JavaScript and scripts such as
+ *   cron.php: those expect an error, not a login page.
+ */
+function _drop_suite_is_page_request() {
+  $method = isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '';
+  $requested_with = isset($_SERVER['HTTP_X_REQUESTED_WITH']) ? $_SERVER['HTTP_X_REQUESTED_WITH'] : '';
+  return in_array($method, array('GET', 'HEAD'), TRUE)
+    && strtolower($requested_with) !== 'xmlhttprequest'
+    && basename($_SERVER['SCRIPT_NAME']) === 'index.php'
+    && current_path() !== 'user/login';
+}
+
+/**
+ * Delivery callback: sends a visitor to the login form.
+ */
+function _drop_suite_deliver_login() {
+  // Keep the whole address, with a destination it may carry itself. That one
+  // must not steer this redirect, so take it out of the request.
+  $destination = current_path();
+  $query = backdrop_get_query_parameters();
+  if ($query) {
+    $destination .= '?' . backdrop_http_build_query($query);
+  }
+  unset($_GET['destination']);
+  backdrop_goto('user/login', array('query' => array('destination' => $destination)));
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for user_login.
+ */
+function drop_suite_form_user_login_alter(&$form, &$form_state) {
+  if (drop_suite_is_drop_only()) {
+    $form['#submit'][] = '_drop_suite_login_submit';
+  }
+}
+
+/**
+ * Submit handler: logging in leads to Drop Suite, not to the profile page.
+ *
+ * Only the default; a destination in the URL still wins.
+ */
+function _drop_suite_login_submit($form, &$form_state) {
+  $form_state['redirect'] = 'drop';
+}
+
+/**
  * Returns the shared priority label array.
  *
  * @return array

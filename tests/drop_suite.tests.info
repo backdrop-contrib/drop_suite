@@ -63,3 +63,9 @@ name = Drop Suite account menu
 description = Everyone who is logged in can reach their own settings and Log out from the Drop nav.
 group = Drop Suite
 file = drop_suite.test
+
+[DropSuiteDropOnlyTest]
+name = Drop Suite only site
+description = Visitors are asked to log in and go on to the page they wanted; public pages stay public; turning it off restores the home page.
+group = Drop Suite
+file = drop_suite.test
