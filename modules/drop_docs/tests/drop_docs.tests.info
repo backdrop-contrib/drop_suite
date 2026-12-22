@@ -21,3 +21,9 @@ name = Drop Docs Default Book
 description = Verifies install creates a default book and docs saved without a book are placed in it.
 group = Drop Docs
 file = drop_docs.test
+
+[DropDocsDeleteReturnTest]
+name = Drop Docs: landing after delete
+description = Deleting a doc lands on the Docs index, not the front page.
+group = Drop Docs
+file = drop_docs.test

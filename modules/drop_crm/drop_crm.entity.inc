@@ -318,6 +318,39 @@ class CrmContactUIController extends EntityBundleableUIController {
     backdrop_set_breadcrumb($crumb);
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * Cancel on the delete confirmation goes back to the contact (or to the
+   * page in ?destination=), not to the hidden contacts overview.
+   */
+  public function operationForm($form, &$form_state, $entity, $op) {
+    $form = parent::operationForm($form, $form_state, $entity, $op);
+    if ($op === 'delete' && !empty($entity->cid) && empty($_GET['destination'])) {
+      $form['actions']['cancel']['#href'] = 'drop/crm/contact/' . $entity->cid;
+    }
+    return $form;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * After a delete, land on the list for the contact's kind (People,
+   * Organizations, Households) instead of the front page. A destination in
+   * the query string still wins (Backdrop's form redirect).
+   */
+  public function operationFormSubmit($form, &$form_state) {
+    parent::operationFormSubmit($form, $form_state);
+    if ($form_state['op'] === 'delete') {
+      $entity = $form_state[$this->entityType];
+      $lists = array(
+        'crm_organization' => 'drop/crm/organizations',
+        'crm_household'    => 'drop/crm/households',
+      );
+      $form_state['redirect'] = isset($entity->type) && isset($lists[$entity->type]) ? $lists[$entity->type] : 'drop/crm/people';
+    }
+  }
+
 }
 
 /**
@@ -375,6 +408,33 @@ class CrmContactMethodUIController extends EntityBundleableUIController {
   /**
    * {@inheritdoc}
    *
+   * Cancel on the delete confirmation goes back to the contact.
+   */
+  public function operationForm($form, &$form_state, $entity, $op) {
+    $form = parent::operationForm($form, $form_state, $entity, $op);
+    if ($op === 'delete' && !empty($entity->cid) && empty($_GET['destination'])) {
+      $form['actions']['cancel']['#href'] = 'drop/crm/contact/' . $entity->cid;
+    }
+    return $form;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * After a delete, land on the contact the detail belonged to instead of the
+   * front page. A destination in the query string still wins.
+   */
+  public function operationFormSubmit($form, &$form_state) {
+    parent::operationFormSubmit($form, $form_state);
+    if ($form_state['op'] === 'delete') {
+      $entity = $form_state[$this->entityType];
+      $form_state['redirect'] = !empty($entity->cid) ? 'drop/crm/contact/' . $entity->cid : $this->path;
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   *
    * Overrides the default overview table to add a Contact column.
    */
   public function overviewTable($conditions = array()) {
@@ -394,9 +454,9 @@ class CrmContactMethodUIController extends EntityBundleableUIController {
         ? l($row->contact_name ?: t('Unknown'), 'drop/crm/contact/' . $row->cid)
         : '—';
       $type_label = isset($bundle_labels[$row->type]) ? $bundle_labels[$row->type] : check_plain($row->type);
-      $ops = l(t('Edit'), $this->path . '/' . $row->cmid . '/edit')
+      $ops = l(t('Edit'), $this->path . '/' . $row->cmid . '/edit', drop_suite_return_link_options())
         . ' &middot; '
-        . l(t('Delete'), $this->path . '/' . $row->cmid . '/delete');
+        . l(t('Delete'), $this->path . '/' . $row->cmid . '/delete', drop_suite_return_link_options());
       $rows[] = array(
         $contact_cell,
         $type_label,

@@ -85,7 +85,8 @@ function drop_dashboard_menu_local_tasks_alter(&$data, $router_item, $root_path)
     '#link' => array(
       'title' => t('Add bulletin'),
       'href' => 'drop/bulletins/add',
-      'localized_options' => array(),
+      // Back to the dashboard after posting.
+      'localized_options' => drop_suite_return_link_options(),
     ),
   );
 }

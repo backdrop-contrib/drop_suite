@@ -2235,7 +2235,8 @@ function crm_contact_method_form_submit($form, &$form_state) {
     )));
   }
 
-  $form_state['redirect'] = 'drop/crm/contact-methods';
+  // Back to the contact the detail belongs to (a destination still wins).
+  $form_state['redirect'] = !empty($entity->cid) ? 'drop/crm/contact/' . $entity->cid : 'drop/crm/contact-methods';
 }
 
 // ---------------------------------------------------------------------------

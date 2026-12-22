@@ -2084,6 +2084,115 @@ function drop_suite_pin_report_toggle($report_id) {
 }
 
 /**
+ * Adds "come back here" to the options of a link that starts an action.
+ *
+ * Drop Suite's rule (style guide, "Where people land after an action"): after
+ * adding, editing or deleting something, people return to the page they
+ * started from, with its filters. Backdrop already sends every form redirect
+ * to $_GET['destination'], so links to add, edit and delete pages only need to
+ * carry one. Use this for those links instead of building the query by hand.
+ *
+ * Nothing is added when the link already has a destination, or when the
+ * current page is itself an add, edit or delete page (it would send people
+ * back to a form they finished). On such a page that already has a
+ * destination, that destination is passed on.
+ *
+ * Don't use it for a Delete link on the item's own page (the page is gone
+ * after the delete), or for the steps of a multi-step flow.
+ *
+ * @param array $options
+ *   Options for l() or url().
+ *
+ * @return array
+ *   The options, with a 'destination' in the query when appropriate.
+ */
+function drop_suite_return_link_options(array $options = array()) {
+  if (isset($options['query']['destination'])) {
+    return $options;
+  }
+  if (empty($_GET['destination']) && drop_suite_is_action_page()) {
+    return $options;
+  }
+  $query = isset($options['query']) ? $options['query'] : array();
+  $options['query'] = $query + backdrop_get_destination();
+  return $options;
+}
+
+/**
+ * Tells whether the current page is an add, edit or delete page.
+ *
+ * @param string $path
+ *   (optional) A path to check instead of the current one.
+ *
+ * @return bool
+ *   TRUE when a part of the path is "add", "edit", "delete" or "create".
+ */
+function drop_suite_is_action_page($path = NULL) {
+  if ($path === NULL) {
+    $path = current_path();
+  }
+  return (bool) preg_match('@(^|/)(add|edit|delete|create)(/|$)@', $path);
+}
+
+/**
+ * Returns where a form's Cancel link (or own redirect) should go.
+ *
+ * The internal destination from the query string if there is one (core
+ * already drops external ones), otherwise the default.
+ *
+ * @param string $default
+ *   The path to use when there is no destination.
+ * @param array $default_query
+ *   (optional) The query for the default path.
+ *
+ * @return array
+ *   An array with 'path', 'query' and 'fragment', ready for url() or for the
+ *   '#href' and '#options' of a link element.
+ */
+function drop_suite_return_path($default, array $default_query = array()) {
+  if (!empty($_GET['destination']) && !url_is_external($_GET['destination'])) {
+    $parsed = backdrop_parse_url($_GET['destination']);
+    return array(
+      'path'     => $parsed['path'],
+      'query'    => $parsed['query'],
+      'fragment' => $parsed['fragment'],
+    );
+  }
+  return array('path' => $default, 'query' => $default_query, 'fragment' => '');
+}
+
+/**
+ * Builds a form's Cancel link that goes back to where the person started.
+ *
+ * @param string $default
+ *   Where to go when there is no destination: usually the item's page when
+ *   editing, or the list when adding.
+ * @param array $default_query
+ *   (optional) The query for the default path.
+ * @param string $title
+ *   (optional) The link text; "Cancel" by default.
+ *
+ * @return array
+ *   A form element of type 'link'.
+ */
+function drop_suite_cancel_link($default, array $default_query = array(), $title = NULL) {
+  $return = drop_suite_return_path($default, $default_query);
+  $options = array();
+  if ($return['query']) {
+    $options['query'] = $return['query'];
+  }
+  if ($return['fragment'] !== '') {
+    $options['fragment'] = $return['fragment'];
+  }
+  return array(
+    '#type'    => 'link',
+    '#title'   => $title === NULL ? t('Cancel') : $title,
+    '#href'    => $return['path'],
+    '#options' => $options,
+  );
+}
+
+/**
  * Implements hook_permission().
  */
 function drop_suite_permission() {
@@ -3268,11 +3377,12 @@ function drop_suite_drop_quick_add_links() {
       'path'   => 'drop/projects/add',
       'icon'   => 'folders',
       'weight' => 40,
+      // A new project opens its next step (Drop Teams: the Members page).
+      'return' => FALSE,
     ),
     array(
       'title'      => t('Colleague'),
       'path'       => 'admin/people/create',
-      'query'      => array('destination' => 'drop/directory'),
       'icon'       => 'user-plus',
       'permission' => 'administer users',
       'weight'     => 100,

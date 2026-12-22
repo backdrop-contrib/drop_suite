@@ -885,3 +885,113 @@ class DropSuiteMeetingTagTest extends BackdropWebTestCase {
 
 }
 
+
+
+/**
+ * Tests returning people to where they were after an action (tid 970).
+ */
+class DropSuiteReturnAfterActionTest extends BackdropWebTestCase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop Suite return after an action',
+      'description' => 'Action links carry a destination, Cancel and saves go back to where the person started, and the Add menu follows the rule.',
+      'group'       => 'Drop Suite',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp('drop_suite');
+  }
+
+  /**
+   * Sets the current request for the helper functions.
+   */
+  protected function setRequest($path, array $query = array()) {
+    $_GET = array('q' => $path) + $query;
+    backdrop_static_reset('backdrop_get_destination');
+  }
+
+  /**
+   * The helpers add, pass on or leave out the destination.
+   */
+  public function testHelpers() {
+    $saved = $_GET;
+
+    $this->setRequest('drop/projects', array('status' => 'all'));
+    $options = drop_suite_return_link_options();
+    $this->assertEqual($options['query']['destination'], 'drop/projects?status=all', 'A link gets the current page and its query as destination.');
+
+    $options = drop_suite_return_link_options(array('query' => array('pid' => 3)));
+    $this->assertEqual($options['query']['pid'], 3, 'Existing query parameters are kept.');
+
+    $options = drop_suite_return_link_options(array('query' => array('destination' => 'drop')));
+    $this->assertEqual($options['query']['destination'], 'drop', 'An explicit destination is not replaced.');
+
+    $this->setRequest('drop/projects/5/edit');
+    $options = drop_suite_return_link_options();
+    $this->assertFalse(isset($options['query']['destination']), 'No destination is added on an edit page.');
+
+    $this->setRequest('drop/projects/5/edit', array('destination' => 'drop/projects?status=all'));
+    $options = drop_suite_return_link_options();
+    $this->assertEqual($options['query']['destination'], 'drop/projects?status=all', 'An edit page passes its own destination on.');
+
+    $return = drop_suite_return_path('drop/projects/5');
+    $this->assertEqual($return['path'], 'drop/projects', 'The return path comes from the destination.');
+    $this->assertEqual($return['query'], array('status' => 'all'), 'The destination query is split off, not encoded into the path.');
+
+    $this->setRequest('drop/projects/5/edit', array('destination' => 'https://example.com/elsewhere'));
+    $return = drop_suite_return_path('drop/projects/5');
+    $this->assertEqual($return['path'], 'drop/projects/5', 'An external destination is ignored.');
+
+    $this->setRequest('drop/projects/5/edit');
+    $link = drop_suite_cancel_link('drop/projects/5');
+    $this->assertEqual($link['#href'], 'drop/projects/5', 'Without a destination, Cancel goes to the default.');
+
+    $_GET = $saved;
+    backdrop_static_reset('backdrop_get_destination');
+  }
+
+  /**
+   * Editing a project returns to where it started, with its query.
+   */
+  public function testProjectEditReturns() {
+    $admin = $this->backdropCreateUser(array('access projects', 'administer projects'));
+    $this->backdropLogin($admin);
+    $project = entity_create('drop_project', array('name' => 'Return project', 'active' => 1));
+    $project->save();
+
+    // The projects list (a View, no filters) already gets people back there
+    // after a save; the project page's Edit link brings them back to it.
+    $this->backdropGet('drop/projects/' . $project->pid);
+    $links = $this->xpath('//a[contains(@href, :edit)]', array(':edit' => 'drop/projects/' . $project->pid . '/edit'));
+    $this->assertTrue($links && strpos(urldecode((string) $links[0]['href']), 'destination=drop/projects/' . $project->pid) !== FALSE, 'The project page Edit link carries the project page as destination.');
+
+    $query = array('destination' => 'drop/projects?sort=desc');
+    $this->backdropGet('drop/projects/' . $project->pid . '/edit', array('query' => $query));
+    $cancel = $this->xpath('//a[text()="Cancel"]');
+    $this->assertTrue($cancel && strpos(urldecode((string) $cancel[0]['href']), 'drop/projects?sort=desc') !== FALSE, 'Cancel goes back to the list with its query.');
+
+    $this->backdropPost(NULL, array('name' => 'Return project renamed'), t('Save'));
+    $this->assertTrue(strpos($this->getUrl(), 'drop/projects') !== FALSE && strpos($this->getUrl(), 'sort=desc') !== FALSE, 'Saving returns to the list with its query.');
+
+    $this->backdropGet('drop/projects/' . $project->pid . '/edit');
+    $cancel = $this->xpath('//a[text()="Cancel"]');
+    $this->assertTrue($cancel && strpos((string) $cancel[0]['href'], 'drop/projects/' . $project->pid) !== FALSE, 'Without a destination, Cancel goes to the project page.');
+  }
+
+  /**
+   * Add menu entries return to the current page, except opted-out ones.
+   */
+  public function testAddMenu() {
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'administer users', 'access projects', 'administer projects'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('drop/settings');
+
+    $colleague = $this->xpath('//details[contains(@class, "drop-quickadd")]//a[contains(@href, "admin/people/create")]');
+    $this->assertTrue($colleague && strpos(urldecode((string) $colleague[0]['href']), 'destination=drop/settings') !== FALSE, 'Colleague returns to the page the Add menu was used on.');
+
+    $project = $this->xpath('//details[contains(@class, "drop-quickadd")]//a[contains(@href, "drop/projects/add")]');
+    $this->assertTrue($project && strpos((string) $project[0]['href'], 'destination') === FALSE, 'Project opts out: it opens the new project\'s next step.');
+  }
+}

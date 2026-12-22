@@ -2634,12 +2634,15 @@ function drop_crm_drop_quick_add_links() {
       'path'   => 'drop/crm/people/add',
       'icon'   => 'address-book',
       'weight' => 20,
+      // The new contact's page is the next step (email, phone).
+      'return' => FALSE,
     ),
     array(
       'title'  => t('Organization'),
       'path'   => 'drop/crm/organizations/add',
       'icon'   => 'buildings',
       'weight' => 30,
+      'return' => FALSE,
     ),
   );
 }

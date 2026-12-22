@@ -62,8 +62,8 @@ function drop_suite_project_list() {
     $label  = l(check_plain($project->name), 'drop/projects/' . $project->pid);
 
     $links = array(
-      l(t('Edit'), 'drop/projects/' . $project->pid . '/edit'),
-      l(t('Delete'), 'drop/projects/' . $project->pid . '/delete'),
+      l(t('Edit'), 'drop/projects/' . $project->pid . '/edit', drop_suite_return_link_options()),
+      l(t('Delete'), 'drop/projects/' . $project->pid . '/delete', drop_suite_return_link_options()),
     );
 
     $prefix_cell = !empty($project->prefix)
@@ -132,7 +132,7 @@ function drop_suite_project_view($project) {
   // module allows to edit (see hook_drop_project_access()) see Edit too.
   $actions = '';
   if (drop_suite_project_access('update', $project)) {
-    $actions .= l(t('Edit project'), 'drop/projects/' . $project->pid . '/edit');
+    $actions .= l(t('Edit project'), 'drop/projects/' . $project->pid . '/edit', drop_suite_return_link_options());
   }
   if (drop_suite_project_access('delete', $project)) {
     $actions .= l(t('Delete'), 'drop/projects/' . $project->pid . '/delete');
@@ -550,9 +550,7 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
     '#type'  => 'submit',
     '#value' => $is_edit ? t('Save') : t('Add project'),
   );
-  $form['actions']['cancel'] = array(
-    '#markup' => ' ' . l(t('Cancel'), 'drop/projects'),
-  );
+  $form['actions']['cancel'] = drop_suite_cancel_link($is_edit ? 'drop/projects/' . $project->pid : 'drop/projects');
 
   return $form;
 }

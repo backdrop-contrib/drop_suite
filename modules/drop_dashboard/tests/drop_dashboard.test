@@ -210,3 +210,41 @@ class DropDashboardBulletinsTest extends BackdropWebTestCase {
   }
 
 }
+
+/**
+ * Tests where people land after posting and deleting bulletins (tid 970).
+ */
+class DropDashboardBulletinReturnTest extends BackdropWebTestCase {
+
+  public static function getInfo() {
+    return array(
+      'name'        => 'Drop Dashboard: landing after bulletin actions',
+      'description' => 'Posting a bulletin from the dashboard returns there; deleting one lands on the bulletin history.',
+      'group'       => 'Drop Suite',
+    );
+  }
+
+  public function setUp() {
+    parent::setUp('drop_dashboard');
+  }
+
+  /**
+   * Post from the dashboard, then delete.
+   */
+  public function testBulletinReturn() {
+    $poster = $this->backdropCreateUser(array('access content', 'access drop_dashboard', 'view bulletins', 'post bulletins', 'bypass node access'));
+    $this->backdropLogin($poster);
+
+    $this->backdropGet('drop');
+    $this->clickLink('Add bulletin');
+    $this->backdropPost(NULL, array(
+      'title' => 'Return bulletin',
+      'body[und][0][value]' => 'Text.',
+    ), t('Add bulletin'));
+    $this->assertTrue(preg_match('@/drop(\?|$)@', $this->getUrl()) === 1, 'Posting from the dashboard returns to the dashboard.');
+
+    $bulletin = $this->backdropGetNodeByTitle('Return bulletin');
+    $this->backdropPost('node/' . $bulletin->nid . '/delete', array(), t('Delete'));
+    $this->assertTrue(strpos($this->getUrl(), 'drop/bulletins') !== FALSE, 'Deleting a bulletin lands on the bulletin history, not the front page.');
+  }
+}
