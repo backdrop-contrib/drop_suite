@@ -1057,6 +1057,7 @@ class DropSuiteAccountMenuTest extends BackdropWebTestCase {
     $this->assertRaw('drop-account', 'The Drop nav is on the page.');
     $this->assertTitle(t('My settings') . ' | ' . config_get('system.core', 'site_name'));
     $this->assertLink(t('Profile'), 0, 'The View tab is called Profile.');
+    $this->assertNoLink(t('Mentions'), 'No tab to the Mentions module\'s list.');
     foreach (array(t('Sign-in'), t('Region and language'), t('Display')) as $section) {
       $this->assertText($section);
     }
