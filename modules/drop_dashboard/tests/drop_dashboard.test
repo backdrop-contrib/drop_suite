@@ -211,6 +211,15 @@ class DropDashboardBulletinsTest extends BackdropWebTestCase {
   }
 
   /**
+   * Images in the bulletin email are made to fit a phone's screen.
+   */
+  public function testBulletinEmailImagesFit() {
+    $this->assertEqual(drop_dashboard_bulletin_email_fit_images('<p><img src="a.png" alt="A"></p>'), '<p><img style="max-width:100%;height:auto;" src="a.png" alt="A"></p>', 'A plain image gets an inline max width.');
+    $this->assertEqual(drop_dashboard_bulletin_email_fit_images('<img src="b.png" width="1600" height="900" style="border:0">'), '<img src="b.png" width="600" style="max-width:100%;height:auto;border:0">', 'A wide image is capped at 600 for Outlook, keeps its shape and its own style.');
+    $this->assertEqual(drop_dashboard_bulletin_email_fit_images('<img src="c.png" width="300" height="200" />'), '<img style="max-width:100%;height:auto;" src="c.png" width="300" height="200" />', 'A small image keeps its size.');
+  }
+
+  /**
    * Checks that update 1002 fixes the history view and email format.
    */
   public function testUpdate1002PinsFirstAndDefaultsToHtml() {

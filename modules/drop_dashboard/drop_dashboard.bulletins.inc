@@ -923,6 +923,35 @@ function drop_dashboard_mail($key, &$message, $params) {
 }
 
 /**
+ * Keeps images in a bulletin email from running off a phone's screen.
+ *
+ * Mail clients ignore stylesheets, so each image gets an inline
+ * max-width:100% and height:auto. Outlook on Windows ignores max-width and
+ * uses the width attribute, so a width over 600 pixels (the email's column)
+ * is capped at 600, and the height attribute is dropped to keep the shape.
+ *
+ * @param string $html
+ *   The bulletin body HTML.
+ *
+ * @return string
+ *   The HTML with every image made to fit.
+ */
+function drop_dashboard_bulletin_email_fit_images($html) {
+  return preg_replace_callback('~<img\b[^>]*>~i', function ($match) {
+    $tag = $match[0];
+    if (preg_match('~\swidth\s*=\s*"?(\d+)~i', $tag, $width) && (int) $width[1] > 600) {
+      $tag = preg_replace('~\swidth\s*=\s*"?\d+[^"\s>]*"?~i', ' width="600"', $tag);
+      $tag = preg_replace('~\sheight\s*=\s*"?\d+[^"\s>]*"?~i', '', $tag);
+    }
+    $fit = 'max-width:100%;height:auto;';
+    if (preg_match('~\sstyle\s*=\s*"~i', $tag)) {
+      return preg_replace('~(\sstyle\s*=\s*")~i', '$1' . $fit, $tag, 1);
+    }
+    return preg_replace('~^<img\b~i', '<img style="' . $fit . '"', $tag);
+  }, $html);
+}
+
+/**
  * Builds the HTML body of a bulletin email.
  *
  * @param object $node
@@ -946,6 +975,7 @@ function drop_dashboard_bulletin_email_html($node, $link, array $options) {
     $text = check_markup($item['value'], $item['format']);
     // Mail clients cannot follow relative links or images.
     $text = preg_replace('~(href|src)="/(?!/)~i', '$1="' . $GLOBALS['base_url'] . '/', $text);
+    $text = drop_dashboard_bulletin_email_fit_images($text);
   }
   $pinned = !empty($node->sticky) ? ' · ' . t('Pinned', array(), $options) : '';
   $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#222;max-width:640px;">';
