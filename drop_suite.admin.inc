@@ -347,8 +347,28 @@ function drop_suite_project_view($project) {
       ->condition('t.pid', $project->pid);
     $ticket_count = $ticket_count_q->countQuery()->execute()->fetchField();
 
-    $add_link = l(t('Add ticket'), 'drop/tickets/add',
-      array('query' => array('pid' => $project->pid), 'attributes' => array('class' => array('drop-section-add'))));
+    // Add a ticket, milestone or discussion to this project, each in a modal
+    // (Drop Tickets lists the forms as modal paths). Saving reloads this page.
+    // A kind shows only when its form exists (older Drop Tickets has only
+    // the ticket form) and the person may use it.
+    $add_links = array();
+    foreach (array(
+      'drop/tickets/add' => t('Add ticket'),
+      'drop/tickets/add/milestone' => t('Add milestone'),
+      'drop/tickets/add/discussion' => t('Add discussion'),
+    ) as $add_path => $add_label) {
+      $router_item = menu_get_item($add_path);
+      if (!$router_item || $router_item['path'] !== $add_path || empty($router_item['access'])) {
+        continue;
+      }
+      $add_options = drop_suite_return_link_options(array(
+        'query' => array('pid' => $project->pid),
+        'attributes' => array('class' => array('drop-section-add')),
+      ));
+      drop_suite_modal_link_options($add_path, $add_options);
+      $add_links[] = l($add_label, $add_path, $add_options);
+    }
+    $add_link = $add_links ? '<span class="drop-section-add-group">' . implode(' ', $add_links) . '</span>' : '';
 
     if (empty($rows)) {
       $empty = $ticket_count ? t('No tickets match this filter.') : t('No tickets yet.');
