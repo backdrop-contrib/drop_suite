@@ -1571,15 +1571,6 @@ function drop_files_generate_pdf_thumbnail($file) {
     return FALSE;
   }
 
-  // Check that ImageMagick is available (prefer magick, fall back to convert).
-  $convert = trim((string) shell_exec('which magick 2>/dev/null'));
-  if (empty($convert)) {
-    $convert = trim((string) shell_exec('which convert 2>/dev/null'));
-  }
-  if (empty($convert)) {
-    return FALSE;
-  }
-
   $thumb_dir = 'private://drop_files_thumbs';
   if (!file_prepare_directory($thumb_dir, FILE_CREATE_DIRECTORY)) {
     return FALSE;
@@ -1593,26 +1584,101 @@ function drop_files_generate_pdf_thumbnail($file) {
   }
   $dest = $dest_dir . '/' . $file->fid . '.png';
 
-  // Render page 1 at 200 DPI, resize to 400px wide.
-  $cmd = escapeshellcmd($convert)
-    . ' -density 200'
-    . ' ' . escapeshellarg($source . '[0]')
-    . ' -resize 400x'
-    . ' -background white'
-    . ' -flatten'
-    . ' ' . escapeshellarg($dest);
-
-  exec($cmd . ' 2>&1', $output, $return_code);
-
-  if ($return_code !== 0) {
-    watchdog('drop_files', 'PDF thumbnail generation failed for fid @fid: @output', array(
-      '@fid' => $file->fid,
-      '@output' => implode("\n", $output),
-    ), WATCHDOG_WARNING);
+  $error = '';
+  if (!drop_files_render_pdf($source, $dest, $error)) {
+    // With no ImageMagick at all there is nothing to log; the status report
+    // already says so.
+    if ($error !== '') {
+      watchdog('drop_files', 'PDF thumbnail generation failed for fid @fid: @output', array(
+        '@fid' => $file->fid,
+        '@output' => $error,
+      ), WATCHDOG_WARNING);
+    }
     return FALSE;
   }
 
-  return file_exists($dest);
+  return TRUE;
+}
+
+/**
+ * Render page 1 of a PDF as a PNG, 400px wide on a white background.
+ *
+ * Uses the imagick PHP extension if it is loaded. If it isn't, or it can't read
+ * the PDF, the ImageMagick command-line program is tried. Both need Ghostscript.
+ *
+ * @param string $source
+ *   The full system path of the PDF.
+ * @param string $dest
+ *   The full system path of the PNG to write.
+ * @param string $error
+ *   Set to the error output if ImageMagick was found but rendering failed.
+ *
+ * @return bool
+ *   TRUE if the PNG was written, FALSE otherwise.
+ */
+function drop_files_render_pdf($source, $dest, &$error = '') {
+  $errors = array();
+
+  if (class_exists('Imagick')) {
+    try {
+      $image = new Imagick();
+      $image->setResolution(200, 200);
+      $image->readImage('pdf:' . $source . '[0]');
+      $image->setImageBackgroundColor('white');
+      $image = $image->mergeImageLayers(Imagick::LAYERMETHOD_FLATTEN);
+      $image->setImageFormat('png');
+      $image->thumbnailImage(400, 0);
+      $image->writeImage($dest);
+      $image->clear();
+      if (file_exists($dest)) {
+        return TRUE;
+      }
+    }
+    catch (Exception $e) {
+      $errors[] = $e->getMessage();
+    }
+  }
+
+  $convert = drop_files_convert_command();
+  if ($convert !== '') {
+    // The "pdf:" prefix makes ImageMagick read the file as a PDF, as above,
+    // instead of guessing the format from its contents.
+    $cmd = escapeshellcmd($convert)
+      . ' -density 200'
+      . ' ' . escapeshellarg('pdf:' . $source . '[0]')
+      . ' -resize 400x'
+      . ' -background white'
+      . ' -flatten'
+      . ' ' . escapeshellarg($dest);
+    exec($cmd . ' 2>&1', $output, $return_code);
+    if ($return_code === 0 && file_exists($dest)) {
+      return TRUE;
+    }
+    $errors[] = $output ? implode("\n", $output) : 'Exit code ' . $return_code;
+  }
+
+  $error = implode("\n", $errors);
+  return FALSE;
+}
+
+/**
+ * Find the ImageMagick command-line program (magick, or the older convert).
+ *
+ * @return string
+ *   The path of the program, or an empty string if it isn't available. Always
+ *   empty on Windows, which has no "which" and has its own unrelated convert.
+ */
+function drop_files_convert_command() {
+  if (DIRECTORY_SEPARATOR === '\\' || !function_exists('shell_exec') || !function_exists('exec')) {
+    return '';
+  }
+  // shell_exec() returns NULL when the binary is not found, so cast to string
+  // to avoid a deprecation notice from trim() on PHP 8.1+.
+  $convert = trim((string) shell_exec('which magick 2>/dev/null'));
+  if ($convert === '') {
+    $convert = trim((string) shell_exec('which convert 2>/dev/null'));
+  }
+  return $convert;
 }
 
 /**
