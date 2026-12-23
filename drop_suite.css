@@ -206,8 +206,9 @@ tr.drop-row-due-soon td {
 /* "Add" in a section header: a small outline button, the compact form of the
    section nav's secondary button. Not solid: the solid button is kept for the
    page's one main action. text-transform resets the uppercase some themes put
-   on details > summary (Opera does). */
-a.drop-section-add {
+   on details > summary (Opera does). A <button> (an Add that opens a form on
+   the page) gets the same look. */
+.drop-section-add {
   display: inline-flex;
   align-items: center;
   padding: 0.15rem 0.6rem;
@@ -215,9 +216,12 @@ a.drop-section-add {
   color: var(--drop-primary, #1565c0) !important;
   border: 1px solid var(--drop-primary, #1565c0);
   border-radius: var(--button-border-radius, 0.25rem);
+  margin: 0;
+  font-family: inherit;
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.4;
+  cursor: pointer;
   letter-spacing: normal;
   text-transform: none;
   text-decoration: none !important;
@@ -225,8 +229,8 @@ a.drop-section-add {
   transition: background 0.12s;
 }
 
-a.drop-section-add:hover,
-a.drop-section-add:focus {
+.drop-section-add:hover,
+.drop-section-add:focus {
   background: var(--drop-highlight, #e3f2fd);
 }
 
