@@ -3,5 +3,6 @@
     "nav_position": "side",
     "narrow_page_width": 1000,
     "meeting_enabled": true,
-    "drop_only": false
+    "drop_only": false,
+    "profiles": false
 }

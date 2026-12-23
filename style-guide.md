@@ -176,6 +176,7 @@ best (e.g. `/events/{title}` for public event nodes).
 - **Team** means only a project's team (Drop Teams): its members and managers. Never use it for everyone on the site.
 - **Colleague** is anyone with a Drop Suite login (the role with machine name `team_member`, labelled Colleague). Plural "colleagues"; for everyone at once say "everyone" or "your organisation".
 - **Directory** is the page listing colleagues (`drop/directory`; the old `drop/team` redirects there).
+- **Profile** is what a colleague tells the others about themselves (`drop/directory/{uid}`, when *Colleague profiles* is on in `drop/settings/base`). **My settings** is how the site behaves for you. Link a colleague's name with `drop_suite_profile_name_link()` (plain text while profiles are off), never to `user/{uid}`. Empty fields are not shown, and an account's email address stays hidden until its owner shows it.
 - **Person** and **People** are CRM contacts (`drop/crm/people`), never login accounts. **Member** means a membership (Drop CRM, Membership Entity) or a member of a project team.
 - **Anyone** is the ticket assignee choice that leaves a ticket to whoever picks it up (stored as `assignee_mode = 'team'`).
 - Change labels, never machine names: role, permission and stored values keep their old `team` names.

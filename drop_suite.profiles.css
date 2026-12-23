@@ -1,0 +1,90 @@
+/**
+ * @file
+ * Styles for colleagues' profiles and their columns in the Directory.
+ */
+
+/* Photo, or the initial of someone without one. */
+.drop-profile-photo {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.drop-profile-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.drop-profile-photo--initial {
+  background: var(--drop-highlight, #f8f3f3);
+  color: var(--drop-primary, #124e78);
+  font-weight: 600;
+  line-height: 2.25rem;
+  text-align: center;
+}
+
+/* Directory. */
+.drop-profile-person {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.drop-profile-role {
+  color: var(--drop-text-secondary, #555555);
+  font-size: 0.9em;
+}
+
+.drop-profile-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.drop-profile-search input[type="search"] {
+  width: 18rem;
+  max-width: 100%;
+}
+
+.drop-profile-search__own {
+  margin-left: auto;
+}
+
+/* Profile page. */
+.drop-profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.drop-profile > .drop-profile-photo {
+  width: 9rem;
+  height: 9rem;
+}
+
+.drop-profile > .drop-profile-photo--initial {
+  font-size: 3.5rem;
+  line-height: 9rem;
+}
+
+.drop-profile-details {
+  flex: 1 1 20rem;
+}
+
+.drop-profile-details .field-label,
+.drop-profile-details .drop-meta-label {
+  width: 10rem;
+}
+
+/* Keeps the line breaks people type in plain text fields. */
+.drop-profile-details .field-type-text-long .field-item {
+  white-space: pre-line;
+}
