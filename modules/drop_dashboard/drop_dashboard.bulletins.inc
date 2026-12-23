@@ -228,6 +228,36 @@ function drop_dashboard_bulletin_delete_submit($form, &$form_state) {
 }
 
 /**
+ * Submit handler: emails the bulletin, as it is in the form, to its author.
+ *
+ * Builds the bulletin from the form without saving it, the way Preview does,
+ * and sends it only to the person editing it. The form stays as it was.
+ */
+function drop_dashboard_bulletin_test_email_submit($form, &$form_state) {
+  global $user;
+  $node = node_form_submit_build_node($form, $form_state);
+  if (empty($node->created)) {
+    $node->created = REQUEST_TIME;
+  }
+  // An unsaved bulletin has no page yet: link to the bulletin history.
+  $link = !empty($node->nid)
+    ? url('node/' . $node->nid, array('absolute' => TRUE))
+    : url('drop/bulletins', array('absolute' => TRUE));
+  $result = backdrop_mail('drop_dashboard', 'bulletin', $user->mail, user_preferred_language($user), array(
+    'node' => $node,
+    'link' => $link,
+    'test' => TRUE,
+  ));
+  if (!empty($result['result'])) {
+    backdrop_set_message(t('A test of this bulletin was emailed to %mail only. Nothing has been saved or sent to anyone else.', array('%mail' => $user->mail)));
+  }
+  else {
+    backdrop_set_message(t('The test email could not be sent. The site log may say why.'), 'error');
+  }
+  $form_state['rebuild'] = TRUE;
+}
+
+/**
  * Implements hook_form_FORM_ID_alter().
  */
 function drop_dashboard_form_search_admin_settings_alter(&$form, &$form_state) {
@@ -315,6 +345,24 @@ function drop_dashboard_form_drop_bulletin_node_form_alter(&$form, &$form_state)
     );
     if (!$slack) {
       $form['bulletin_delivery']['#description'] = t('Email goes to eligible recipients the first time this bulletin is published.');
+    }
+  }
+  // Send a test to me: the bulletin as it is now, emailed only to the person
+  // editing it, so they can check it (images, layout) before everyone gets
+  // it. It saves and publishes nothing, and works after publishing too.
+  if (drop_dashboard_bulletin_email_enabled() && valid_email_address((string) $user->mail)) {
+    $form['actions']['bulletin_test_email'] = array(
+      '#type' => 'submit',
+      '#value' => t('Send a test to me'),
+      '#attributes' => array(
+        'class' => array('button-secondary'),
+        'title' => t('Emails this bulletin, as it is now, only to @mail. Nothing is saved or published.', array('@mail' => $user->mail)),
+      ),
+      '#submit' => array('drop_dashboard_bulletin_test_email_submit'),
+      '#weight' => 7,
+    );
+    if ($email) {
+      $form['bulletin_delivery']['#description'] .= ' ' . t('To see the email first, use <em>Send a test to me</em>: it goes only to you.');
     }
   }
   if ($email) {
@@ -849,11 +897,24 @@ function drop_dashboard_mail($key, &$message, $params) {
   $options = array('langcode' => $message['language']->langcode);
   $title = trim(preg_replace('/[\r\n]+/', ' ', $node->title));
   $message['subject'] = t('New bulletin: !title', array('!title' => $title), $options);
+  // A test from the bulletin form says so, at the top and in the subject.
+  $test = !empty($params['test']);
+  if ($test) {
+    $message['subject'] = t('[Test] !subject', array('!subject' => $message['subject']), $options);
+    $test_note = t('This is a test of the bulletin email. Only you received it; nothing has been sent to anyone else.', array(), $options);
+  }
   if (drop_dashboard_bulletin_email_format() === 'plain') {
+    if ($test) {
+      $message['body'][] = $test_note;
+    }
     $message['body'][] = t('Read the bulletin: !url', array('!url' => $params['link']), $options);
     return;
   }
-  $message['body'][] = drop_dashboard_bulletin_email_html($node, $params['link'], $options);
+  $html = drop_dashboard_bulletin_email_html($node, $params['link'], $options);
+  if ($test) {
+    $html = '<p style="margin:0 0 16px;padding:8px 12px;background:#fff8e1;border:1px solid #f0c36d;border-radius:4px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#5d4200;">' . check_plain($test_note) . '</p>' . $html;
+  }
+  $message['body'][] = $html;
   // Core's mail system flattens HTML to plain text and expects a plain
   // Content-Type; any other mail system is told to send HTML.
   if (get_class(backdrop_mail_system('drop_dashboard', 'bulletin')) !== 'DefaultMailSystem') {
