@@ -20,7 +20,7 @@
  * - permissions: (optional) old permission names that contain the old name.
  * - tables: (optional) old names of tables that contain the old name.
  * - strings: (optional) other old identifiers that configuration may hold, such
- *   as field formatters.
+ *   as field formatters and the functions that list a field's allowed values.
  * - css: (optional) names of configuration files whose text holds the module's
  *   CSS classes.
  */
