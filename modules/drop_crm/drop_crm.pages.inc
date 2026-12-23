@@ -427,7 +427,7 @@ function drop_crm_contact_view(CrmContact $contact) {
     '#empty'  => t('No activities recorded.'),
   );
 
-  // Allow other modules (e.g. dropbridge) to append sections.
+  // Allow other modules (e.g. drop_bridge) to append sections.
   backdrop_alter('drop_crm_contact_view', $output, $contact);
 
   return $output;
@@ -540,7 +540,7 @@ function drop_crm_activity_view(CrmActivity $activity) {
   }
 
   // "Add follow-up task" button — pre-fills title, links contact and activity.
-  if (module_exists('droptasks') && user_access('access tasks')) {
+  if (module_exists('drop_tasks') && user_access('access tasks')) {
     $task_query = array(
       'title'    => 'Follow up: ' . $activity->subject,
       'activity' => $aid,
@@ -563,8 +563,8 @@ function drop_crm_activity_view(CrmActivity $activity) {
     ));
   }
 
-  // "Log time" button — links to DropTime daily page with note pre-filled.
-  if (module_exists('droptime') && user_access('access droptime')) {
+  // "Log time" button — links to Drop Time daily page with note pre-filled.
+  if (module_exists('drop_time') && user_access('access drop_time')) {
     $activity_actions[] = l(t('+ Log time'), 'drop/time', array(
       'query' => array(
         'notes'  => $activity->subject,

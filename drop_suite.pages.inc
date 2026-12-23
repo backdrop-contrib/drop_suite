@@ -116,7 +116,7 @@ function drop_suite_settings_dashboard() {
  */
 function _drop_suite_fieldable_entity_types() {
   $all_info = entity_get_info();
-  $drop_modules = array('drop_suite', 'drop_crm', 'drop_tickets', 'droptasks', 'dropgoals', 'droptime', 'drop_docs');
+  $drop_modules = array('drop_suite', 'drop_crm', 'drop_tickets', 'drop_tasks', 'dropgoals', 'drop_time', 'drop_docs');
 
   $types = array();
   foreach ($all_info as $entity_type => $info) {
@@ -198,7 +198,7 @@ function drop_suite_meeting_page() {
   $hidden = array();
 
   // Gather tasks tagged "Meeting".
-  if (module_exists('droptasks') && !is_int($pid_param)) {
+  if (module_exists('drop_tasks') && !is_int($pid_param)) {
     $query = db_select('drop_task', 't')
       ->fields('t', array('tid', 'title', 'status', 'priority', 'due_date'));
     $query->join('field_data_field_drop_tags', 'ft', "ft.entity_id = t.tid AND ft.entity_type = 'drop_task' AND ft.deleted = 0");

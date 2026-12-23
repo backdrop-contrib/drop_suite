@@ -1,10 +1,10 @@
 <?php
 /**
  * @file
- * Drop Suite — shared utilities for Drop CRM and DropTasks.
+ * Drop Suite — shared utilities for Drop CRM and Drop Tasks.
  *
  * Provides shared CSS variables and utility classes used across the Drop
- * module family. Neither Drop CRM nor DropTasks should duplicate these values —
+ * module family. Neither Drop CRM nor Drop Tasks should duplicate these values —
  * update here and both modules stay in sync.
  */
 
@@ -166,7 +166,7 @@ function drop_suite_theme_registry_alter(&$registry) {
  *
  * Prepends the dismissible site announcement banner to the messages
  * page-components block. The banner text comes from
- * dropbridge.settings:announcement_text (config kept in dropbridge for
+ * drop_bridge.settings:announcement_text (config kept in drop_bridge for
  * backwards compatibility — the admin form still lives there). Each message
  * is hashed; dismissing sets a per-user state flag so the banner stays gone
  * until the admin changes the text.
@@ -191,7 +191,7 @@ function drop_suite_preprocess_page_components(&$variables) {
     return;
   }
 
-  $text = (string) config_get('dropbridge.settings', 'announcement_text');
+  $text = (string) config_get('drop_bridge.settings', 'announcement_text');
   if (empty(trim($text))) {
     return;
   }
@@ -303,7 +303,7 @@ function _drop_suite_is_narrow_page($path) {
     '#^drop/crm/memberships/\d+/payment/\d+/delete$#',
     '#^drop/crm/memberships/\d+/term/\d+/edit$#',
     '#^drop/crm/memberships/\d+/term/\d+/delete$#',
-    // DropEvents: location view + forms, ticket type forms, registration form.
+    // Drop Events: location view + forms, ticket type forms, registration form.
     // Admin routes sit under drop/crm/* since Events is a CRM sub-section.
     '#^drop/crm/locations/\d+$#',
     '#^drop/crm/locations/add$#',
@@ -320,7 +320,7 @@ function _drop_suite_is_narrow_page($path) {
     '#^drop/files/\d+/edit$#',
     '#^drop/files/\d+/replace$#',
     '#^drop/files/\d+/delete$#',
-    // Updates feed and forms (DropUpdates).
+    // Updates feed and forms (Drop Updates).
     '#^drop/updates$#',
     '#^drop/updates/add$#',
     '#^drop/updates/\d+/edit$#',
@@ -936,7 +936,7 @@ function _drop_suite_nav_links() {
  * @return bool
  */
 function _drop_suite_nav_is_active($link_path, $current_path) {
-  // DropBridge dashboard lives at 'drop' exactly — don't treat it as a prefix match.
+  // Drop Bridge dashboard lives at 'drop' exactly — don't treat it as a prefix match.
   if ($link_path === 'drop') {
     return $current_path === 'drop';
   }
@@ -1345,7 +1345,7 @@ function drop_suite_library() {
 /**
  * Implements hook_page_build().
  *
- * Adds the shared CSS to every page so that Drop CRM and DropTasks pages always
+ * Adds the shared CSS to every page so that Drop CRM and Drop Tasks pages always
  * have access to the shared variables and utility classes without each page
  * callback needing to attach them individually.
  */
@@ -1629,7 +1629,7 @@ function drop_suite_field_extra_fields() {
     'description' => t('Primary URL for the project.'),
     'weight' => -16,
   );
-  if (module_exists('dropmonitor')) {
+  if (module_exists('drop_monitor')) {
     $extra['drop_project']['drop_project']['form']['monitoring'] = array(
       'label' => t('Monitoring'),
       'description' => t('Platform, health check, and the monitored server and site.'),
@@ -1668,7 +1668,7 @@ function drop_suite_field_extra_fields() {
     'description' => t('Ticket list for this project (when Drop Tickets is enabled).'),
     'weight' => 20,
   );
-  // 'platform' display entry added by dropmonitor via
+  // 'platform' display entry added by drop_monitor via
   // hook_field_extra_fields_alter when that module is enabled.
   $extra['drop_project']['drop_project']['display']['site_health'] = array(
     'label' => t('Site health'),
@@ -1745,7 +1745,7 @@ function drop_suite_entity_property_info() {
     'schema field'    => 'ticket_counter',
     'getter callback' => 'entity_plus_property_verbatim_get',
   );
-  // platform property declared by dropmonitor via
+  // platform property declared by drop_monitor via
   // hook_entity_property_info_alter — only appears when that module is
   // enabled, which matches where the column actually exists.
   $project['site_url'] = array(
@@ -1937,12 +1937,12 @@ function drop_suite_color_options() {
  * Tells whether the Meeting agenda has anything to list.
  *
  * The agenda collects items tagged "Meeting" from tasks and tickets, which
- * live in the optional droptasks and drop_tickets modules.
+ * live in the optional drop_tasks and drop_tickets modules.
  *
  * @return bool
  */
 function drop_suite_meeting_available() {
-  return module_exists('droptasks') || module_exists('drop_tickets');
+  return module_exists('drop_tasks') || module_exists('drop_tickets');
 }
 
 /**
@@ -2059,7 +2059,7 @@ function drop_suite_menu() {
   // Drop Suite admin hub — visible in the Backdrop Configuration menu.
   $items['admin/drop'] = array(
     'title'            => 'Drop Suite',
-    'description'      => t('Configure and administer Drop Suite modules (Drop Tickets, Drop CRM, DropTasks, and more).'),
+    'description'      => t('Configure and administer Drop Suite modules (Drop Tickets, Drop CRM, Drop Tasks, and more).'),
     'page callback'    => 'system_admin_menu_block_page',
     'access callback'  => 'user_access',
     'access arguments' => array('administer site configuration'),
@@ -3611,18 +3611,18 @@ function drop_suite_form_user_admin_permissions_alter(&$form, &$form_state, $for
   $drop_modules = array(
     'drop_suite',
     'drop_start',
-    'dropbridge',
+    'drop_bridge',
     'drop_crm',
     'drop_docs',
-    'dropemail',
+    'drop_email',
     'drop_files',
     'dropgoals',
-    'dropmonitor',
-    'dropnewsletter',
-    'dropstrategic',
-    'droptasks',
+    'drop_monitor',
+    'drop_newsletter',
+    'drop_strategic',
+    'drop_tasks',
     'drop_tickets',
-    'droptime',
+    'drop_time',
   );
 
   // Collect all permission keys that belong to Drop Suite modules.
@@ -3756,7 +3756,7 @@ function drop_suite_form_field_ui_display_overview_form_alter(&$form, &$form_sta
 }
 
 // ---------------------------------------------------------------------------
-// Shared emoji reactions (consumed by drop_tickets, dropupdates, etc.)
+// Shared emoji reactions (consumed by drop_tickets, drop_updates, etc.)
 // ---------------------------------------------------------------------------
 
 /**

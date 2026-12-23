@@ -434,14 +434,14 @@ function drop_start_available_modules() {
   if (module_exists('drop_crm_membership')) {
     $modules['drop_crm_membership'] = t('Memberships');
   }
-  if (module_exists('droptasks')) {
-    $modules['droptasks'] = t('Tasks');
+  if (module_exists('drop_tasks')) {
+    $modules['drop_tasks'] = t('Tasks');
   }
   if (module_exists('dropgoals')) {
     $modules['dropgoals'] = t('Goals');
   }
-  if (module_exists('droptime')) {
-    $modules['droptime'] = t('Time entries');
+  if (module_exists('drop_time')) {
+    $modules['drop_time'] = t('Time entries');
   }
   if (module_exists('drop_docs')) {
     $modules['drop_docs'] = t('Docs');

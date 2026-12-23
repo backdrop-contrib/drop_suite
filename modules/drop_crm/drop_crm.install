@@ -1803,7 +1803,7 @@ function drop_crm_update_1015() {
 /**
  * Move drop_project ownership to Drop CRM; add cid column if missing.
  *
- * The drop_project table was previously declared in droptime_schema(). It now
+ * The drop_project table was previously declared in drop_time_schema(). It now
  * lives in drop_crm_schema(). The table itself does not change — we only ensure
  * the cid column exists (it was added by droptime_crm if that sub-module was
  * ever enabled; this makes it unconditional).
@@ -1827,8 +1827,8 @@ function drop_crm_update_1016() {
  * Attach field_drop_tags to all crm_contact bundles; seed default client tags.
  */
 function drop_crm_update_1017() {
-  // Ensure the drop_tags vocabulary exists (created by droptasks on install,
-  // but drop_crm may be used without droptasks on some sites).
+  // Ensure the drop_tags vocabulary exists (created by drop_tasks on install,
+  // but drop_crm may be used without drop_tasks on some sites).
   $vocab = taxonomy_vocabulary_machine_name_load('drop_tags');
   if (!$vocab) {
     $vocab = new TaxonomyVocabulary(array(

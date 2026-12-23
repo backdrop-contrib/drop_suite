@@ -7,7 +7,7 @@
 /**
  * Implements hook_install().
  *
- * Migrates the old 'access dropbridge' permission to 'access drop_dashboard'
+ * Migrates the old 'access drop_bridge' permission to 'access drop_dashboard'
  * for any role that already had it, so existing users keep dashboard access
  * after the refactor.
  */
@@ -15,7 +15,7 @@ function drop_dashboard_install() {
   $roles = user_roles();
   foreach (array_keys($roles) as $role_name) {
     $role_perms = user_role_permissions(array($role_name));
-    if (!empty($role_perms[$role_name]['access dropbridge'])) {
+    if (!empty($role_perms[$role_name]['access drop_bridge'])) {
       user_role_grant_permissions($role_name, array('access drop_dashboard'));
     }
   }
@@ -60,14 +60,14 @@ function _drop_dashboard_ensure_layout() {
     $blocks['drop_tickets:notifications'] = 'column_1';
     $blocks['drop_tickets:my_tickets'] = 'column_1';
   }
-  if (module_exists('droptasks')) {
-    $blocks['droptasks:my_tasks'] = 'column_2';
+  if (module_exists('drop_tasks')) {
+    $blocks['drop_tasks:my_tasks'] = 'column_2';
   }
   if (module_exists('drop_crm')) {
     $blocks['drop_crm:my_activities'] = 'column_2';
   }
-  if (module_exists('dropbridge')) {
-    $blocks['dropbridge:calendar'] = 'column_3';
+  if (module_exists('drop_bridge')) {
+    $blocks['drop_bridge:calendar'] = 'column_3';
   }
   if (module_exists('drop_tickets')) {
     $blocks['drop_tickets:milestone_progress'] = 'column_3';

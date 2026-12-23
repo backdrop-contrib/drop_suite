@@ -259,7 +259,7 @@ function drop_start_generate_form_submit($form, &$form_state) {
     _drop_start_generate_tickets($uid, $project_ids, $sample_uids);
   }
 
-  if (!empty($selected['droptasks'])) {
+  if (!empty($selected['drop_tasks'])) {
     _drop_start_generate_tasks($uid);
   }
 
@@ -267,7 +267,7 @@ function drop_start_generate_form_submit($form, &$form_state) {
     _drop_start_generate_goals($uid);
   }
 
-  if (!empty($selected['droptime']) && !empty($project_ids)) {
+  if (!empty($selected['drop_time']) && !empty($project_ids)) {
     _drop_start_generate_time_entries($uid, $project_ids);
   }
 

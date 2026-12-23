@@ -163,7 +163,7 @@ breadcrumb block, or use another layout, get a sensible trail.
 
 **Admin path nesting.** When a module presents itself as a sub-section of a
 parent module in section nav, its admin paths should live under the parent's
-URL namespace (e.g. `drop/crm/events/*` for DropEvents since Events appears
+URL namespace (e.g. `drop/crm/events/*` for Drop Events since Events appears
 in CRM's section sub-nav; `drop/crm/memberships/*` for drop_crm_membership as
 a submodule of Drop CRM). This keeps section detection aligned with the user's
 mental model — the parent submenu persists across sub-section pages
@@ -213,7 +213,7 @@ $output['actions'] = array(
 - "Add new X" on a listing page (→ Local Actions).
 - Site-wide or section-level navigation (→ Primary nav / Section nav).
 
-**Existing usage:** Drop CRM (org/household contact view pages), DropTasks (list page), DropGoals (history page), Drop Tickets (ticket list shortcut buttons). New entity view pages should follow the same pattern.
+**Existing usage:** Drop CRM (org/household contact view pages), Drop Tasks (list page), DropGoals (history page), Drop Tickets (ticket list shortcut buttons). New entity view pages should follow the same pattern.
 
 ## Tables
 
@@ -301,8 +301,8 @@ The section nav block (placed in the layout) provides sub-page links automatical
 |-------------|-----------------|----------------------------------------|
 | drop_tickets | drop/tickets    | Filter bar + paginated table (25/page) |
 | drop_crm     | drop/crm        | Redirects to People (`drop/crm/people`): Sort + paginated table (50/page) |
-| droptasks   | drop/tasks      | Filter tabs + themed task list         |
-| droptime    | drop/time       | Date nav + timer + daily entry list    |
+| drop_tasks   | drop/tasks      | Filter tabs + themed task list         |
+| drop_time    | drop/time       | Date nav + timer + daily entry list    |
 | dropgoals   | drop/goals      | Goal cards with completion rates       |
 | drop_dashboard | drop         | Layout of blocks (see Dashboard)       |
 | drop_docs    | drop/docs       | Document list                          |
@@ -699,9 +699,9 @@ _Last checked April 2026. The Person, Organization and Household rows (one share
 | Form            | Module       | Breadcrumbs | Layout     | Actions #weight | Cancel | CSS attached |
 |-----------------|--------------|-------------|------------|-----------------|--------|--------------|
 | Ticket          | drop_tickets  | Yes         | Two-column | Needs fix       | Yes    | Yes          |
-| Task            | droptasks    | No          | Single     | Needs fix       | Yes    | No           |
+| Task            | drop_tasks    | No          | Single     | Needs fix       | Yes    | No           |
 | Goal            | dropgoals    | No          | Single     | Needs fix       | Yes    | Yes          |
-| Time Entry      | droptime     | No          | Single     | Needs fix       | Yes    | No           |
+| Time Entry      | drop_time     | No          | Single     | Needs fix       | Yes    | No           |
 | Person          | drop_crm      | Yes         | Two-column | Yes (99)        | Yes    | Yes          |
 | Organization    | drop_crm      | Yes         | Two-column | Yes (99)        | Yes    | Yes          |
 | Household       | drop_crm      | Yes         | Two-column | Yes (99)        | Yes    | Yes          |
@@ -719,7 +719,7 @@ Two patterns, chosen by *scope of ownership*:
   `drop/<module>/settings/<subpage>` for sub-settings
   (e.g. `drop/tickets/settings/statuses`). Use this for any setting
   that's only meaningful when the module is enabled — Drop CRM contact
-  types, Drop Tickets statuses, DropBridge integration credentials.
+  types, Drop Tickets statuses, Drop Bridge integration credentials.
   Keeps the module self-contained so uninstalling it doesn't leave
   orphan routes under `drop/settings/`.
 
@@ -846,10 +846,10 @@ _Last checked April 2026; it has not been updated since and may be out of date. 
 |--------------|---------------------------|----------------|--------------------------------|
 | drop_suite    | drop/settings/base        | Yes            |                                |
 | drop_crm      | drop/crm/settings         | Yes            |                                |
-| dropbridge   | drop/settings/bridge      | No             | Module-owned; should be drop/bridge/settings |
-| dropbridge   | drop/settings/inbound     | No             | Module-owned; should be drop/bridge/settings/inbound |
-| dropemail    | drop/email/settings       | Yes            |                                |
-| dropmonitor  | drop/monitor/settings     | Yes            |                                |
+| drop_bridge   | drop/settings/bridge      | No             | Module-owned; should be drop/bridge/settings |
+| drop_bridge   | drop/settings/inbound     | No             | Module-owned; should be drop/bridge/settings/inbound |
+| drop_email    | drop/email/settings       | Yes            |                                |
+| drop_monitor  | drop/monitor/settings     | Yes            |                                |
 | drop_tickets  | drop/tickets/settings     | Mostly         | Status link is raw markup      |
 | drop_docs     | drop/docs/settings        | Yes            |                                |
 
@@ -906,7 +906,7 @@ scannable but not always visible. Shared CSS classes live in `drop_suite.css`.
 |----------------------------------|------------------------------|------------------------------|
 | Project view: site health        | `drop-details`               | Opens if security update     |
 | Project view: uptime             | `drop-details`               | Opens if site is down        |
-| Monitor dashboard: site list     | `dropmonitor-sites-details`  | Module-specific (pre-pattern)|
+| Monitor dashboard: site list     | `drop-monitor-sites-details`  | Module-specific (pre-pattern)|
 
 ## Related lists on entity pages
 
@@ -1002,8 +1002,8 @@ _Last checked April 2026; it has not been updated since and may be out of date. 
 | Activity        | drop_crm     | Yes       | No           | Yes        | No            |
 | Contact Method  | drop_crm     | Yes       | No           | Yes        | No            |
 | Ticket          | drop_tickets | Yes       | No           | Partial    | No            |
-| Task            | droptasks   | Yes       | No           | Partial    | No            |
-| Time Entry      | droptime    | Yes       | No           | Partial    | No            |
+| Task            | drop_tasks   | Yes       | No           | Partial    | No            |
+| Time Entry      | drop_time    | Yes       | No           | Partial    | No            |
 
 ## Ticket activity timeline
 
