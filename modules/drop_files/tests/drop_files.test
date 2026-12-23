@@ -83,6 +83,11 @@ class DropFilesPrivateTest extends BackdropWebTestCase {
     $broken = file_save_data('not a PDF', drop_files_upload_directory() . '/broken.pdf');
     $this->assertFalse(drop_files_generate_pdf_thumbnail($broken), 'An unreadable PDF gets no thumbnail.');
     $this->assertFalse(file_exists(drop_files_pdf_thumbnail_uri($broken->fid)));
+    // An image with a .pdf name is not rendered: ImageMagick is told to read
+    // the file as a PDF, so it doesn't guess the format from the contents.
+    $svg = file_save_data('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>', drop_files_upload_directory() . '/image.pdf');
+    $this->assertFalse(drop_files_generate_pdf_thumbnail($svg), 'An image named .pdf gets no thumbnail.');
+    $this->assertFalse(file_exists(drop_files_pdf_thumbnail_uri($svg->fid)));
     if ($requirements['drop_files_imagemagick']['severity'] !== REQUIREMENT_OK) {
       $this->pass('This server cannot convert PDFs, so the thumbnail itself was not tested.');
       return;

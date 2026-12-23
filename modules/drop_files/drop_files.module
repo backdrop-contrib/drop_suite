@@ -1641,9 +1641,11 @@ function drop_files_render_pdf($source, $dest, &$error = '') {
 
   $convert = drop_files_convert_command();
   if ($convert !== '') {
+    // The "pdf:" prefix makes ImageMagick read the file as a PDF, as above,
+    // instead of guessing the format from its contents.
     $cmd = escapeshellcmd($convert)
       . ' -density 200'
-      . ' ' . escapeshellarg($source . '[0]')
+      . ' ' . escapeshellarg('pdf:' . $source . '[0]')
       . ' -resize 400x'
       . ' -background white'
       . ' -flatten'
