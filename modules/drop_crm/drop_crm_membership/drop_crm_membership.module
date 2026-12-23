@@ -988,7 +988,7 @@ function drop_crm_membership_drop_crm_contact_view_alter(&$output, $contact) {
   // Optional "Add membership" quick action in the accordion summary header.
   $extra = '';
   if (user_access('manage drop_crm_membership')) {
-    $extra = ' ' . l(t('+ Add membership'), 'drop/crm/memberships/add', array(
+    $extra = ' ' . l(t('Add membership'), 'drop/crm/memberships/add', array(
       'query'      => array('cid' => $contact->cid),
       'attributes' => array('class' => array('drop-section-add')),
     ));

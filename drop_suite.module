@@ -1497,15 +1497,16 @@ function drop_suite_section_header($title, $add_link = NULL) {
  * Returns the opening HTML of a collapsible section on an entity page.
  *
  * The shared "related list" pattern (style-guide.md, Related lists on entity
- * pages): a title with an optional count, "+ Add" links on the right, and a
+ * pages): a title with an optional count, "Add" buttons on the right, and a
  * body that holds a compact table. Use it as a render array's #prefix, with
  * drop_suite_section_suffix() as the #suffix.
  *
  * @param string $title
  *   The section title (escaped here).
  * @param string $extra_html
- *   Optional, already safe HTML for the right side of the header, e.g. a
- *   "+ Add" link (class drop-section-add) or a drop-section-add-group span.
+ *   Optional, already safe HTML for the right side of the header, e.g. an
+ *   "Add ticket" link (class drop-section-add, styled as a small outline
+ *   button) or a drop-section-add-group span.
  * @param bool $open
  *   TRUE to render the section open. Collapsed sections stay collapsed.
  * @param int|null $count

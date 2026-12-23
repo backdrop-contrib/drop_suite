@@ -94,11 +94,11 @@ function drop_crm_contact_view(CrmContact $contact) {
         l(entity_label('crm_contact', $person), 'drop/crm/contact/' . $person->cid),
       );
     }
-    $add_person_link = l(t('+ Add person'), 'drop/crm/contacts/add/crm_person',
+    $add_person_link = l(t('Add person'), 'drop/crm/contacts/add/crm_person',
       array('attributes' => array('class' => array('drop-section-add')),
             'query'      => array('org' => $contact->cid)));
     if (drop_crm_org_link_person_access($contact)) {
-      $add_person_link .= ' ' . l(t('+ Link existing person'), 'drop/crm/contact/' . $contact->cid . '/link-person',
+      $add_person_link .= ' ' . l(t('Link existing person'), 'drop/crm/contact/' . $contact->cid . '/link-person',
         array('attributes' => array('class' => array('drop-section-add'))));
     }
     $output['affiliated_contacts'] = array(
@@ -139,7 +139,7 @@ function drop_crm_contact_view(CrmContact $contact) {
       );
     }
     $add_role_link = user_access('edit crm contacts')
-      ? l(t('+ Add person with role'), 'drop/crm/org-links/add', array(
+      ? l(t('Add person with role'), 'drop/crm/org-links/add', array(
           'attributes' => array('class' => array('drop-section-add')),
           'query'      => array('org' => $contact->cid, 'destination' => 'drop/crm/contact/' . $contact->cid),
         ))
@@ -285,7 +285,7 @@ function drop_crm_contact_view(CrmContact $contact) {
   $show_relationships = $contact->bundle() !== 'crm_organization' || !empty($relationships);
   $rel_add_link = '';
   if ($contact->bundle() !== 'crm_organization') {
-    $rel_add_link = l(t('+ Add relationship'), 'drop/crm/relationships/add',
+    $rel_add_link = l(t('Add relationship'), 'drop/crm/relationships/add',
       array('attributes' => array('class' => array('drop-section-add')),
             'query'      => array('contact' => $contact->cid)));
   }
@@ -343,7 +343,7 @@ function drop_crm_contact_view(CrmContact $contact) {
       );
     }
     $add_role_link = user_access('edit crm contacts')
-      ? l(t('+ Add affiliation'), 'drop/crm/org-links/add', array(
+      ? l(t('Add affiliation'), 'drop/crm/org-links/add', array(
           'attributes' => array('class' => array('drop-section-add')),
           'query'      => array('person' => $contact->cid, 'destination' => 'drop/crm/contact/' . $contact->cid),
         ))
@@ -372,7 +372,7 @@ function drop_crm_contact_view(CrmContact $contact) {
     '#access' => !isset($display['activities']) || $display['activities']['visible'],
     '#prefix' => drop_crm_accordion_prefix(
       t('Activities'),
-      l(t('+ Add activity'), 'drop/crm/activities/add',
+      l(t('Add activity'), 'drop/crm/activities/add',
         array('attributes' => array('class' => array('drop-section-add')),
               'query'      => array('contact' => $contact->cid))),
       TRUE
