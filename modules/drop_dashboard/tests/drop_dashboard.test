@@ -178,6 +178,48 @@ class DropDashboardBulletinsTest extends BackdropWebTestCase {
   }
 
   /**
+   * "Send a test to me" emails only the author and saves nothing.
+   */
+  public function testBulletinTestEmail() {
+    $poster = $this->backdropCreateUser(array('access content', 'access drop_dashboard', 'view bulletins', 'post bulletins'));
+    $this->backdropCreateUser(array('access content', 'access drop_dashboard', 'view bulletins'));
+    $this->backdropLogin($poster);
+
+    // Without bulletin email there is nothing to test.
+    config_set('drop_dashboard.bulletins', 'email_enabled', FALSE);
+    $this->backdropGet('node/add/drop_bulletin');
+    $this->assertNoFieldByXPath('//input[@type="submit"]', t('Send a test to me'), 'No test button while bulletin email is off.');
+
+    config_set('drop_dashboard.bulletins', 'email_enabled', TRUE);
+    $this->backdropGet('node/add/drop_bulletin');
+    $this->assertFieldByXPath('//input[@type="submit"]', t('Send a test to me'), 'The test button shows when bulletin email is on.');
+    $this->backdropPost(NULL, array(
+      'title' => 'Draft bulletin',
+      'body[und][0][value]' => '<p>Draft bulletin text.</p>',
+    ), t('Send a test to me'));
+
+    $this->assertFalse($this->backdropGetNodeByTitle('Draft bulletin'), 'Sending a test does not save the bulletin.');
+    $this->assertFieldByName('title', 'Draft bulletin', 'The form keeps what was typed.');
+    $this->assertText('was emailed to ' . $poster->mail . ' only', 'The author is told where the test went.');
+    $mails = $this->backdropGetMails();
+    $this->assertEqual(count($mails), 1, 'One email was sent.');
+    $mail = end($mails);
+    $this->assertEqual($mail['to'], $poster->mail, 'The test goes only to the author.');
+    $this->assertTrue(strpos($mail['subject'], '[Test]') === 0, 'The subject says it is a test.');
+    $this->assertTrue(strpos($mail['body'], 'Only you received it') !== FALSE, 'The email says it is a test.');
+    $this->assertTrue(strpos($mail['body'], 'Draft bulletin text.') !== FALSE, 'The email carries the bulletin as typed.');
+  }
+
+  /**
+   * Images in the bulletin email are made to fit a phone's screen.
+   */
+  public function testBulletinEmailImagesFit() {
+    $this->assertEqual(drop_dashboard_bulletin_email_fit_images('<p><img src="a.png" alt="A"></p>'), '<p><img style="max-width:100%;height:auto;" src="a.png" alt="A"></p>', 'A plain image gets an inline max width.');
+    $this->assertEqual(drop_dashboard_bulletin_email_fit_images('<img src="b.png" width="1600" height="900" style="border:0">'), '<img src="b.png" width="600" style="max-width:100%;height:auto;border:0">', 'A wide image is capped at 600 for Outlook, keeps its shape and its own style.');
+    $this->assertEqual(drop_dashboard_bulletin_email_fit_images('<img src="c.png" width="300" height="200" />'), '<img style="max-width:100%;height:auto;" src="c.png" width="300" height="200" />', 'A small image keeps its size.');
+  }
+
+  /**
    * Checks that update 1002 fixes the history view and email format.
    */
   public function testUpdate1002PinsFirstAndDefaultsToHtml() {

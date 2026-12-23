@@ -545,6 +545,7 @@ the same, so use classes for visual hierarchy:
 - Auxiliary actions (Add row, Recalculate, Reset): add the `button-secondary`
   class so they recede.
 - Destructive actions: add the `button-danger` class.
+- **Send a test to me.** A form that emails many people (a bulletin) offers a `button-secondary` "Send a test to me" next to Save. It emails the content as it is in the form, only to the person editing it, with "[Test]" in the subject and a note at the top, and saves and publishes nothing: the form comes back as it was, with a message saying where the test went. Show it only when the email would actually be sent (the feature's email setting is on and the person has an address). Example: `drop_dashboard_bulletin_test_email_submit()`.
 - A button that is a link (`l()` with the classes `button button-primary`) is not styled by every theme: Seven styles only `input.button-primary` and `button.button-primary`, so the link shows grey text on a dark blue hover background and can't be read. Give such a link its own colours in your module CSS (white text on `var(--drop-primary)`, a darker hover). Drop Start does this for its wizard buttons (`drop_start.wizard.css`).
 
 ## Entity Edit Forms
