@@ -1005,6 +1005,36 @@ function drop_suite_settings_form($form, &$form_state) {
     '#description' => t('For sites without a public website. Drop Suite becomes the home page, people who are not logged in are asked to log in, and the "Website" link leaves the menu. Published content that visitors may see stays public: unpublish pages you no longer need. Turning this off brings back the earlier home page.'),
   );
 
+  $has_image = module_exists('image');
+  $has_private = (bool) config_get('system.core', 'file_private_path');
+  $form['directory'] = array(
+    '#type' => 'fieldset',
+    '#title' => t('Directory'),
+    '#collapsible' => TRUE,
+    '#collapsed' => !drop_suite_profiles_enabled(),
+  );
+  $form['directory']['profiles'] = array(
+    '#type' => 'checkbox',
+    '#title' => t('Colleague profiles'),
+    '#default_value' => drop_suite_profiles_enabled(),
+    '#disabled' => !$has_image && !drop_suite_profiles_enabled(),
+    '#description' => t('People can introduce themselves: photo, what they do, location, languages and how to reach them. Everyone who can open the Directory sees what others fill in; visitors never do. Turning this off hides profiles and keeps what people wrote.'),
+  );
+  if (!$has_image) {
+    $form['directory']['profiles']['#description'] .= ' ' . t('Needs the Image module, which is off.');
+  }
+  elseif (!$has_private && !drop_suite_profiles_enabled()) {
+    $form['directory']['profiles']['#description'] .= ' <strong>' . t('Set a <a href="@url">private files directory</a> first: without one, anyone who has the address of a photo can open it.', array('@url' => url('admin/config/media/file-system'))) . '</strong>';
+  }
+  if (drop_suite_profiles_enabled() && module_exists('field_ui') && user_access('administer account settings')) {
+    $form['directory']['profile_fields'] = array(
+      '#markup' => '<p>' . t('To change what people can fill in, <a href="@fields">manage the account fields</a>. Fields shown in the <a href="@display">Drop Suite profile display</a> are part of the profile.', array(
+        '@fields' => url('admin/config/people/manage/fields'),
+        '@display' => url('admin/config/people/manage/display/drop_profile'),
+      )) . '</p>',
+    );
+  }
+
   $form['page_layout'] = array(
     '#type' => 'fieldset',
     '#title' => t('Page layout'),
@@ -1068,6 +1098,11 @@ function drop_suite_settings_form_submit($form, &$form_state) {
   }
   _drop_suite_set_drop_only($config, (bool) $form_state['values']['drop_only']);
   $config->save();
+  $profiles = (bool) $form_state['values']['profiles'];
+  if ($profiles !== drop_suite_profiles_enabled()) {
+    module_load_include('inc', 'drop_suite', 'drop_suite.profiles');
+    _drop_suite_profiles_set($profiles);
+  }
   backdrop_set_message(t('Settings saved.'));
 }
 

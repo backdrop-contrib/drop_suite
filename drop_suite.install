@@ -1300,3 +1300,18 @@ function drop_suite_update_1217() {
 
   return $messages ? implode(' ', $messages) : t('Nothing to rename.');
 }
+
+/**
+ * Implements hook_uninstall().
+ *
+ * Profiles are personal data, so they go with the module. Account fields a
+ * Site Architect added are kept.
+ */
+function drop_suite_uninstall() {
+  require_once __DIR__ . '/drop_suite.profiles.inc';
+  foreach (array_keys(_drop_suite_profile_default_fields()) as $field_name) {
+    if (field_info_field($field_name)) {
+      field_delete_field($field_name);
+    }
+  }
+}

@@ -69,3 +69,21 @@ name = Drop Suite only site
 description = Visitors are asked to log in and go on to the page they wanted; public pages stay public; turning it off restores the home page.
 group = Drop Suite
 file = drop_suite.test
+
+[DropSuiteProfilesAccessTest]
+name = Colleague profiles: access
+description = Tests who can see and edit profiles and their photos.
+group = Drop Suite
+file = drop_suite_profiles.test
+
+[DropSuiteProfilesContentTest]
+name = Colleague profiles: content
+description = Tests the setting, the hidden email address, the Directory columns and search, and that My settings and profiles keep each other's values.
+group = Drop Suite
+file = drop_suite_profiles.test
+
+[DropSuiteProfilesOffTest]
+name = Colleague profiles: off by default
+description = A site has no profile fields until the setting is turned on.
+group = Drop Suite
+file = drop_suite_profiles.test

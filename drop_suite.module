@@ -327,6 +327,8 @@ function _drop_suite_is_narrow_page($path) {
     '#^drop/updates/\d+/delete$#',
     // Meeting agenda.
     '#^drop/meeting$#',
+    // A colleague's profile and its form.
+    '#^drop/directory/\d+(/edit)?$#',
     // Settings pages (main dashboard and per-module).
     '#^drop/settings#',
     '#^drop/tickets/settings#',
@@ -521,6 +523,10 @@ function drop_suite_menu_local_tasks_alter(&$data, $router_item, $root_path) {
       $tab_path = isset($tab['#link']['path']) ? $tab['#link']['path'] : '';
       if (isset($titles[$tab_path])) {
         $data['tabs'][0]['output'][$key]['#link']['title'] = $titles[$tab_path];
+        // With profiles on, the profile is the page colleagues see.
+        if ($tab_path === 'user/%/view' && drop_suite_profile_access($GLOBALS['user'])) {
+          $data['tabs'][0]['output'][$key]['#link']['href'] = 'drop/directory/' . $GLOBALS['user']->uid;
+        }
       }
       // The Mentions module's list covers site content only. Mentions in
       // Drop Suite are in the bell, so here the page is a blank one.
@@ -796,6 +802,14 @@ function _drop_suite_render_account_menu() {
       'options' => array(),
     ),
   );
+  if (drop_suite_profile_access($user)) {
+    array_unshift($links, array(
+      'title' => t('My profile'),
+      'path' => 'drop/directory/' . $user->uid,
+      'icon' => 'identification-card',
+      'options' => array(),
+    ));
+  }
 
   $items = '';
   foreach ($links as $link) {
@@ -2006,6 +2020,26 @@ function drop_suite_menu() {
     'access arguments' => array('access drop team'),
     'type'             => MENU_NORMAL_ITEM,
   );
+  // Colleague profiles; no access while the setting is off.
+  $items['drop/directory/%user'] = array(
+    'title callback' => 'user_format_name',
+    'title arguments' => array(2),
+    'page callback' => 'drop_suite_profile_page',
+    'page arguments' => array(2),
+    'access callback' => 'drop_suite_profile_access',
+    'access arguments' => array(2),
+    'type' => MENU_CALLBACK,
+    'file' => 'drop_suite.profiles.inc',
+  );
+  $items['drop/directory/%user/edit'] = array(
+    'title' => 'Edit profile',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('drop_suite_profile_form', 2),
+    'access callback' => 'drop_suite_profile_edit_access',
+    'access arguments' => array(2),
+    'type' => MENU_CALLBACK,
+    'file' => 'drop_suite.profiles.inc',
+  );
   $items['drop/team'] = array(
     'title'            => 'Directory',
     'page callback'    => 'drop_suite_directory_redirect',
@@ -2443,6 +2477,14 @@ function drop_suite_drop_help_info() {
     'paths' => array('drop/settings/navigation'),
     'guide' => 'suite-customize-menu',
   );
+  if (drop_suite_profiles_enabled()) {
+    $items['drop_suite.profile_form'] = array(
+      'type' => 'page',
+      'title' => t('Your profile'),
+      'text' => t('A short introduction for your colleagues. Everything is optional: what you fill in, everyone who can open the Directory can read, and what you leave empty is not shown. Visitors who are not logged in never see it.'),
+      'paths' => array('drop/directory/*/edit'),
+    );
+  }
   return $items;
 }
 
@@ -2850,17 +2892,205 @@ function drop_suite_directory_page() {
     }
     $links_display = $links ? implode(' · ', $links) : '—';
 
-    $rows[] = array($name, $roles_display, $last_seen, $links_display);
+    $rows[$account->uid] = array(
+      'name' => $name,
+      'roles' => $roles_display,
+      'last_online' => $last_seen,
+      'links' => $links_display,
+    );
   }
 
   $build['table'] = array(
     '#theme'  => 'table',
-    '#header' => array(t('Name'), t('Roles'), t('Last online'), t('Links')),
+    '#header' => array(
+      'name' => t('Name'),
+      'roles' => t('Roles'),
+      'last_online' => t('Last online'),
+      'links' => t('Links'),
+    ),
     '#rows'   => $rows,
     '#attributes' => array('class' => array('drop-directory-table')),
   );
 
+  if (drop_suite_profiles_enabled()) {
+    module_load_include('inc', 'drop_suite', 'drop_suite.profiles');
+    _drop_suite_profile_directory($build, $ordered);
+  }
+
   return $build;
+}
+
+// ---------------------------------------------------------------------------
+// Colleague profiles (pages, form and fields: drop_suite.profiles.inc)
+// ---------------------------------------------------------------------------
+
+/**
+ * Tells whether colleague profiles are on.
+ *
+ * Profile fields are ordinary fields on the user account. The ones shown in
+ * the account's "Drop Suite profile" display are the profile: they are filled
+ * in on the profile form, not on My settings, and only people who can open the
+ * Directory can see them.
+ *
+ * @return bool
+ *   The site-wide setting drop_suite.settings:profiles, off by default.
+ */
+function drop_suite_profiles_enabled() {
+  return (bool) config_get('drop_suite.settings', 'profiles');
+}
+
+/**
+ * Access callback: whether the current person may see a colleague's profile.
+ *
+ * Everyone who can open the Directory can; visitors who are not logged in
+ * never can, whatever their role's permissions. Blocked accounts are not in
+ * the Directory, so only people who administer accounts see their profiles.
+ *
+ * Nobody can while profiles are off.
+ *
+ * @param object $account
+ *   The colleague whose profile it is.
+ *
+ * @return bool
+ */
+function drop_suite_profile_access($account) {
+  global $user;
+  if (!$user->uid || empty($account->uid) || !drop_suite_profiles_enabled()) {
+    return FALSE;
+  }
+  if (user_access('administer users')) {
+    return TRUE;
+  }
+  return !empty($account->status) && user_access('access drop team');
+}
+
+/**
+ * Access callback: whether the current person may edit a profile.
+ *
+ * @param object $account
+ *   The colleague whose profile it is.
+ *
+ * @return bool
+ */
+function drop_suite_profile_edit_access($account) {
+  global $user;
+  return drop_suite_profile_access($account)
+    && ($account->uid == $user->uid || user_access('administer users'));
+}
+
+/**
+ * Returns the profile's fields: those shown in the profile display.
+ *
+ * @return array
+ *   Field instances keyed by field name, in display order. Empty when the
+ *   profile display does not exist or has no settings of its own: Backdrop
+ *   would then use the default display, and a site's other account fields
+ *   would count as profile fields.
+ */
+function drop_suite_profile_fields() {
+  $settings = field_view_mode_settings('user', 'user');
+  if (empty($settings['drop_profile']['custom_settings'])) {
+    return array();
+  }
+  $weights = array();
+  $instances = field_info_instances('user', 'user');
+  foreach ($instances as $field_name => $instance) {
+    $display = field_get_display($instance, 'drop_profile', NULL);
+    if ($display['type'] !== 'hidden') {
+      $weights[$field_name] = $display['weight'];
+    }
+  }
+  asort($weights);
+  return array_replace($weights, array_intersect_key($instances, $weights));
+}
+
+/**
+ * Implements hook_entity_info_alter().
+ */
+function drop_suite_entity_info_alter(&$info) {
+  // Stays once the fields exist, also while profiles are off: it tells which
+  // account fields are profile fields, so they can be kept hidden.
+  if (isset($info['user']) && config_get('drop_suite.settings', 'profiles_ready')) {
+    // With its own settings, fields not placed in this display are hidden, so
+    // a site's other account fields never become part of the profile.
+    $info['user']['view modes']['drop_profile'] = array(
+      'label' => t('Drop Suite profile'),
+      'custom settings' => TRUE,
+    );
+  }
+}
+
+/**
+ * Implements hook_field_access().
+ *
+ * Guards the values wherever they may be shown (Views, Backdrop's account
+ * page, file downloads), not only on the profile page.
+ */
+function drop_suite_field_access($op, $field, $entity_type, $entity, $account) {
+  if ($entity_type !== 'user' || $op !== 'view') {
+    return NULL;
+  }
+  $fields = drop_suite_profile_fields();
+  if (!isset($fields[$field['field_name']])) {
+    return NULL;
+  }
+  if (!empty($entity->uid)) {
+    return drop_suite_profile_access($entity) ? NULL : FALSE;
+  }
+  return drop_suite_profiles_enabled() && user_is_logged_in() && user_access('access drop team') ? NULL : FALSE;
+}
+
+/**
+ * Implements hook_file_download_access().
+ *
+ * User module only allows files on accounts to people with "access user
+ * profiles", which colleagues don't need for the Directory.
+ */
+function drop_suite_file_download_access($field, $entity_type, $entity) {
+  if ($entity_type === 'user') {
+    $fields = drop_suite_profile_fields();
+    if (isset($fields[$field['field_name']])) {
+      return drop_suite_profile_access($entity);
+    }
+  }
+  return NULL;
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for user_register_form.
+ */
+function drop_suite_form_user_register_form_alter(&$form, &$form_state) {
+  _drop_suite_profile_hide_fields($form);
+}
+
+/**
+ * Hides the profile fields on an account form; they have their own form.
+ *
+ * Form API keeps the values of elements without access.
+ */
+function _drop_suite_profile_hide_fields(array &$form) {
+  foreach (array_keys(drop_suite_profile_fields()) as $field_name) {
+    if (isset($form[$field_name])) {
+      $form[$field_name]['#access'] = FALSE;
+    }
+  }
+}
+
+/**
+ * Returns a colleague's name, linked to their profile when it can be opened.
+ *
+ * @param object $account
+ *   The colleague.
+ *
+ * @return string
+ *   HTML.
+ */
+function drop_suite_profile_name_link($account) {
+  $name = user_format_name($account);
+  if (!drop_suite_profile_access($account)) {
+    return check_plain($name);
+  }
+  return l($name, 'drop/directory/' . $account->uid, array('attributes' => array('class' => array('drop-profile-link'))));
 }
 
 // ---------------------------------------------------------------------------
@@ -3208,6 +3438,7 @@ function drop_suite_form_user_profile_form_alter(&$form, &$form_state, $form_id)
     $form['actions']['cancel_form']['#options']['query'] = $target['query'];
     $form['actions']['cancel_form']['#options']['fragment'] = $target['fragment'];
   }
+  _drop_suite_profile_hide_fields($form);
 }
 
 /**

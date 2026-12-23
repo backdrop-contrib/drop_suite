@@ -1,0 +1,288 @@
+<?php
+/**
+ * @file
+ * Tests for colleague profiles.
+ */
+
+/**
+ * Base class: two colleagues and an outsider.
+ */
+abstract class DropSuiteProfilesTestBase extends BackdropWebTestCase {
+
+  /**
+   * A colleague with a filled-in profile.
+   */
+  protected $anna;
+
+  /**
+   * Another colleague.
+   */
+  protected $ben;
+
+  /**
+   * Someone with an account but no Drop Suite access.
+   */
+  protected $outsider;
+
+  public function setUp() {
+    parent::setUp('drop_suite', 'image');
+    module_load_include('inc', 'drop_suite', 'drop_suite.profiles');
+    _drop_suite_profiles_set(TRUE);
+    $this->anna = $this->backdropCreateUser(array('access drop team'));
+    $this->ben = $this->backdropCreateUser(array('access drop team'));
+    $this->outsider = $this->backdropCreateUser(array('access user profiles'));
+  }
+
+  /**
+   * Fills in Anna's profile through the form, with a photo, and logs out.
+   */
+  protected function fillInProfile(array $edit = array()) {
+    $images = $this->backdropGetTestFiles('image');
+    $this->backdropLogin($this->anna);
+    $this->backdropPost('drop/directory/' . $this->anna->uid . '/edit', $edit + array(
+      'field_profile_role[und][0][value]' => 'Volunteer coordinator',
+      'field_profile_location[und][0][value]' => 'Lisbon',
+      'field_profile_languages[und][0][value]' => 'Portuguese, English',
+      'files[field_profile_photo_und_0]' => backdrop_realpath($images[0]->uri),
+      'timezone' => 'Europe/Lisbon',
+    ), t('Save'));
+    $this->assertText('Profile saved.');
+    $this->backdropLogout();
+  }
+
+}
+
+/**
+ * Tests who can see and edit profiles and photos.
+ */
+class DropSuiteProfilesAccessTest extends DropSuiteProfilesTestBase {
+
+  /**
+   * Colleagues can read a profile; visitors and outsiders can't.
+   */
+  public function testViewAccess() {
+    $this->fillInProfile();
+    $path = 'drop/directory/' . $this->anna->uid;
+
+    $this->backdropGet($path);
+    $this->assertResponse(403, 'Visitors are denied.');
+    // Even when the permission was given to visitors by mistake.
+    user_role_grant_permissions(BACKDROP_ANONYMOUS_ROLE, array('access drop team', 'access user profiles'));
+    $this->backdropGet($path);
+    $this->assertResponse(403, 'Visitors are denied whatever their permissions.');
+    $this->backdropGet('user/' . $this->anna->uid);
+    $this->assertNoText('Volunteer coordinator', 'The account page does not show the profile.');
+
+    $this->backdropLogin($this->outsider);
+    $this->backdropGet($path);
+    $this->assertResponse(403, 'People without the Directory are denied.');
+
+    $this->backdropLogin($this->ben);
+    $this->backdropGet($path);
+    $this->assertResponse(200);
+    $this->assertText('Volunteer coordinator');
+    $this->assertText('Lisbon');
+    $this->assertNoText('Skills and interests', 'An empty field is not shown.');
+    $this->assertNoText('About me', 'An empty field is not shown.');
+    $this->assertNoLink('Edit profile');
+  }
+
+  /**
+   * A photo in private storage opens only for colleagues.
+   */
+  public function testPhotoAccess() {
+    $this->fillInProfile();
+    $account = user_load($this->anna->uid, TRUE);
+    $items = field_get_items('user', $account, 'field_profile_photo');
+    $uri = $items[0]['uri'];
+    $this->assertEqual(file_uri_scheme($uri), 'private', 'The photo is in private storage.');
+    $urls = array(file_create_url($uri), image_style_url('thumbnail', $uri));
+
+    foreach ($urls as $url) {
+      $this->backdropGet($url);
+      $this->assertResponse(403, 'Visitors are denied.');
+    }
+    $this->backdropLogin($this->outsider);
+    foreach ($urls as $url) {
+      $this->backdropGet($url);
+      $this->assertResponse(403, 'People without the Directory are denied.');
+    }
+    $this->backdropLogin($this->ben);
+    foreach ($urls as $url) {
+      $this->backdropGet($url);
+      $this->assertResponse(200, 'Colleagues can see the photo.');
+    }
+  }
+
+  /**
+   * People edit their own profile; account administrators edit any.
+   */
+  public function testEditAccess() {
+    $path = 'drop/directory/' . $this->anna->uid . '/edit';
+    $this->backdropGet($path);
+    $this->assertResponse(403);
+    $this->backdropLogin($this->ben);
+    $this->backdropGet($path);
+    $this->assertResponse(403, 'A colleague can not edit it.');
+    $this->backdropLogin($this->backdropCreateUser(array('administer users')));
+    $this->backdropPost($path, array('field_profile_role[und][0][value]' => 'Translator'), t('Save'));
+    $this->assertText('Translator');
+  }
+
+}
+
+/**
+ * Tests what profiles, the Directory and My settings show.
+ */
+class DropSuiteProfilesContentTest extends DropSuiteProfilesTestBase {
+
+  /**
+   * The email address is hidden, and not searchable, until its owner shows it.
+   */
+  public function testEmail() {
+    $this->fillInProfile();
+    $path = 'drop/directory/' . $this->anna->uid;
+    $search = array('query' => array('search' => $this->anna->mail));
+    $this->backdropLogin($this->ben);
+    $this->backdropGet($path);
+    $this->assertNoText($this->anna->mail);
+    $this->backdropGet('drop/directory', $search);
+    $this->assertText('No colleagues match your search.');
+    $this->backdropLogout();
+
+    $this->backdropLogin($this->anna);
+    $this->backdropPost($path . '/edit', array('show_email' => TRUE), t('Save'));
+    $this->backdropLogin($this->ben);
+    $this->backdropGet($path);
+    $this->assertText($this->anna->mail);
+    $this->backdropGet('drop/directory', $search);
+    $this->assertLink($this->anna->name);
+  }
+
+  /**
+   * The Directory shows and searches profiles.
+   */
+  public function testDirectory() {
+    $this->fillInProfile();
+    $this->backdropLogin($this->ben);
+    $this->backdropGet('drop/directory');
+    $this->assertLink($this->anna->name);
+    $this->assertLink($this->ben->name);
+    $this->assertText('Volunteer coordinator');
+    $this->assertText(format_date(REQUEST_TIME, 'custom', 'D g:', 'Europe/Lisbon'));
+    $this->backdropGet('drop/directory', array('query' => array('search' => 'portuguese')));
+    $this->assertLink($this->anna->name);
+    $this->assertNoLink($this->ben->name);
+    $this->backdropGet('drop/directory', array('query' => array('search' => '"><b>x</b>')));
+    $this->assertNoRaw('<b>x</b>', 'The search text is escaped.');
+  }
+
+  /**
+   * My settings leaves the profile alone, and the profile leaves the login.
+   */
+  public function testMySettings() {
+    $this->fillInProfile();
+    $this->backdropLogin($this->anna);
+    $this->backdropGet('user/' . $this->anna->uid . '/edit');
+    $this->assertNoField('field_profile_role[und][0][value]', 'Profile fields are not on My settings.');
+    $this->backdropPost(NULL, array(), t('Save'));
+    $account = user_load($this->anna->uid, TRUE);
+    $role = field_get_items('user', $account, 'field_profile_role');
+    $this->assertEqual($role[0]['value'], 'Volunteer coordinator', 'Saving My settings keeps the profile.');
+    $this->assertTrue(field_get_items('user', $account, 'field_profile_photo'), 'Saving My settings keeps the photo.');
+    $this->assertEqual($account->pass, user_load($this->anna->uid)->pass);
+    $this->assertLink('My profile');
+  }
+
+  /**
+   * Account fields outside the profile display stay out of the profile.
+   */
+  public function testOtherAccountFields() {
+    field_create_field(array('field_name' => 'field_secret', 'type' => 'text'));
+    field_create_instance(array(
+      'field_name' => 'field_secret',
+      'entity_type' => 'user',
+      'bundle' => 'user',
+      'label' => 'Internal note',
+    ));
+    $account = user_load($this->anna->uid, TRUE);
+    $account->field_secret[LANGUAGE_NONE][0]['value'] = 'Not for colleagues';
+    $account->save();
+    $this->fillInProfile();
+    $this->backdropLogin($this->ben);
+    $this->backdropGet('drop/directory/' . $this->anna->uid);
+    $this->assertNoText('Not for colleagues');
+    $this->backdropGet('drop/directory', array('query' => array('search' => 'Not for colleagues')));
+    $this->assertText('No colleagues match your search.');
+    $account = user_load($this->anna->uid, TRUE);
+    $this->assertEqual($account->field_secret[LANGUAGE_NONE][0]['value'], 'Not for colleagues', 'Saving the profile keeps other account fields.');
+  }
+
+  /**
+   * The setting: off by default, and turning it off hides but keeps profiles.
+   */
+  public function testSetting() {
+    $path = 'drop/directory/' . $this->anna->uid;
+    $this->fillInProfile();
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'administer users', 'access user profiles', 'access drop team'));
+    $this->backdropLogin($admin);
+    $this->backdropPost('drop/settings/base', array('profiles' => FALSE), t('Save settings'));
+    $this->backdropGet($path);
+    $this->assertResponse(403, 'Profiles are off.');
+    $this->backdropGet('drop/directory');
+    $this->assertResponse(200);
+    $this->assertText($this->anna->name);
+    $this->assertNoText('Volunteer coordinator');
+    $this->assertNoText('Local time');
+    $this->assertNoLink('My profile');
+    $this->backdropGet('user/' . $this->anna->uid);
+    $this->assertNoText('Volunteer coordinator', 'The account page does not show the profile.');
+    $this->backdropGet('user/' . $this->anna->uid . '/edit');
+    $this->assertNoField('field_profile_role[und][0][value]', 'The account form does not show profile fields.');
+
+    $this->backdropPost('drop/settings/base', array('profiles' => TRUE), t('Save settings'));
+    $this->backdropGet($path);
+    $this->assertText('Volunteer coordinator', 'Turning profiles on again brings them back.');
+  }
+
+}
+
+/**
+ * Tests a site that never turned profiles on.
+ */
+class DropSuiteProfilesOffTest extends BackdropWebTestCase {
+
+  public function setUp() {
+    parent::setUp('drop_suite', 'image');
+  }
+
+  /**
+   * No fields until the setting is turned on through the form.
+   */
+  public function testOffByDefault() {
+    $this->assertFalse(field_info_field('field_profile_role'), 'No profile fields by default.');
+
+    // A site's own account fields work as before.
+    field_create_field(array('field_name' => 'field_nickname', 'type' => 'text'));
+    field_create_instance(array(
+      'field_name' => 'field_nickname',
+      'entity_type' => 'user',
+      'bundle' => 'user',
+      'label' => 'Nickname',
+    ));
+    $member = $this->backdropCreateUser(array('access user profiles'));
+    $this->backdropLogin($member);
+    $this->backdropPost('user/' . $member->uid . '/edit', array('field_nickname[und][0][value]' => 'Speedy'), t('Save'));
+    $this->backdropGet('user/' . $member->uid);
+    $this->assertText('Speedy', 'Other account fields stay visible.');
+    $admin = $this->backdropCreateUser(array('administer site configuration', 'access drop team'));
+    $this->backdropLogin($admin);
+    $this->backdropGet('drop/directory/' . $admin->uid);
+    $this->assertResponse(403);
+    $this->backdropPost('drop/settings/base', array('profiles' => TRUE), t('Save settings'));
+    $this->backdropPost('drop/directory/' . $admin->uid . '/edit', array('field_profile_role[und][0][value]' => 'Site Architect'), t('Save'));
+    $this->assertText('Profile saved.');
+    $this->assertText('Site Architect');
+  }
+
+}

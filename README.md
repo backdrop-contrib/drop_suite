@@ -41,6 +41,12 @@ The project also ships the **Drop Suite layout** (bundled inside the parent modu
 
 Backdrop core's **Book** module is required by Drop Docs (already in core, just needs enabling). **Taxonomy** is required by Drop Files (also core).
 
+### Colleague profiles
+
+*Colleague profiles* at `drop/settings/base` (off by default) lets people introduce themselves in the Directory: photo, what they do, location, languages, skills and how to reach them, with local time and search. Set up a private files directory before turning it on: photos go to private storage if there is one, and to public storage, where anyone with the address can open them, if not. It needs core's Image module.
+
+Profiles are fields on the user account, created when the setting is first turned on. The fields shown in the account's *Drop Suite profile* display are the profile, so a Site Architect can add, remove and reorder them with Manage fields and Manage display. Everyone who can open the Directory (*Access the Directory* permission) can read them; visitors who are not logged in never can. Turning the setting off hides profiles and keeps what people wrote; uninstalling Drop Suite deletes the fields it created.
+
 ### Drop Files storage
 
 Configure a writable private files directory outside the web root before using Drop Files. Uploads and replacements stop if private storage is unavailable. Library readers can download files and previews. People who can view a ticket can also download library files attached to it.
