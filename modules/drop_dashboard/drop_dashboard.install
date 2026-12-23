@@ -55,10 +55,10 @@ function _drop_dashboard_ensure_layout() {
   // organisation's progress. A column with no blocks drops out. Order within
   // a region follows this list.
   $blocks = array('drop_dashboard:bulletins' => 'column_3');
-  if (module_exists('droptickets')) {
-    $blocks['droptickets:overview_summary'] = 'summary';
-    $blocks['droptickets:notifications'] = 'column_1';
-    $blocks['droptickets:my_tickets'] = 'column_1';
+  if (module_exists('drop_tickets')) {
+    $blocks['drop_tickets:overview_summary'] = 'summary';
+    $blocks['drop_tickets:notifications'] = 'column_1';
+    $blocks['drop_tickets:my_tickets'] = 'column_1';
   }
   if (module_exists('droptasks')) {
     $blocks['droptasks:my_tasks'] = 'column_2';
@@ -69,8 +69,8 @@ function _drop_dashboard_ensure_layout() {
   if (module_exists('dropbridge')) {
     $blocks['dropbridge:calendar'] = 'column_3';
   }
-  if (module_exists('droptickets')) {
-    $blocks['droptickets:milestone_progress'] = 'column_3';
+  if (module_exists('drop_tickets')) {
+    $blocks['drop_tickets:milestone_progress'] = 'column_3';
   }
   if (module_exists('drop_files')) {
     module_load_install('drop_files');

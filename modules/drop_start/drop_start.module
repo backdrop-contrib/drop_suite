@@ -425,8 +425,8 @@ function drop_start_available_modules() {
   if (module_exists('drop_suite')) {
     $modules['drop_suite'] = t('Projects');
   }
-  if (module_exists('droptickets')) {
-    $modules['droptickets'] = t('Tickets');
+  if (module_exists('drop_tickets')) {
+    $modules['drop_tickets'] = t('Tickets');
   }
   if (module_exists('drop_crm')) {
     $modules['drop_crm'] = t('Contacts');

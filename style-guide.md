@@ -11,7 +11,7 @@ not in a dedicated theme.
   page actions, settings cards, CSS custom properties. This file is loaded on
   every page where drop_suite is active.
 - **Module-specific styles** go in each module's own CSS file (e.g.
-  `droptickets.css`, `drop_crm.admin.css`) and are loaded via `#attached` only
+  `drop_tickets.css`, `drop_crm.admin.css`) and are loaded via `#attached` only
   on that module's pages.
 - **No Drop Suite theme.** The Dropper theme was an early experiment (March
   2026, forked from Tatsu) and is no longer used or developed. Drop Suite looks
@@ -135,7 +135,7 @@ breadcrumb block, or use another layout, get a sensible trail.
 - Use Backdrop's conventions. Content editors coming from other Backdrop sites should recognise the View/Edit tab pattern immediately.
 
 **Local Actions** (`MENU_LOCAL_ACTION`):
-- Use for user-facing "Add new X" links on listing pages (e.g. "Add person" on the People view). Declare them the Backdrop way: a `MENU_LOCAL_ACTION` menu item, or an entry in `$data['actions']['output']` from `hook_menu_local_tasks_alter()` when the action belongs on several pages or points outside the section (see `droptickets_menu_local_tasks_alter()`).
+- Use for user-facing "Add new X" links on listing pages (e.g. "Add person" on the People view). Declare them the Backdrop way: a `MENU_LOCAL_ACTION` menu item, or an entry in `$data['actions']['output']` from `hook_menu_local_tasks_alter()` when the action belongs on several pages or points outside the section (see `drop_tickets_menu_local_tasks_alter()`).
 - Label them "Add <thing>", sentence case, no "+" prefix and no "New".
 - **They render as buttons on the right of the section nav**, the same spot on every Drop Suite page. The first is the solid primary button; any further actions are outline buttons. Drop Suite does this centrally (`_drop_suite_section_nav_actions()`): modules never add the button themselves.
 - On wide screens (narrow page width + 400px or more) the buttons hang just outside the right edge of the section nav, so the links stay centred and use the full narrow width. Below that, links and buttons share a line when they fit; when they don't, the buttons move to their own line above the links, centred. A section with buttons but no links centres them by default. On the Dashboard and Bulletin history page, keep **Add bulletin** at the upper right even when there are no section links.
@@ -213,7 +213,7 @@ $output['actions'] = array(
 - "Add new X" on a listing page (→ Local Actions).
 - Site-wide or section-level navigation (→ Primary nav / Section nav).
 
-**Existing usage:** Drop CRM (org/household contact view pages), DropTasks (list page), DropGoals (history page), DropTickets (ticket list shortcut buttons). New entity view pages should follow the same pattern.
+**Existing usage:** Drop CRM (org/household contact view pages), DropTasks (list page), DropGoals (history page), Drop Tickets (ticket list shortcut buttons). New entity view pages should follow the same pattern.
 
 ## Tables
 
@@ -223,7 +223,7 @@ $output['actions'] = array(
   `tr.drop-row-overdue` (red), `tr.drop-row-due-soon` (orange).
 - Priority cell classes: `td.drop-priority-critical` through `td.drop-priority-none`
   with centered bold text and colored backgrounds.
-- Reviewed/done rows: `tr.droptickets-review-row--done` with `opacity: 0.3` and
+- Reviewed/done rows: `tr.drop-tickets-review-row--done` with `opacity: 0.3` and
   strikethrough.
 - Hot/warm status rows (CRM clients): light red (`#fef2f2`) and light yellow
   (`#fffbeb`) backgrounds.
@@ -252,7 +252,7 @@ GET-based filter forms with instant submit on select change.
 
 **Standard pattern:**
 ```html
-<form method="get" action="..." class="droptickets-filter-form">
+<form method="get" action="..." class="drop-tickets-filter-form">
   <select name="status" onchange="this.form.submit()">...</select>
   <select name="pid" onchange="this.form.submit()">...</select>
   <input type="search" name="search" placeholder="Search...">
@@ -260,8 +260,8 @@ GET-based filter forms with instant submit on select change.
 </form>
 ```
 
-- Wrap in `<div class="droptickets-filter-row">` alongside mode buttons and badges.
-- Options that change how a list looks rather than which items are in it (Show subtasks, Show tags) go in a **Display** menu (`_droptickets_display_menu_html()`), not as separate checkboxes or toggles in the filter row. It shows a count of options switched on; each option is a link that flips it and keeps the filters. A page with only one such option can keep a single toggle button. Build it from a plain button and list, never `<details>`: themes style `details` and `summary` as collapsible fieldsets (Opera adds its own triangle and an uppercase header), which fights a small button. Without JavaScript the options show as a plain list.
+- Wrap in `<div class="drop-tickets-filter-row">` alongside mode buttons and badges.
+- Options that change how a list looks rather than which items are in it (Show subtasks, Show tags) go in a **Display** menu (`_drop_tickets_display_menu_html()`), not as separate checkboxes or toggles in the filter row. It shows a count of options switched on; each option is a link that flips it and keeps the filters. A page with only one such option can keep a single toggle button. Build it from a plain button and list, never `<details>`: themes style `details` and `summary` as collapsible fieldsets (Opera adds its own triangle and an uppercase header), which fights a small button. Without JavaScript the options show as a plain list.
 - Status dropdown uses `<optgroup>` to organize: default "Active" option, then
   "By status" group, then "Other" group (All tickets, Imported, Discussions).
 - Default select option uses em-dash format: `— All projects —`.
@@ -270,7 +270,7 @@ GET-based filter forms with instant submit on select change.
 - Filter by person without a dropdown: a **My tickets** tab (`?assignee=me`, so one link works for everyone) and names in the Assignee column that link to that person's tickets. The active filter shows as an "Assigned to …" badge with `×`. Use `me` rather than a uid for the viewer's own link, so the tab lights up.
 - Hidden inputs to preserve persistent filters (e.g. tag filter kept across
   status changes).
-- Shared helper `_droptickets_status_select_html($selected)` builds the status
+- Shared helper `_drop_tickets_status_select_html($selected)` builds the status
   dropdown for pages that share the same filter set (Review, Stale).
 - All tickets shows a compact **Needs triage** count alongside its filters for
   ticket administrators and project managers when the configured triage
@@ -281,7 +281,7 @@ GET-based filter forms with instant submit on select change.
 - It comes **first** in the filter row, before the filters, because it changes the order rather than which items show.
 - It looks different from the filters so it isn't mistaken for one: a sort icon (`icon('sort-descending')`) joined to the select, in the highlight background with a primary-coloured border and bold primary text. No "Sort:" label; the icon and the colour say it, and the `title` and `aria-label` carry "Sort order".
 - Options name the order in plain words ("Recently active", "Priority"), and the default is the order most people want. It's a `?sort=` query value that the other filters, saved views (Project Mode) and edit and delete return links keep.
-- Drop Tickets: `droptickets_list_sort_options()`, `droptickets_list_sort_param()`, classes `droptickets-sort` and `droptickets-sort-select`. A list where the order is fixed (Stale, Review) has no Sort dropdown.
+- Drop Tickets: `drop_tickets_list_sort_options()`, `drop_tickets_list_sort_param()`, classes `drop-tickets-sort` and `drop-tickets-sort-select`. A list where the order is fixed (Stale, Review) has no Sort dropdown.
 - A list that is a Views table already sorts by its column headers (`?order=<field>&sort=asc`). Its Sort dropdown sets those same values instead of a `?sort=` of its own, so the headers and the dropdown always agree. Set the table's "Override normal sorting" option, or the view's own sort still comes first. Drop CRM People: `drop_crm_people_sort_options()` ("Name", "Longest without contact"), classes `drop_crm-sort` and `drop_crm-sort-select` (the old Last Contact page became this sort).
 
 ## Landing Pages for Modules
@@ -299,7 +299,7 @@ The section nav block (placed in the layout) provides sub-page links automatical
 
 | Module      | Landing path    | Content style                          |
 |-------------|-----------------|----------------------------------------|
-| droptickets | drop/tickets    | Filter bar + paginated table (25/page) |
+| drop_tickets | drop/tickets    | Filter bar + paginated table (25/page) |
 | drop_crm     | drop/crm        | Redirects to People (`drop/crm/people`): Sort + paginated table (50/page) |
 | droptasks   | drop/tasks      | Filter tabs + themed task list         |
 | droptime    | drop/time       | Date nav + timer + daily entry list    |
@@ -698,7 +698,7 @@ _Last checked April 2026. The Person, Organization and Household rows (one share
 
 | Form            | Module       | Breadcrumbs | Layout     | Actions #weight | Cancel | CSS attached |
 |-----------------|--------------|-------------|------------|-----------------|--------|--------------|
-| Ticket          | droptickets  | Yes         | Two-column | Needs fix       | Yes    | Yes          |
+| Ticket          | drop_tickets  | Yes         | Two-column | Needs fix       | Yes    | Yes          |
 | Task            | droptasks    | No          | Single     | Needs fix       | Yes    | No           |
 | Goal            | dropgoals    | No          | Single     | Needs fix       | Yes    | Yes          |
 | Time Entry      | droptime     | No          | Single     | Needs fix       | Yes    | No           |
@@ -719,7 +719,7 @@ Two patterns, chosen by *scope of ownership*:
   `drop/<module>/settings/<subpage>` for sub-settings
   (e.g. `drop/tickets/settings/statuses`). Use this for any setting
   that's only meaningful when the module is enabled — Drop CRM contact
-  types, DropTickets statuses, DropBridge integration credentials.
+  types, Drop Tickets statuses, DropBridge integration credentials.
   Keeps the module self-contained so uninstalling it doesn't leave
   orphan routes under `drop/settings/`.
 
@@ -744,7 +744,7 @@ one-shot actions live outside `/settings/` entirely. Drop Start at
 retrofitted into the settings namespace.
 
 **Dashboard cards link to top-level settings pages**, not deep sub-pages.
-A card for DropTickets points to `drop/tickets/settings`; sub-pages like
+A card for Drop Tickets points to `drop/tickets/settings`; sub-pages like
 status management are reached via in-page links or tabs from the
 top-level page. Don't add a dashboard card for every sub-setting.
 
@@ -850,7 +850,7 @@ _Last checked April 2026; it has not been updated since and may be out of date. 
 | dropbridge   | drop/settings/inbound     | No             | Module-owned; should be drop/bridge/settings/inbound |
 | dropemail    | drop/email/settings       | Yes            |                                |
 | dropmonitor  | drop/monitor/settings     | Yes            |                                |
-| droptickets  | drop/tickets/settings     | Mostly         | Status link is raw markup      |
+| drop_tickets  | drop/tickets/settings     | Mostly         | Status link is raw markup      |
 | drop_docs     | drop/docs/settings        | Yes            |                                |
 
 ## Collapsible Details
@@ -1001,7 +1001,7 @@ _Last checked April 2026; it has not been updated since and may be out of date. 
 | Household       | drop_crm     | Yes       | Yes          | Yes        | Yes           |
 | Activity        | drop_crm     | Yes       | No           | Yes        | No            |
 | Contact Method  | drop_crm     | Yes       | No           | Yes        | No            |
-| Ticket          | droptickets | Yes       | No           | Partial    | No            |
+| Ticket          | drop_tickets | Yes       | No           | Partial    | No            |
 | Task            | droptasks   | Yes       | No           | Partial    | No            |
 | Time Entry      | droptime    | Yes       | No           | Partial    | No            |
 

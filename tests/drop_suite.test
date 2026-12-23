@@ -345,13 +345,13 @@ class DropSuiteSettingsDashboardTest extends BackdropWebTestCase {
   /**
    * A module that is not enabled does not show a settings card.
    *
-   * DropTickets is not enabled in this test, so its card should not appear.
+   * Drop Tickets is not enabled in this test, so its card should not appear.
    */
   public function testDisabledModuleHasNoCard() {
     $admin = $this->backdropCreateUser(array('administer site configuration'));
     $this->backdropLogin($admin);
     $this->backdropGet('drop/settings');
-    $this->assertNoText('DropTickets', 'Disabled module does not show a settings card.');
+    $this->assertNoText('Drop Tickets', 'Disabled module does not show a settings card.');
   }
 }
 

@@ -47,7 +47,7 @@
 }
 
 /* Kanban pages — the board itself may exceed the default 1600px wrapper */
-.layout-kanban-wide .droptickets-kanban {
+.layout-kanban-wide .drop-tickets-kanban {
   max-width: 95vw;
   margin-left: auto;
   margin-right: auto;

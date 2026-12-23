@@ -124,10 +124,10 @@
 
 /* Card colours, one per kind of work (as on the old dashboard). */
 .layout--drop-app .l-column .block-dropbridge-calendar      { --drop-card-color: var(--drop-accent-green, #2e7d32); }
-.layout--drop-app .l-column .block-droptickets-my-tickets   { --drop-card-color: var(--drop-accent-teal, #00838f); }
-.layout--drop-app .l-column .block-droptickets-notifications { --drop-card-color: var(--drop-accent-purple, #6a1b9a); }
+.layout--drop-app .l-column .block-drop-tickets-my-tickets   { --drop-card-color: var(--drop-accent-teal, #00838f); }
+.layout--drop-app .l-column .block-drop-tickets-notifications { --drop-card-color: var(--drop-accent-purple, #6a1b9a); }
 .layout--drop-app .l-column .block-drop-crm-my-activities { --drop-card-color: var(--drop-accent-orange, #e65100); }
-.layout--drop-app .l-column .block-droptickets-milestone-progress { --drop-card-color: var(--drop-accent-orange, #e65100); }
+.layout--drop-app .l-column .block-drop-tickets-milestone-progress { --drop-card-color: var(--drop-accent-orange, #e65100); }
 
 .layout--drop-app .l-summary .block {
   margin: 0;

@@ -118,8 +118,8 @@ function drop_suite_project_view($project) {
   backdrop_set_title(check_plain($project->name));
 
   $css = array(backdrop_get_path('module', 'drop_suite') . '/drop_suite.css');
-  if (module_exists('droptickets')) {
-    $css[] = backdrop_get_path('module', 'droptickets') . '/droptickets.css';
+  if (module_exists('drop_tickets')) {
+    $css[] = backdrop_get_path('module', 'drop_tickets') . '/drop_tickets.css';
   }
   $output = array(
     '#attached' => array('css' => $css),
@@ -259,9 +259,9 @@ function drop_suite_project_view($project) {
   $output['fields'] = $fields_output;
 
   // Tickets for this project.
-  if (module_exists('droptickets') && (!isset($display['tickets']) || $display['tickets']['visible'])) {
-    $status_options = droptickets_status_options();
-    $type_options   = droptickets_type_options();
+  if (module_exists('drop_tickets') && (!isset($display['tickets']) || $display['tickets']['visible'])) {
+    $status_options = drop_tickets_status_options();
+    $type_options   = drop_tickets_type_options();
 
     // Status filter: the shared status dropdown used on the other ticket
     // lists (see style-guide.md, Filters). Empty means active tickets only.
@@ -275,10 +275,10 @@ function drop_suite_project_view($project) {
       $status_filter = '';
     }
 
-    $filter_form = '<div class="droptickets-filter-row">'
-      . '<form method="get" action="' . url('drop/projects/' . $project->pid) . '" class="droptickets-filter-form">'
-      . '<select name="status" class="droptickets-filter-select" aria-label="' . t('Status') . '" onchange="this.form.submit()">'
-      . _droptickets_status_select_html($status_filter)
+    $filter_form = '<div class="drop-tickets-filter-row">'
+      . '<form method="get" action="' . url('drop/projects/' . $project->pid) . '" class="drop-tickets-filter-form">'
+      . '<select name="status" class="drop-tickets-filter-select" aria-label="' . t('Status') . '" onchange="this.form.submit()">'
+      . _drop_tickets_status_select_html($status_filter)
       . '</select>'
       . '<noscript><button type="submit">' . t('Filter') . '</button></noscript>'
       . '</form>'
@@ -299,9 +299,9 @@ function drop_suite_project_view($project) {
       if ($status_filter === '') {
         // "All active": open work plus discussions that aren't concluded.
         // (Discussion tickets have statuses of their own.)
-        $active = droptickets_active_statuses();
-        if (function_exists('droptickets_active_discussion_statuses')) {
-          $active = array_merge($active, droptickets_active_discussion_statuses());
+        $active = drop_tickets_active_statuses();
+        if (function_exists('drop_tickets_active_discussion_statuses')) {
+          $active = array_merge($active, drop_tickets_active_discussion_statuses());
         }
         $query->condition('t.status', $active, 'IN');
       }
@@ -317,24 +317,24 @@ function drop_suite_project_view($project) {
 
     $rows = array();
     foreach ($tickets as $ticket) {
-      $tlabel       = droptickets_ticket_label($ticket, $project);
+      $tlabel       = drop_tickets_ticket_label($ticket, $project);
       $type_label   = isset($type_options[$ticket->type]) ? $type_options[$ticket->type] : $ticket->type;
       $status_label = isset($status_options[$ticket->status]) ? $status_options[$ticket->status] : $ticket->status;
       $assignee     = (!empty($ticket->assignee_uid) && isset($assignees[$ticket->assignee_uid]))
         ? check_plain($assignees[$ticket->assignee_uid]->name) : '—';
       $row_classes  = array('drop-priority-' . drop_suite_priority_class($ticket->priority));
       // Milestones stand out the same way as on the main ticket list.
-      $marker = function_exists('droptickets_milestone_marker') ? droptickets_milestone_marker($ticket) : '';
+      $marker = function_exists('drop_tickets_milestone_marker') ? drop_tickets_milestone_marker($ticket) : '';
       if ($ticket->type === 'milestone') {
-        $row_classes[] = 'droptickets-row--milestone';
+        $row_classes[] = 'drop-tickets-row--milestone';
       }
 
       $rows[] = array(
         'data' => array(
-          array('data' => $marker . '<span class="droptickets-ticket-id">' . check_plain($tlabel) . '</span>'),
-          array('data' => l($ticket->title, 'drop/tickets/' . $ticket->tid), 'class' => array('droptickets-col-title')),
-          array('data' => '<span class="droptickets-type droptickets-type--' . check_plain($ticket->type) . '">' . check_plain($type_label) . '</span>'),
-          array('data' => '<span class="droptickets-status droptickets-status--' . check_plain($ticket->status) . '">' . check_plain($status_label) . '</span>'),
+          array('data' => $marker . '<span class="drop-tickets-ticket-id">' . check_plain($tlabel) . '</span>'),
+          array('data' => l($ticket->title, 'drop/tickets/' . $ticket->tid), 'class' => array('drop-tickets-col-title')),
+          array('data' => '<span class="drop-tickets-type drop-tickets-type--' . check_plain($ticket->type) . '">' . check_plain($type_label) . '</span>'),
+          array('data' => '<span class="drop-tickets-status drop-tickets-status--' . check_plain($ticket->status) . '">' . check_plain($status_label) . '</span>'),
           array('data' => $assignee),
           array('data' => l(t('Edit'), 'drop/tickets/' . $ticket->tid . '/edit')),
         ),
@@ -373,7 +373,7 @@ function drop_suite_project_view($project) {
     if (empty($rows)) {
       $empty = $ticket_count ? t('No tickets match this filter.') : t('No tickets yet.');
       $rows[] = array(
-        array('data' => $empty, 'colspan' => 6, 'class' => array('droptickets-empty')),
+        array('data' => $empty, 'colspan' => 6, 'class' => array('drop-tickets-empty')),
       );
     }
 
@@ -389,7 +389,7 @@ function drop_suite_project_view($project) {
         '#theme'      => 'table',
         '#header'     => array(t('ID'), t('Title'), t('Type'), t('Status'), t('Assignee'), t('Actions')),
         '#rows'       => $rows,
-        '#attributes' => array('class' => array('droptickets-list')),
+        '#attributes' => array('class' => array('drop-tickets-list')),
         '#weight'     => 1,
       ),
       'pager' => array('#theme' => 'pager', '#weight' => 2),
@@ -1062,7 +1062,7 @@ function drop_suite_settings_form($form, &$form_state) {
   );
 
   // The agenda lists tasks and tickets, so the option only makes sense when
-  // droptasks or droptickets is enabled.
+  // droptasks or drop_tickets is enabled.
   $form['meeting_agenda'] = array(
     '#access' => drop_suite_meeting_available(),
     '#type' => 'fieldset',

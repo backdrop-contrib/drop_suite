@@ -35,7 +35,7 @@ Log interactions and plan future ones:
 
 ### Projects
 
-The `drop_project` entity is defined here and shared with DropTickets and
+The `drop_project` entity is defined here and shared with Drop Tickets and
 DropTime. Projects include:
 - Title, color coding, active/archived status
 - Optional client contact link

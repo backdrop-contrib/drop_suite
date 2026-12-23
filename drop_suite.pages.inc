@@ -116,7 +116,7 @@ function drop_suite_settings_dashboard() {
  */
 function _drop_suite_fieldable_entity_types() {
   $all_info = entity_get_info();
-  $drop_modules = array('drop_suite', 'drop_crm', 'droptickets', 'droptasks', 'dropgoals', 'droptime', 'drop_docs');
+  $drop_modules = array('drop_suite', 'drop_crm', 'drop_tickets', 'droptasks', 'dropgoals', 'droptime', 'drop_docs');
 
   $types = array();
   foreach ($all_info as $entity_type => $info) {
@@ -184,10 +184,10 @@ function drop_suite_meeting_page() {
   // Project filter: a project ID, 'mine' (My projects, Drop Teams) or 'all'.
   // It needs the ticket list's helpers, so without Drop Tickets there is no
   // filter and every item shows.
-  $has_filter = module_exists('droptickets') && function_exists('droptickets_project_param');
+  $has_filter = module_exists('drop_tickets') && function_exists('drop_tickets_project_param');
   $pid_param = '';
   if ($has_filter) {
-    $pid_param = isset($_GET['pid']) ? droptickets_project_param($_GET['pid']) : droptickets_project_param_default();
+    $pid_param = isset($_GET['pid']) ? drop_tickets_project_param($_GET['pid']) : drop_tickets_project_param_default();
   }
 
   // Load postponed items (site-wide: one list shared by everyone).
@@ -226,9 +226,9 @@ function drop_suite_meeting_page() {
   }
 
   // Gather tickets tagged "Meeting".
-  if (module_exists('droptickets')) {
-    $active_statuses = function_exists('droptickets_active_statuses')
-      ? droptickets_active_statuses()
+  if (module_exists('drop_tickets')) {
+    $active_statuses = function_exists('drop_tickets_active_statuses')
+      ? drop_tickets_active_statuses()
       : array();
     $query = db_select('drop_ticket', 'tk')
       ->addTag('drop_ticket_access')
@@ -236,7 +236,7 @@ function drop_suite_meeting_page() {
     $query->join('field_data_field_drop_tags', 'ft', "ft.entity_id = tk.tid AND ft.entity_type = 'drop_ticket' AND ft.deleted = 0");
     $query->condition('ft.field_drop_tags_tid', $meeting_tid);
     if ($has_filter) {
-      droptickets_project_param_apply($query, $pid_param, 'tk.pid');
+      drop_tickets_project_param_apply($query, $pid_param, 'tk.pid');
     }
     if (!empty($active_statuses)) {
       $query->condition('tk.status', $active_statuses, 'IN');
@@ -296,7 +296,7 @@ function drop_suite_meeting_page() {
     if (count($filter_projects) > 1) {
       $filter_html = '<form method="get" action="' . url('drop/meeting') . '" class="drop-meeting-filter">'
         . '<select name="pid" class="drop-meeting-filter-select" onchange="this.form.submit()" title="' . check_plain(t('Project')) . '" aria-label="' . check_plain(t('Project')) . '">'
-        . droptickets_project_filter_options_html($pid_param, $filter_projects)
+        . drop_tickets_project_filter_options_html($pid_param, $filter_projects)
         . '</select><noscript><button type="submit">' . t('Show') . '</button></noscript></form>';
     }
   }

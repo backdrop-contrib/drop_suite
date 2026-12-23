@@ -255,7 +255,7 @@ function drop_start_generate_form_submit($form, &$form_state) {
     _drop_start_generate_memberships($uid, $contact_ids);
   }
 
-  if (!empty($selected['droptickets']) && !empty($project_ids)) {
+  if (!empty($selected['drop_tickets']) && !empty($project_ids)) {
     _drop_start_generate_tickets($uid, $project_ids, $sample_uids);
   }
 

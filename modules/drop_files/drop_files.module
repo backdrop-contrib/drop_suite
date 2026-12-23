@@ -141,7 +141,7 @@ function drop_files_link_access($op, $link = NULL, $account = NULL) {
  * and folders from the shape of the address; every other address is a plain
  * link labelled with its host name. Nothing is fetched: private Google
  * documents can't be read without a sign-in, so the title is whatever the
- * person typed. Same rules as droptickets_document_info().
+ * person typed. Same rules as drop_tickets_document_info().
  *
  * @param string $url
  *   A web address.
@@ -1774,12 +1774,12 @@ function drop_files_file_icon($filemime) {
 }
 
 /**
- * Implements hook_form_FORM_ID_alter() for droptickets_ticket_form.
+ * Implements hook_form_FORM_ID_alter() for drop_tickets_ticket_form.
  *
  * Adds a "Attach from file library" autocomplete field so users can select
  * existing files from the Drop Files library to attach to a ticket.
  */
-function drop_files_form_droptickets_ticket_form_alter(&$form, &$form_state) {
+function drop_files_form_drop_tickets_ticket_form_alter(&$form, &$form_state) {
   if (!user_access('access drop_files')) {
     return;
   }
