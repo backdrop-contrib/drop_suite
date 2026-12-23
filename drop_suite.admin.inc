@@ -347,7 +347,7 @@ function drop_suite_project_view($project) {
       ->condition('t.pid', $project->pid);
     $ticket_count = $ticket_count_q->countQuery()->execute()->fetchField();
 
-    $add_link = l(t('+ New ticket'), 'drop/tickets/add',
+    $add_link = l(t('Add ticket'), 'drop/tickets/add',
       array('query' => array('pid' => $project->pid), 'attributes' => array('class' => array('drop-section-add'))));
 
     if (empty($rows)) {
