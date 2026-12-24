@@ -1,0 +1,30 @@
+{
+    "_config_name": "user.role.project_manager",
+    "name": "project_manager",
+    "label": "Project Manager",
+    "description": "Everything a Colleague can do, plus editing every project, posting bulletins and managing tickets. No site administration.",
+    "weight": 3,
+    "permissions": [
+        "access drop team",
+        "access drop_dashboard",
+        "access projects",
+        "access crm",
+        "create crm contacts",
+        "edit crm contacts",
+        "create crm activities",
+        "edit crm activities",
+        "access drop_docs",
+        "view drop docs book content",
+        "create doc content",
+        "edit own doc content",
+        "delete own doc content",
+        "access drop_files",
+        "upload drop_files",
+        "upload editor files",
+        "use text format markdown",
+        "use text format full_html",
+        "view bulletins",
+        "administer projects",
+        "post bulletins"
+    ]
+}

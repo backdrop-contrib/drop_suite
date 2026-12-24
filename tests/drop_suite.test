@@ -1259,3 +1259,50 @@ class DropSuiteDropOnlyTest extends BackdropWebTestCase {
   }
 
 }
+
+/**
+ * Tests the roles Drop Suite adds, and their order.
+ */
+class DropSuiteDefaultRolesTest extends BackdropWebTestCase {
+
+  /**
+   * The standard profile has core's Editor and Administrator roles.
+   */
+  protected $profile = 'standard';
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setUp() {
+    parent::setUp('drop_suite');
+  }
+
+  /**
+   * Project Manager includes Colleague, without site administration.
+   */
+  public function testProjectManagerRole() {
+    $colleague = user_role_load('team_member');
+    $manager = user_role_load('project_manager');
+    $this->assertEqual('Project Manager', $manager->label, 'The role is labelled Project Manager.');
+    $this->assertEqual(array(), array_diff($colleague->permissions, $manager->permissions), 'Project Manager can do everything a Colleague can.');
+    $this->assertTrue(in_array('administer projects', $manager->permissions), 'Project Manager can edit every project.');
+    $this->assertFalse(in_array('administer drop suite modules', $manager->permissions), 'Project Manager cannot manage modules.');
+  }
+
+  /**
+   * Roles run from least to most permissive, and a site's order is kept.
+   */
+  public function testRoleOrder() {
+    $order = array_values(array_intersect(array_keys(user_roles()), array('anonymous', 'authenticated', 'team_member', 'editor', 'project_manager', 'administrator')));
+    $this->assertEqual(array('anonymous', 'authenticated', 'team_member', 'editor', 'project_manager', 'administrator'), $order, 'The order is: ' . implode(', ', $order));
+
+    // A site that moved Colleague after Editor keeps that on a second run.
+    config_set('user.role.editor', 'weight', 2);
+    config_set('user.role.team_member', 'weight', 3);
+    module_load_install('drop_suite');
+    _drop_suite_place_default_roles();
+    $order = array_keys(user_roles());
+    $this->assertTrue(array_search('editor', $order) < array_search('team_member', $order), 'A changed order is kept.');
+  }
+
+}
