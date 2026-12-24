@@ -1280,8 +1280,8 @@ function drop_crm_admin_overview() {
     ),
   );
 
-  if (module_exists('droptasks') && user_access('access tasks')) {
-    $links['droptasks'] = array(
+  if (module_exists('drop_tasks') && user_access('access tasks')) {
+    $links['drop_tasks'] = array(
       'title' => t('Go to Tasks →'),
       'href'  => 'drop/tasks',
     );

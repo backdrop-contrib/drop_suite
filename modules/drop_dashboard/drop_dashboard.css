@@ -10,24 +10,24 @@
   color: var(--drop-text-muted, #888888);
 }
 
-/* Recent updates (DropUpdates): the item styles are in dropupdates.css. */
-.dropbridge-recent-updates {
+/* Recent updates (Drop Updates): the item styles are in drop_updates.css. */
+.drop-bridge-recent-updates {
   margin-top: 1.5rem;
 }
 
-.dropbridge-recent-updates .dropbridge-section-header {
+.drop-bridge-recent-updates .drop-bridge-section-header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   margin: 0 0 0.5rem;
 }
 
-.dropbridge-recent-updates .dropbridge-section-header h3 {
+.drop-bridge-recent-updates .drop-bridge-section-header h3 {
   margin: 0;
   font-size: 1.1rem;
 }
 
-.dropbridge-section-more {
+.drop-bridge-section-more {
   font-size: 0.85em;
 }
 

@@ -345,13 +345,13 @@ class DropSuiteSettingsDashboardTest extends BackdropWebTestCase {
   /**
    * A module that is not enabled does not show a settings card.
    *
-   * DropTickets is not enabled in this test, so its card should not appear.
+   * Drop Tickets is not enabled in this test, so its card should not appear.
    */
   public function testDisabledModuleHasNoCard() {
     $admin = $this->backdropCreateUser(array('administer site configuration'));
     $this->backdropLogin($admin);
     $this->backdropGet('drop/settings');
-    $this->assertNoText('DropTickets', 'Disabled module does not show a settings card.');
+    $this->assertNoText('Drop Tickets', 'Disabled module does not show a settings card.');
   }
 }
 
@@ -359,7 +359,7 @@ class DropSuiteSettingsDashboardTest extends BackdropWebTestCase {
  * Tests that Drop module hook_install() grants every declared permission to
  * the configured administrator role via drop_suite_grant_admin_permissions().
  *
- * Enables drop_suite plus one additional Drop module (dropbridge) so that both
+ * Enables drop_suite plus one additional Drop module (drop_bridge) so that both
  * drop_suite's own install path and a second module's install path are covered
  * in a single test site without loading the full Drop Suite.
  */
@@ -376,7 +376,7 @@ class DropSuiteAdminPermissionsTest extends BackdropWebTestCase {
   }
 
   public function setUp() {
-    parent::setUp('drop_suite', 'dropbridge');
+    parent::setUp('drop_suite', 'drop_bridge');
   }
 
   /**
@@ -387,10 +387,10 @@ class DropSuiteAdminPermissionsTest extends BackdropWebTestCase {
   }
 
   /**
-   * dropbridge_install() grants every dropbridge permission to the admin role.
+   * drop_bridge_install() grants every drop_bridge permission to the admin role.
    */
   public function testDropBridgePermissionsGrantedToAdminRole() {
-    $this->assertAllModulePermissionsGranted('dropbridge');
+    $this->assertAllModulePermissionsGranted('drop_bridge');
   }
 
   /**

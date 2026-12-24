@@ -68,10 +68,10 @@ function drop_suite_schema() {
         'default'     => '',
       ),
       // Platform/health_url/gentle_monitor/check_interval/server_sid/
-      // agent_site_key columns are now owned by dropmonitor. See
-      // dropmonitor_install(); on sites where dropmonitor is enabled the
+      // agent_site_key columns are now owned by drop_monitor. See
+      // drop_monitor_install(); on sites where drop_monitor is enabled the
       // columns are added idempotently. drop_suite no longer declares them
-      // because they're useless without dropmonitor.
+      // because they're useless without drop_monitor.
       'uid' => array(
         'type'     => 'int',
         'unsigned' => TRUE,
@@ -997,11 +997,11 @@ function drop_suite_update_1209() {
 /**
  * Re-parent admin/drop/* admin menu items under the Drop Suite hub.
  *
- * Submodules (DropBridge, DropTickets, Drop Strategic, Drop Monitor, etc.)
+ * Submodules (Drop Bridge, Drop Tickets, Drop Strategic, Drop Monitor, etc.)
  * register settings shortcuts at admin/drop/<name>. Older sites have stale
  * menu_links rows where these items still point at admin (mlid=1) as their
  * parent — a leftover from when they lived at top-level paths like
- * admin/dropbridge before the refactor. The result is that they render in
+ * admin/drop_bridge before the refactor. The result is that they render in
  * the admin bar as siblings of Configuration instead of nesting under
  * Drop Suite, which inflates the top-level item count and forces admin_bar
  * to collapse the entire menu into a hamburger dropdown.
@@ -1249,7 +1249,7 @@ function _drop_suite_ensure_meeting_tag() {
     $vocab = new TaxonomyVocabulary(array(
       'name' => 'Drop Tags',
       'machine_name' => 'drop_tags',
-      'description' => 'Shared tags used across DropTasks, DropTickets, and other Drop modules.',
+      'description' => 'Shared tags used across Drop Tasks, Drop Tickets, and other Drop modules.',
     ));
     taxonomy_vocabulary_save($vocab);
   }

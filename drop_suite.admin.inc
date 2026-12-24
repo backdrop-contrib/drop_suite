@@ -103,7 +103,7 @@ function drop_suite_project_list() {
   return theme('table', array(
     'header'     => $header,
     'rows'       => $rows,
-    'attributes' => array('class' => array('droptime-project-table')),
+    'attributes' => array('class' => array('drop-time-project-table')),
   ));
 }
 
@@ -118,8 +118,8 @@ function drop_suite_project_view($project) {
   backdrop_set_title(check_plain($project->name));
 
   $css = array(backdrop_get_path('module', 'drop_suite') . '/drop_suite.css');
-  if (module_exists('droptickets')) {
-    $css[] = backdrop_get_path('module', 'droptickets') . '/droptickets.css';
+  if (module_exists('drop_tickets')) {
+    $css[] = backdrop_get_path('module', 'drop_tickets') . '/drop_tickets.css';
   }
   $output = array(
     '#attached' => array('css' => $css),
@@ -193,9 +193,9 @@ function drop_suite_project_view($project) {
     );
   }
 
-  // Platform — only rendered when dropmonitor is enabled. The column is
-  // owned by dropmonitor; showing it without dropmonitor makes no sense.
-  if (module_exists('dropmonitor') && !empty($project->platform) && (!isset($display['platform']) || $display['platform']['visible'])) {
+  // Platform — only rendered when drop_monitor is enabled. The column is
+  // owned by drop_monitor; showing it without drop_monitor makes no sense.
+  if (module_exists('drop_monitor') && !empty($project->platform) && (!isset($display['platform']) || $display['platform']['visible'])) {
     $platform_labels = drop_suite_platform_options();
     $platform_text = isset($platform_labels[$project->platform]) ? $platform_labels[$project->platform] : check_plain($project->platform);
     $fields_output['platform'] = array(
@@ -208,7 +208,7 @@ function drop_suite_project_view($project) {
   }
 
   // Site health — from Drop Monitor agent data.
-  if (module_exists('dropmonitor') && !empty($project->server_sid) && !empty($project->agent_site_key)
+  if (module_exists('drop_monitor') && !empty($project->server_sid) && !empty($project->agent_site_key)
     && (!isset($display['site_health']) || $display['site_health']['visible'])) {
     $health_html = _drop_suite_project_health_card($project);
     if ($health_html) {
@@ -220,7 +220,7 @@ function drop_suite_project_view($project) {
   }
 
   // Uptime summary — from Drop Monitor uptime checks.
-  if (module_exists('dropmonitor') && !empty($project->site_url)
+  if (module_exists('drop_monitor') && !empty($project->site_url)
     && (!isset($display['uptime']) || $display['uptime']['visible'])) {
     $uptime_html = _drop_suite_project_uptime_summary($project);
     if ($uptime_html) {
@@ -259,9 +259,9 @@ function drop_suite_project_view($project) {
   $output['fields'] = $fields_output;
 
   // Tickets for this project.
-  if (module_exists('droptickets') && (!isset($display['tickets']) || $display['tickets']['visible'])) {
-    $status_options = droptickets_status_options();
-    $type_options   = droptickets_type_options();
+  if (module_exists('drop_tickets') && (!isset($display['tickets']) || $display['tickets']['visible'])) {
+    $status_options = drop_tickets_status_options();
+    $type_options   = drop_tickets_type_options();
 
     // Status filter: the shared status dropdown used on the other ticket
     // lists (see style-guide.md, Filters). Empty means active tickets only.
@@ -275,10 +275,10 @@ function drop_suite_project_view($project) {
       $status_filter = '';
     }
 
-    $filter_form = '<div class="droptickets-filter-row">'
-      . '<form method="get" action="' . url('drop/projects/' . $project->pid) . '" class="droptickets-filter-form">'
-      . '<select name="status" class="droptickets-filter-select" aria-label="' . t('Status') . '" onchange="this.form.submit()">'
-      . _droptickets_status_select_html($status_filter)
+    $filter_form = '<div class="drop-tickets-filter-row">'
+      . '<form method="get" action="' . url('drop/projects/' . $project->pid) . '" class="drop-tickets-filter-form">'
+      . '<select name="status" class="drop-tickets-filter-select" aria-label="' . t('Status') . '" onchange="this.form.submit()">'
+      . _drop_tickets_status_select_html($status_filter)
       . '</select>'
       . '<noscript><button type="submit">' . t('Filter') . '</button></noscript>'
       . '</form>'
@@ -299,9 +299,9 @@ function drop_suite_project_view($project) {
       if ($status_filter === '') {
         // "All active": open work plus discussions that aren't concluded.
         // (Discussion tickets have statuses of their own.)
-        $active = droptickets_active_statuses();
-        if (function_exists('droptickets_active_discussion_statuses')) {
-          $active = array_merge($active, droptickets_active_discussion_statuses());
+        $active = drop_tickets_active_statuses();
+        if (function_exists('drop_tickets_active_discussion_statuses')) {
+          $active = array_merge($active, drop_tickets_active_discussion_statuses());
         }
         $query->condition('t.status', $active, 'IN');
       }
@@ -317,24 +317,24 @@ function drop_suite_project_view($project) {
 
     $rows = array();
     foreach ($tickets as $ticket) {
-      $tlabel       = droptickets_ticket_label($ticket, $project);
+      $tlabel       = drop_tickets_ticket_label($ticket, $project);
       $type_label   = isset($type_options[$ticket->type]) ? $type_options[$ticket->type] : $ticket->type;
       $status_label = isset($status_options[$ticket->status]) ? $status_options[$ticket->status] : $ticket->status;
       $assignee     = (!empty($ticket->assignee_uid) && isset($assignees[$ticket->assignee_uid]))
         ? check_plain($assignees[$ticket->assignee_uid]->name) : '—';
       $row_classes  = array('drop-priority-' . drop_suite_priority_class($ticket->priority));
       // Milestones stand out the same way as on the main ticket list.
-      $marker = function_exists('droptickets_milestone_marker') ? droptickets_milestone_marker($ticket) : '';
+      $marker = function_exists('drop_tickets_milestone_marker') ? drop_tickets_milestone_marker($ticket) : '';
       if ($ticket->type === 'milestone') {
-        $row_classes[] = 'droptickets-row--milestone';
+        $row_classes[] = 'drop-tickets-row--milestone';
       }
 
       $rows[] = array(
         'data' => array(
-          array('data' => $marker . '<span class="droptickets-ticket-id">' . check_plain($tlabel) . '</span>'),
-          array('data' => l($ticket->title, 'drop/tickets/' . $ticket->tid), 'class' => array('droptickets-col-title')),
-          array('data' => '<span class="droptickets-type droptickets-type--' . check_plain($ticket->type) . '">' . check_plain($type_label) . '</span>'),
-          array('data' => '<span class="droptickets-status droptickets-status--' . check_plain($ticket->status) . '">' . check_plain($status_label) . '</span>'),
+          array('data' => $marker . '<span class="drop-tickets-ticket-id">' . check_plain($tlabel) . '</span>'),
+          array('data' => l($ticket->title, 'drop/tickets/' . $ticket->tid), 'class' => array('drop-tickets-col-title')),
+          array('data' => '<span class="drop-tickets-type drop-tickets-type--' . check_plain($ticket->type) . '">' . check_plain($type_label) . '</span>'),
+          array('data' => '<span class="drop-tickets-status drop-tickets-status--' . check_plain($ticket->status) . '">' . check_plain($status_label) . '</span>'),
           array('data' => $assignee),
           array('data' => l(t('Edit'), 'drop/tickets/' . $ticket->tid . '/edit')),
         ),
@@ -373,7 +373,7 @@ function drop_suite_project_view($project) {
     if (empty($rows)) {
       $empty = $ticket_count ? t('No tickets match this filter.') : t('No tickets yet.');
       $rows[] = array(
-        array('data' => $empty, 'colspan' => 6, 'class' => array('droptickets-empty')),
+        array('data' => $empty, 'colspan' => 6, 'class' => array('drop-tickets-empty')),
       );
     }
 
@@ -389,7 +389,7 @@ function drop_suite_project_view($project) {
         '#theme'      => 'table',
         '#header'     => array(t('ID'), t('Title'), t('Type'), t('Status'), t('Assignee'), t('Actions')),
         '#rows'       => $rows,
-        '#attributes' => array('class' => array('droptickets-list')),
+        '#attributes' => array('class' => array('drop-tickets-list')),
         '#weight'     => 1,
       ),
       'pager' => array('#theme' => 'pager', '#weight' => 2),
@@ -490,12 +490,12 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
   );
 
   // Platform / Health URL / Gentle monitoring / Check interval fields
-  // are now owned by dropmonitor — see dropmonitor_form_drop_suite_project_form_alter().
-  // They only render when dropmonitor is enabled.
+  // are now owned by drop_monitor — see drop_monitor_form_drop_suite_project_form_alter().
+  // They only render when drop_monitor is enabled.
 
   // Server monitoring link — only when Drop Monitor is enabled.
-  if (module_exists('dropmonitor')) {
-    $servers = dropmonitor_get_servers(TRUE);
+  if (module_exists('drop_monitor')) {
+    $servers = drop_monitor_get_servers(TRUE);
     $server_options = array('' => t('— None —'));
     foreach ($servers as $srv) {
       $server_options[$srv->sid] = $srv->label;
@@ -512,7 +512,7 @@ function drop_suite_project_form($form, &$form_state, $project = NULL) {
     );
 
     // Server, monitored site and the Drop Monitor fields (added by
-    // dropmonitor_form_drop_suite_project_form_alter()) share this fieldset.
+    // drop_monitor_form_drop_suite_project_form_alter()) share this fieldset.
     // The fieldset is not a #tree: the two server fields keep their values
     // under 'monitoring' through explicit #parents.
     $form['monitoring']['server_row'] = array(
@@ -668,7 +668,7 @@ function drop_suite_project_form_submit($form, &$form_state) {
   $project->site_url        = trim($values['site_url']);
   $project->active          = (int) $values['active'];
 
-  // Dropmonitor-owned fields: only present when dropmonitor is enabled
+  // Dropmonitor-owned fields: only present when drop_monitor is enabled
   // and added them to the form via hook_form_alter.
   if (isset($values['platform'])) {
     $project->platform = $values['platform'];
@@ -720,7 +720,7 @@ function drop_suite_project_form_site_keys_ajax($form, $form_state) {
 function _drop_suite_get_agent_site_keys($sid) {
   $options = array();
 
-  $check = db_select('dropmonitor_check', 'c')
+  $check = db_select('drop_monitor_check', 'c')
     ->fields('c', array('data'))
     ->condition('sid', $sid)
     ->condition('check_type', 'agent')
@@ -750,7 +750,7 @@ function _drop_suite_get_agent_site_keys($sid) {
  *   HTML string, or FALSE if no data available.
  */
 function _drop_suite_project_health_card($project) {
-  $check = db_select('dropmonitor_check', 'c')
+  $check = db_select('drop_monitor_check', 'c')
     ->fields('c', array('data', 'checked'))
     ->condition('sid', $project->server_sid)
     ->condition('check_type', 'agent')
@@ -771,7 +771,7 @@ function _drop_suite_project_health_card($project) {
 
   // HTTP status.
   if (isset($site['http']['status'])) {
-    $class = $site['http']['status'] === 'up' ? 'dropmonitor-up' : 'dropmonitor-down';
+    $class = $site['http']['status'] === 'up' ? 'drop-monitor-up' : 'drop-monitor-down';
     $value = '<span class="' . $class . '">' . strtoupper($site['http']['status']) . '</span>';
     if (isset($site['http']['response_ms'])) {
       $value .= ' (' . $site['http']['response_ms'] . 'ms)';
@@ -786,10 +786,10 @@ function _drop_suite_project_health_card($project) {
     if (!empty($cu['update_available']) && !empty($cu['latest'])) {
       $latest = check_plain($cu['latest']);
       if (!empty($cu['security'])) {
-        $version .= ' &rarr; ' . $latest . ' <span class="dropmonitor-site-security">(' . t('security update') . ')</span>';
+        $version .= ' &rarr; ' . $latest . ' <span class="drop-monitor-site-security">(' . t('security update') . ')</span>';
       }
       else {
-        $version .= ' &rarr; ' . $latest . ' <span class="dropmonitor-site-update">(' . t('update available') . ')</span>';
+        $version .= ' &rarr; ' . $latest . ' <span class="drop-monitor-site-update">(' . t('update available') . ')</span>';
       }
     }
     $items[] = '<span class="drop-meta-label">' . t('Core') . '</span> ' . $version;
@@ -804,7 +804,7 @@ function _drop_suite_project_health_card($project) {
   if (isset($site['watchdog_errors_24h'])) {
     $value = $site['watchdog_errors_24h'];
     if ($value > 0) {
-      $value = '<span class="dropmonitor-site-errors">' . $value . '</span>';
+      $value = '<span class="drop-monitor-site-errors">' . $value . '</span>';
     }
     $items[] = '<span class="drop-meta-label">' . t('Errors (24h)') . '</span> ' . $value;
   }
@@ -814,7 +814,7 @@ function _drop_suite_project_health_card($project) {
     $age = REQUEST_TIME - $site['cron_last'];
     $cron_text = format_interval($age, 1) . ' ' . t('ago');
     if ($age > 86400) {
-      $cron_text = '<span class="dropmonitor-site-errors">' . $cron_text . '</span>';
+      $cron_text = '<span class="drop-monitor-site-errors">' . $cron_text . '</span>';
     }
     $items[] = '<span class="drop-meta-label">' . t('Last cron') . '</span> ' . $cron_text;
   }
@@ -840,17 +840,17 @@ function _drop_suite_project_health_card($project) {
 
   // Build summary text for the collapsed state — focus on update status.
   if (!empty($site['core_update']['security'])) {
-    $summary_status = ' &mdash; <span class="dropmonitor-site-security">' . t('Needs security update') . '</span>';
+    $summary_status = ' &mdash; <span class="drop-monitor-site-security">' . t('Needs security update') . '</span>';
   }
   elseif (!empty($site['core_update']['update_available'])) {
-    $summary_status = ' &mdash; <span class="dropmonitor-site-update">' . t('Update available') . '</span>';
+    $summary_status = ' &mdash; <span class="drop-monitor-site-update">' . t('Update available') . '</span>';
   }
   else {
     $summary_status = ' &mdash; ' . t('Up to date');
   }
 
   // Link to server detail page.
-  $server = dropmonitor_server_load($project->server_sid);
+  $server = drop_monitor_server_load($project->server_sid);
   $server_link = $server ? l(check_plain($server->label), 'drop/monitor/server/' . $project->server_sid) : '';
 
   $age_text = format_interval(REQUEST_TIME - $check->checked, 1) . ' ' . t('ago');
@@ -883,12 +883,12 @@ function _drop_suite_project_health_card($project) {
  *   HTML string, or FALSE if no uptime data available.
  */
 function _drop_suite_project_uptime_summary($project) {
-  module_load_include('inc', 'dropmonitor', 'dropmonitor.uptime');
+  module_load_include('inc', 'drop_monitor', 'drop_monitor.uptime');
 
-  $pct = dropmonitor_uptime_percentage($project->pid, 14);
+  $pct = drop_monitor_uptime_percentage($project->pid, 14);
 
   // Get the latest check.
-  $latest = db_select('dropmonitor_uptime', 'u')
+  $latest = db_select('drop_monitor_uptime', 'u')
     ->fields('u')
     ->condition('pid', $project->pid)
     ->orderBy('checked', 'DESC')
@@ -905,18 +905,18 @@ function _drop_suite_project_uptime_summary($project) {
   // Current status.
   $is_up = (int) $latest->status;
   if ($is_up) {
-    $status = '<span class="dropmonitor-up">' . t('UP') . '</span>';
+    $status = '<span class="drop-monitor-up">' . t('UP') . '</span>';
     $status .= ' (' . $latest->response_code . ', ' . $latest->response_ms . 'ms)';
   }
   else {
-    $status = '<span class="dropmonitor-down">' . t('DOWN') . '</span>';
+    $status = '<span class="drop-monitor-down">' . t('DOWN') . '</span>';
     $status .= ' (' . $latest->response_code . ')';
   }
   $items[] = '<span class="drop-meta-label">' . t('Status') . '</span> ' . $status;
 
   // 14-day uptime.
   if ($pct !== NULL) {
-    $pct_class = $pct >= 99.5 ? 'dropmonitor-up' : ($pct >= 95 ? 'dropmonitor-site-update' : 'dropmonitor-down');
+    $pct_class = $pct >= 99.5 ? 'drop-monitor-up' : ($pct >= 95 ? 'drop-monitor-site-update' : 'drop-monitor-down');
     $items[] = '<span class="drop-meta-label">' . t('Uptime (14d)') . '</span> '
       . '<span class="' . $pct_class . '">' . $pct . '%</span>';
   }
@@ -928,10 +928,10 @@ function _drop_suite_project_uptime_summary($project) {
   // Summary status for the collapsed state.
   $summary_parts = array();
   if ($is_up) {
-    $summary_parts[] = '<span class="dropmonitor-up">' . t('UP') . '</span>';
+    $summary_parts[] = '<span class="drop-monitor-up">' . t('UP') . '</span>';
   }
   else {
-    $summary_parts[] = '<span class="dropmonitor-down">' . t('DOWN') . '</span>';
+    $summary_parts[] = '<span class="drop-monitor-down">' . t('DOWN') . '</span>';
   }
   if ($pct !== NULL) {
     $summary_parts[] = $pct . '%';
@@ -1062,7 +1062,7 @@ function drop_suite_settings_form($form, &$form_state) {
   );
 
   // The agenda lists tasks and tickets, so the option only makes sense when
-  // droptasks or droptickets is enabled.
+  // drop_tasks or drop_tickets is enabled.
   $form['meeting_agenda'] = array(
     '#access' => drop_suite_meeting_available(),
     '#type' => 'fieldset',

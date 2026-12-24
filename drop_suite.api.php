@@ -64,3 +64,48 @@ function hook_drop_project_access($op, $project, $account) {
 /**
  * @} End of "addtogroup hooks".
  */
+
+/**
+ * @defgroup drop_suite_public_functions Functions other projects may call
+ * @{
+ * Drop Suite functions that separate projects, such as Drop Tickets, rely on.
+ *
+ * Treat these as public: keep their names, arguments and return values
+ * compatible. When one has to change, add an optional argument or a new
+ * function, and keep the old one working. Each is documented where it is
+ * defined, in drop_suite.module.
+ *
+ * Projects:
+ * - drop_suite_project_options(): active projects for a select list.
+ * - drop_suite_project_access(): whether a person may view, create, update or
+ *   delete a project.
+ * - drop_suite_project_form(): the project form. Projects add fields to it with
+ *   hook_form_FORM_ID_alter().
+ *
+ * Priorities:
+ * - drop_suite_priority_labels() and drop_suite_priority_class().
+ *
+ * Links, and where people land after an action:
+ * - drop_suite_return_link_options(), drop_suite_cancel_link() and
+ *   drop_suite_modal_link_options().
+ *
+ * Page sections and names:
+ * - drop_suite_section_prefix(), drop_suite_section_suffix() and
+ *   drop_suite_profile_name_link().
+ *
+ * Emoji reactions:
+ * - drop_suite_reaction_emojis(), drop_suite_render_reactions(),
+ *   drop_suite_reactions_attached() and
+ *   drop_suite_format_reactions_response().
+ *
+ * Review marks:
+ * - drop_suite_review_get(), drop_suite_review_toggle() and
+ *   drop_suite_review_clear().
+ *
+ * Installation:
+ * - drop_suite_grant_admin_permissions().
+ *
+ * The {drop_project} table and the drop_project entity are shared as well. Drop
+ * Tickets adds the prefix and ticket_counter columns to it.
+ * @}
+ */

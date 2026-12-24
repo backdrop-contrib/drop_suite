@@ -40,7 +40,7 @@ function drop_suite_profile_page($account) {
   if (drop_suite_profile_edit_access($account)) {
     $actions[] = l($own ? t('Edit my profile') : t('Edit profile'), 'drop/directory/' . $account->uid . '/edit');
   }
-  if (module_exists('droptickets') && user_access('access droptickets')) {
+  if (module_exists('drop_tickets') && user_access('access drop_tickets')) {
     $actions[] = l(t('Tickets'), 'drop/tickets/member/' . $account->uid);
   }
   $build['actions'] = array(
