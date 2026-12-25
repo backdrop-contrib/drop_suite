@@ -87,3 +87,9 @@ name = Colleague profiles: off by default
 description = A site has no profile fields until the setting is turned on.
 group = Drop Suite
 file = drop_suite_profiles.test
+
+[DropSuiteDefaultRolesTest]
+name = Default roles
+description = Colleague and Project Manager are added on install, in order from least to most permissive.
+group = Drop Suite
+file = drop_suite.test

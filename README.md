@@ -55,7 +55,12 @@ Before upgrading, back up the database and files. Run database updates to move e
 
 ## Permissions
 
-Drop Suite ships a **Colleague** role (machine name `team_member`) on fresh install with day-to-day perms (no admin-tier capabilities), so new sites get a sensible default for non-administrator accounts. ("Team" means a project's team in Drop Teams.)
+Drop Suite adds two roles on a new site:
+
+- **Colleague** (machine name `team_member`): day-to-day work, with no site administration. ("Team" means a project's team in Drop Teams.)
+- **Project Manager** (machine name `project_manager`): everything a Colleague can do, plus editing every project, posting bulletins and managing tickets. A person with this role doesn't need Colleague too.
+
+They are placed between Backdrop's own roles, from least to most permissive. Add, change or delete roles to fit your organization. The Editor role comes with Backdrop and is for website content: Drop Suite doesn't need it, so you can delete it if it doesn't fit your site. Updating Drop Suite never adds or reorders roles on an existing site.
 
 Permission name conventions:
 

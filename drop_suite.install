@@ -125,6 +125,10 @@ function drop_suite_install() {
   // Grant drop_suite's own permissions to the site administrator role.
   drop_suite_grant_admin_permissions('drop_suite');
 
+  // The Colleague and Project Manager roles come from config/. Not mirrored in
+  // an update hook: existing sites keep their own roles and order.
+  _drop_suite_place_default_roles();
+
   // Default fields on projects.
   _drop_suite_ensure_project_description();
   _drop_suite_ensure_meeting_tag();
@@ -141,6 +145,44 @@ function drop_suite_install() {
 
   // Home-page navigation is handled by the Drop Start setup wizard, which
   // emits its own post-install message. Nothing else to set up here.
+}
+
+/**
+ * Puts the default roles in order, from least to most permissive.
+ *
+ * Colleague goes right after Authenticated and Project Manager right before
+ * the administrator role. The other roles keep their order. The shipped
+ * weights are the same as those of core's Editor and Administrator roles, so
+ * without this the order would depend on the role names. A role whose weight
+ * was changed (Drop Suite was installed before) stays where it is.
+ */
+function _drop_suite_place_default_roles() {
+  backdrop_static_reset('user_roles');
+  $weights = array();
+  foreach (user_roles(FALSE, NULL, TRUE) as $role_name => $role) {
+    $weights[$role_name] = (int) $role->weight;
+  }
+  $order = array_keys($weights);
+
+  if (isset($weights['team_member']) && $weights['team_member'] === 2) {
+    $order = array_values(array_diff($order, array('team_member')));
+    $position = array_search(BACKDROP_AUTHENTICATED_ROLE, $order);
+    array_splice($order, $position === FALSE ? 0 : $position + 1, 0, array('team_member'));
+  }
+  if (isset($weights['project_manager']) && $weights['project_manager'] === 3) {
+    $order = array_values(array_diff($order, array('project_manager')));
+    $position = array_search(config_get('system.core', 'user_admin_role'), $order);
+    array_splice($order, $position === FALSE ? count($order) : $position, 0, array('project_manager'));
+  }
+
+  // Write only the weight: role objects hold translated labels, which should
+  // not be saved.
+  foreach ($order as $weight => $role_name) {
+    if ($weights[$role_name] !== $weight) {
+      config_set('user.role.' . $role_name, 'weight', $weight);
+    }
+  }
+  backdrop_static_reset('user_roles');
 }
 
 /**

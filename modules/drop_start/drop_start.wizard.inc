@@ -1239,6 +1239,17 @@ function drop_start_step_done($form, &$form_state) {
     );
   }
 
+  // Who can do what: the roles Drop Suite adds, and core's Editor role.
+  $roles_text = t('Give each person who works in Drop Suite the <em>Colleague</em> role, or <em>Project Manager</em> if they also manage projects and tickets.');
+  if (user_role_load('editor')) {
+    $roles_text .= ' ' . t('The <em>Editor</em> role comes with Backdrop and is for website content. Drop Suite does not need it, so you can delete it if it does not fit your site.');
+  }
+  $subform['roles'] = array(
+    '#markup' => '<h3>' . t('People and roles') . '</h3>'
+      . '<p>' . $roles_text . '</p>'
+      . (user_access('administer permissions') ? '<p>' . l(t('Manage roles'), 'admin/config/people/roles') . '</p>' : ''),
+  );
+
   $subform['next_steps'] = array(
     '#markup' => '<h3>' . t('Where to next?') . '</h3>'
       . '<ul>'
