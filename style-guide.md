@@ -927,6 +927,7 @@ $output['members'] = array(
 - **Why not a Local Action?** An entity page often has several lists that can each take a new item (members and tickets on a project), so the Add belongs to its list, not to the top of the page. Leave the section nav without an "Add …" button on these pages unless the page has one main thing to add.
 - **A compact table inside**, with an `#empty` message that says what to do. Don't invent a different layout (comma-separated names, bare headings) for a list.
 - **Open or collapsed.** Open when the list is what people come to the page for (tickets, members, activities). Collapsed for secondary lists (relationships, memberships). The summary line carries the title and count so people can decide without opening it.
+- **Hover.** Only the title is underlined, to show that the row opens and closes. The arrow and the Add links are not, and the title isn't either while the pointer is on an Add link.
 - **Order.** Set `#weight` from the Manage Display settings (`field_extra_fields_get_display()`), as for any other section on the page.
 - **Help text** goes in one line at the top of the body (`<p class="crm-section-help">`), only when the table isn't self-explanatory.
 - **Code.** `drop_suite_section_prefix()` and `drop_suite_section_suffix()` in `drop_suite.module`; CSS classes `drop-section-accordion`, `-summary`, `-title`, `-count`, `-body`, `-add-group` in `drop_suite.css`. `drop_crm_accordion_prefix()` and `_suffix()` still work but are deprecated: new code calls the Drop Suite functions.
