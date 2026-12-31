@@ -282,6 +282,19 @@ tr.drop-row-due-soon td {
   flex: 1;
 }
 
+/* Some themes underline all of details > summary on hover (Opera does), which
+   also underlines the arrow and the Add links. Only the title is underlined,
+   and not while the pointer is on an Add link: that has its own action. */
+.drop-section-summary:hover,
+.drop-section-summary:focus-visible {
+  text-decoration: none;
+}
+
+.drop-section-summary:hover:not(:has(.drop-section-add:hover)) .drop-section-title,
+.drop-section-summary:focus-visible .drop-section-title {
+  text-decoration: underline;
+}
+
 /* Disclosure arrow via CSS. The resets (position through transform) undo the
    triangle some themes draw on details > summary::before (Opera does), so the
    two never merge into one broken arrow. */
